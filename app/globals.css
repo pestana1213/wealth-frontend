@@ -67,7 +67,8 @@
   --alloc: #9a6200;
   --focus: #3a5bd9;
   --shadow-sm: 0 1px 2px rgb(22 24 28 / 0.05);
-  --shadow: 0 1px 2px rgb(22 24 28 / 0.04), 0 8px 24px -12px rgb(22 24 28 / 0.18);
+  --shadow:
+    0 1px 2px rgb(22 24 28 / 0.04), 0 8px 24px -12px rgb(22 24 28 / 0.18);
   --shadow-lg: 0 24px 60px -20px rgb(22 24 28 / 0.45);
   --chart-series: #16181c;
   --chart-reference: #82868e;
@@ -148,7 +149,8 @@
     --alloc-wash: #3a2c0d;
     --alloc: #f3c255;
     --focus: #8ea6ff;
-    --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -14px rgb(0 0 0 / 0.8);
+    --shadow:
+      0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -14px rgb(0 0 0 / 0.8);
     --shadow-lg: 0 24px 60px -20px rgb(0 0 0 / 0.9);
     --chart-series: #d5f26b;
     --chart-reference: #80848c;
@@ -194,7 +196,8 @@
   --alloc-wash: #3a2c0d;
   --alloc: #f3c255;
   --focus: #8ea6ff;
-  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -14px rgb(0 0 0 / 0.8);
+  --shadow:
+    0 1px 0 rgb(255 255 255 / 0.03) inset, 0 10px 30px -14px rgb(0 0 0 / 0.8);
   --shadow-lg: 0 24px 60px -20px rgb(0 0 0 / 0.9);
   --chart-series: #d5f26b;
   --chart-reference: #80848c;
@@ -1370,7 +1373,9 @@ span.sparkline {
   width: calc((100% - 8px) / var(--n));
   border-radius: 999px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm), 0 2px 8px -2px rgb(0 0 0 / 0.12);
+  box-shadow:
+    var(--shadow-sm),
+    0 2px 8px -2px rgb(0 0 0 / 0.12);
   transform: translateX(calc(var(--i) * 100%));
   transition: transform 0.32s var(--ease);
   z-index: -1;
@@ -1534,7 +1539,8 @@ span.sparkline {
   background: var(--surface);
   color: var(--ink-3);
   box-shadow: var(--shadow);
-  transform: translate(-50%, calc(var(--pull) - 52px)) rotate(calc(var(--pull) * 4deg));
+  transform: translate(-50%, calc(var(--pull) - 52px))
+    rotate(calc(var(--pull) * 4deg));
   opacity: min(1, calc(var(--pull) / 40px));
   pointer-events: none;
   transition: color 0.2s;
@@ -1837,7 +1843,8 @@ input[type='date'].input {
   text-wrap: pretty;
 }
 .preview::before {
-  content: 'O que vai acontecer';
+  /* The heading comes from the page, in the language of the moment. */
+  content: attr(data-label);
   display: block;
   margin-bottom: 2px;
   font-size: 12px;
@@ -2518,8 +2525,7 @@ input[type='date'].input {
   height: 22px;
   border-radius: 8px;
   background:
-    linear-gradient(135deg, transparent 50%, var(--ink) 50%),
-    var(--lime);
+    linear-gradient(135deg, transparent 50%, var(--ink) 50%), var(--lime);
   box-shadow: inset 0 0 0 1.5px var(--ink);
 }
 
@@ -2545,6 +2551,15 @@ input[type='date'].input {
 .welcome-head p {
   margin-top: 12px;
   color: var(--ink-2);
+}
+/* Before signing in, Settings is a tap away; the language sits in reach. */
+.welcome-language {
+  align-self: center;
+  width: 220px;
+}
+.welcome-language .segmented button {
+  height: 30px;
+  font-size: 13px;
 }
 
 /* ------------------------------------------------------------------ intro */

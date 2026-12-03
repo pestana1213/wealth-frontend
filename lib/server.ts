@@ -1,4 +1,5 @@
 import { forgetPending, forgetSession, resetDiscovery } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { cannotReachServer } from '@/lib/reach';
 
 const STORED = 'wealth:server';
@@ -13,7 +14,8 @@ try {
   /* No storage: nothing was kept either. */
 }
 
-const local = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+const local = (url: URL) =>
+  url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 const parse = (text: string) => {
   try {
     return new URL(text);
@@ -33,9 +35,9 @@ export function normalizeServerUrl(input: string): string {
         return probe && local(probe) ? parse(`http://${text}`) : probe;
       })();
   if (!text || !url || !url.hostname || !/^https?:$/.test(url.protocol))
-    throw new Error('Endereço do servidor inválido.');
+    throw new Error(t().errors.invalidAddress);
   if (url.protocol === 'http:' && !local(url))
-    throw new Error('O endereço tem de usar https (http só é aceite para localhost).');
+    throw new Error(t().errors.httpsOnly);
   return `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '')}`;
 }
 
@@ -57,7 +59,8 @@ export function serverUrl(): string {
     const old = localStorage.getItem(LEGACY);
     if (old) {
       const migrated = checked(old);
-      if (migrated && !localStorage.getItem(STORED)) localStorage.setItem(STORED, migrated);
+      if (migrated && !localStorage.getItem(STORED))
+        localStorage.setItem(STORED, migrated);
       localStorage.removeItem(LEGACY);
     }
     return localStorage.getItem(STORED) || defaultUrl();
@@ -91,26 +94,33 @@ export async function setServerUrl(url: string): Promise<boolean> {
   return changed;
 }
 
-const NO_LOGIN =
-  'Este servidor não tem o login da app configurado: falta definir OIDC_PUBLIC_CLIENT_ID no wealth-service.';
-
-export async function loadClientConfig(server = serverUrl()): Promise<ClientConfig> {
-  if (!server) throw new Error('Indica primeiro o endereço do servidor.');
+export async function loadClientConfig(
+  server = serverUrl(),
+): Promise<ClientConfig> {
+  if (!server) throw new Error(t().errors.addressFirst);
   if (clientConfig?.server === server) return clientConfig.config;
 
   let response: Response;
   try {
-    response = await fetch(`${server}/client-config`, { headers: { Accept: 'application/json' } });
+    response = await fetch(`${server}/client-config`, {
+      headers: { Accept: 'application/json' },
+    });
   } catch {
     throw new Error(cannotReachServer(server));
   }
   // Older servers guard every path, so they ask for a token here instead of a 404.
-  if (response.status === 401 || response.status === 404) throw new Error(NO_LOGIN);
-  if (!response.ok)
-    throw new Error(`O servidor respondeu ${response.status} ao pedir a configuração de login.`);
-  const body = (await response.json().catch(() => null)) as Partial<ClientConfig> | null;
-  if (typeof body?.issuer !== 'string' || typeof body.clientId !== 'string' || !body.clientId)
-    throw new Error('O servidor devolveu uma configuração de login inválida.');
+  if (response.status === 401 || response.status === 404)
+    throw new Error(t().errors.noLogin);
+  if (!response.ok) throw new Error(t().errors.configStatus(response.status));
+  const body = (await response
+    .json()
+    .catch(() => null)) as Partial<ClientConfig> | null;
+  if (
+    typeof body?.issuer !== 'string' ||
+    typeof body.clientId !== 'string' ||
+    !body.clientId
+  )
+    throw new Error(t().errors.badConfig);
   const config = { issuer: checkIssuer(body.issuer), clientId: body.clientId };
   // An answer that arrives after the address changed belongs to no one.
   if (serverUrl() === server) clientConfig = { server, config };
@@ -127,10 +137,8 @@ function checkIssuer(issuer: string) {
     }
   })();
   if (!url || !/^https?:$/.test(url.protocol))
-    throw new Error('O servidor indicou um fornecedor de identidade inválido.');
+    throw new Error(t().errors.badIssuer);
   if (url.protocol === 'http:' && !local(url))
-    throw new Error(
-      'O fornecedor de identidade indicado pelo servidor tem de usar https (http só é aceite para localhost).',
-    );
+    throw new Error(t().errors.issuerHttps);
   return issuer.replace(/\/+$/, '');
 }

@@ -1,6 +1,7 @@
 import type { ApiError } from '@/lib/api';
 import { dateOf } from '@/lib/format';
 import { parseDay } from '@/lib/history';
+import { locale, t } from '@/lib/i18n';
 import {
   accountSide,
   blankDraft,
@@ -33,7 +34,11 @@ type Ends = Pick<
 
 // A side with a bucket also carries the bucket's account: the bucket wins.
 export const sideKey = (accountId: string | null, bucketId: string | null) =>
-  bucketId ? bucketSide(bucketId) : accountId ? accountSide(accountId) : OUTSIDE;
+  bucketId
+    ? bucketSide(bucketId)
+    : accountId
+      ? accountSide(accountId)
+      : OUTSIDE;
 export const fromKey = (item: Ends) =>
   sideKey(item.fromAccountId, item.fromBucketId);
 export const toKey = (item: Ends) => sideKey(item.toAccountId, item.toBucketId);
@@ -57,16 +62,19 @@ export function recurringEffect(item: Ends & { type: string }, places: Places) {
   );
 }
 
-// "Banco → Casa", leaving out the outside, as the history does.
+// "Bank → Home", leaving out the outside, as the history does.
 export function routeOf(item: Ends, places: Places) {
   const name = (key: string) => {
     const side = parseSide(key);
     if (!side || side.kind === 'outside') return '';
     if (side.kind === 'account')
-      return places.accounts.find((entry) => entry.id === side.id)?.name ?? 'Conta';
+      return (
+        places.accounts.find((entry) => entry.id === side.id)?.name ??
+        t().recurring.unknownAccount
+      );
     return (
       places.buckets.find((entry) => entry.id === side.id)?.name ??
-      'Finalidade arquivada'
+      t().recurring.archivedBucket
     );
   };
   return [name(fromKey(item)), name(toKey(item))].filter(Boolean).join(' → ');
@@ -81,27 +89,18 @@ export type Schedule = {
   mode: RecurringMode;
 };
 
-export const FREQUENCIES: { value: RecurringFrequency; label: string }[] = [
-  { value: 'WEEKLY', label: 'Semanal' },
-  { value: 'MONTHLY', label: 'Mensal' },
-  { value: 'YEARLY', label: 'Anual' },
+export const FREQUENCIES: RecurringFrequency[] = [
+  'WEEKLY',
+  'MONTHLY',
+  'YEARLY',
 ];
 
-// 1 = Monday … 7 = Sunday, as the API counts them.
-export const WEEKDAYS = [
-  { short: 'Seg', long: 'segunda' },
-  { short: 'Ter', long: 'terça' },
-  { short: 'Qua', long: 'quarta' },
-  { short: 'Qui', long: 'quinta' },
-  { short: 'Sex', long: 'sexta' },
-  { short: 'Sáb', long: 'sábado' },
-  { short: 'Dom', long: 'domingo' },
-];
 // getDay counts from Sunday = 0.
-const weekdayOf = (iso: string) => (((parseDay(iso)?.getDay() ?? 1) + 6) % 7) + 1;
+const weekdayOf = (iso: string) =>
+  (((parseDay(iso)?.getDay() ?? 1) + 6) % 7) + 1;
 const dayOfMonth = (iso: string) => parseDay(iso)?.getDate() ?? 1;
 const monthName = (iso: string) =>
-  dateOf(iso).toLocaleDateString('pt-PT', { month: 'long' });
+  dateOf(iso).toLocaleDateString(locale(), { month: 'long' });
 
 // The day a schedule falls on when the person has not chosen one: the start's.
 export const defaultDay = (frequency: RecurringFrequency, startsOn: string) =>
@@ -123,25 +122,25 @@ export const scheduleOf = (item: Recurring): Schedule => ({
   mode: item.mode,
 });
 
-const onWeekday = (day: number) => {
-  const name = WEEKDAYS[day - 1]?.long ?? '…';
-  return day >= 6 ? `ao ${name}` : `à ${name}`;
-};
+// 1 = Monday … 7 = Sunday, as the API counts them.
+const onWeekday = (day: number) => t().recurring.weekdays[day - 1]?.on ?? '…';
 
-// "Todos os meses, ao dia 5", for sentences.
+// "Every month, on the 5th", for sentences.
 export function scheduleText({ frequency, day, startsOn }: Schedule) {
-  if (frequency === 'WEEKLY') return `Todas as semanas, ${onWeekday(day)}`;
+  const say = t().recurring;
+  if (frequency === 'WEEKLY') return say.everyWeek(onWeekday(day));
   if (frequency === 'MONTHLY')
-    return day === 31 ? 'No último dia de cada mês' : `Todos os meses, ao dia ${day}`;
-  return `Todos os anos, a ${day} de ${monthName(startsOn)}`;
+    return day === 31 ? say.everyMonthLast : say.everyMonth(day);
+  return say.everyYear(day, monthName(startsOn));
 }
 
-// "Mensal, dia 5", for rows.
+// "Monthly, on the 5th", for rows.
 export function scheduleShort({ frequency, day, startsOn }: Schedule) {
-  if (frequency === 'WEEKLY') return `Semanal, ${onWeekday(day)}`;
+  const say = t().recurring;
+  if (frequency === 'WEEKLY') return say.weekly(onWeekday(day));
   if (frequency === 'MONTHLY')
-    return day === 31 ? 'Mensal, último dia' : `Mensal, dia ${day}`;
-  return `Anual, ${day} de ${monthName(startsOn)}`;
+    return day === 31 ? say.monthlyLast : say.monthly(day);
+  return say.yearly(day, monthName(startsOn));
 }
 
 // What a recurring weighs in a month, to add up different frequencies.
@@ -180,35 +179,35 @@ export function dueGroups(due: DueOccurrence[]): DueGroup[] {
   return [...groups.values()];
 }
 
-// "hoje", "ontem", "há 8 dias".
+// "today", "yesterday", "8 days ago".
 export function dueWhen(iso: string) {
   const date = parseDay(iso);
   if (!date) return iso;
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const days = Math.round((now.getTime() - date.getTime()) / 86400000);
-  if (days <= 0) return 'hoje';
-  if (days === 1) return 'ontem';
-  return `há ${days} dias`;
+  if (days <= 0) return t().recurring.today;
+  if (days === 1) return t().recurring.yesterday;
+  return t().recurring.daysAgo(days);
 }
 
-// "hoje", "amanhã", "em 5 dias", then the date itself.
+// "today", "tomorrow", "in 5 days", then the date itself.
 export function untilWhen(iso: string) {
   const date = parseDay(iso);
   if (!date) return iso;
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const days = Math.round((date.getTime() - now.getTime()) / 86400000);
-  if (days <= 0) return 'hoje';
-  if (days === 1) return 'amanhã';
-  if (days < 14) return `em ${days} dias`;
-  return `a ${shortDay(iso)}`;
+  if (days <= 0) return t().recurring.today;
+  if (days === 1) return t().recurring.tomorrow;
+  if (days < 14) return t().recurring.inDays(days);
+  return t().recurring.onDay(shortDay(iso));
 }
 
-// "1 out", with the year only when it is not this one.
+// "1 Oct", with the year only when it is not this one.
 export function shortDay(iso: string) {
   const date = dateOf(iso);
-  // Built by hand: some engines write pt-PT day and month as "1/10".
+  // Built by hand: some engines write a pt-PT day and month as "1/10".
   const { day, month } = tileParts(iso);
   const text = `${day} ${month}`;
   return date.getFullYear() === new Date().getFullYear()
@@ -222,7 +221,7 @@ export function tileParts(iso: string) {
   return {
     day: date.getDate(),
     month: date
-      .toLocaleDateString('pt-PT', { month: 'short' })
+      .toLocaleDateString(locale(), { month: 'short' })
       .replace('.', ''),
   };
 }
@@ -268,13 +267,16 @@ export function recurringPatch(
   if (edit.amount && Number(edit.amount) !== Number(item.transactionAmount))
     body.transactionAmount = edit.amount;
   if (edit.category !== item.category) body.category = edit.category;
-  if (edit.from !== fromKey(item)) Object.assign(body, sideBody('from', edit.from));
+  if (edit.from !== fromKey(item))
+    Object.assign(body, sideBody('from', edit.from));
   if (edit.to !== toKey(item)) Object.assign(body, sideBody('to', edit.to));
   const { schedule } = edit;
-  if (schedule.frequency !== item.frequency) body.frequency = schedule.frequency;
+  if (schedule.frequency !== item.frequency)
+    body.frequency = schedule.frequency;
   if (schedule.day !== item.day) body.day = schedule.day;
   if (schedule.startsOn !== item.startsOn) body.startsOn = schedule.startsOn;
-  if (schedule.endsOn !== (item.endsOn ?? '')) body.endsOn = schedule.endsOn || null;
+  if (schedule.endsOn !== (item.endsOn ?? ''))
+    body.endsOn = schedule.endsOn || null;
   if (schedule.mode !== item.mode) body.mode = schedule.mode;
   const rescheduled = ['frequency', 'day', 'startsOn', 'endsOn'].some(
     (key) => key in body,
@@ -286,33 +288,20 @@ export function recurringPatch(
 // details fall through to the server's own words.
 export function explainRecurring(error: ApiError): string | undefined {
   const detail = error.problem.detail ?? '';
-  const next = /next occurrence, on (\d{4}-\d{2}-\d{2}), is not due/i.exec(detail);
-  if (next) return `A próxima ocorrência é só a ${shortDay(next[1])}.`;
-  if (/already handled/i.test(detail))
-    return 'Esta ocorrência já tinha sido tratada noutro dispositivo. A lista foi atualizada.';
-  if (/changed while it was being/i.test(detail))
-    return 'Este recorrente foi alterado noutro dispositivo entretanto. Os dados foram atualizados: revê e tenta outra vez.';
-  if (/busy; retry/i.test(detail))
-    return 'A conta ou a finalidade estava ocupada com outro movimento. Tenta outra vez.';
-  const known: Record<string, string> = {
-    'Give an account or a bucket, not both':
-      'Em cada lado escolhe uma conta ou uma finalidade, não as duas.',
-    'A recurring needs an origin or a destination':
-      'Escolhe pelo menos uma conta ou finalidade, de onde sai ou para onde vai.',
-    'Origin and destination are the same': 'A origem e o destino são iguais.',
-    'day must be between 1 and 7 for WEEKLY':
-      'Num recorrente semanal, o dia é de segunda a domingo.',
-    'endsOn must not be before startsOn': 'O fim não pode ser antes do início.',
-    'Account not found': 'Essa conta já não existe. Atualiza e escolhe outra.',
-    'Bucket not found':
-      'Essa finalidade já não existe ou foi arquivada. Atualiza e escolhe outra.',
-    'Recurring not found': 'Este recorrente já não existe.',
-    'This recurring is recorded automatically':
-      'Este recorrente é automático: não se confirma nem se salta.',
-    'This recurring has finished': 'Este recorrente já terminou.',
-  };
+  const next = /next occurrence, on (\d{4}-\d{2}-\d{2}), is not due/i.exec(
+    detail,
+  );
+  const say = t().recurring;
+  if (next) return say.notDueYet(shortDay(next[1]));
+  if (/already handled/i.test(detail)) return say.alreadyHandled;
+  if (/changed while it was being/i.test(detail)) return say.changedMeanwhile;
+  if (/busy; retry/i.test(detail)) return say.busy;
+  const known: Record<string, string | undefined> = say.known;
   if (known[detail]) return known[detail];
   if (error.message.startsWith('Request validation failed'))
-    return error.message.replace(/^Request validation failed/, 'Verifica os dados');
+    return error.message.replace(
+      /^Request validation failed/,
+      say.checkDetails,
+    );
   return undefined;
 }

@@ -10,7 +10,7 @@ describe('cannotReachServer', () => {
   it('namesCorsAndTheImagesCspOnTheWeb', () => {
     const message = cannotReachServer('https://w.example');
     expect(message).toContain('CORS_ALLOWED_ORIGINS');
-    expect(message).toContain('CSP_CONNECT_SRC inclui https://w.example');
+    expect(message).toContain('CSP_CONNECT_SRC includes https://w.example');
   });
   it('namesOnlyCorsOnAndroid', () => {
     vi.mocked(isNative).mockReturnValue(true);

@@ -1,4 +1,5 @@
 import { money, monthYear, percent } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { GoalView } from '@/lib/types';
 
 /*
@@ -29,7 +30,14 @@ export function goalLine(goals: GoalView[], balance: number) {
   const all = goals.map((goal) => progressOf(goal, balance));
   const reached = all.filter((item) => item.reached).length;
   if (!all.length)
-    return { all, reached, done: 0, target: 0, left: 0, text: 'Sem objetivo' };
+    return {
+      all,
+      reached,
+      done: 0,
+      target: 0,
+      left: 0,
+      text: t().goals.noGoal,
+    };
   const next =
     all.find((item) => !item.reached) ??
     all.reduce((a, b) =>
@@ -43,9 +51,13 @@ export function goalLine(goals: GoalView[], balance: number) {
     target: Number(next.goal.goalAmount),
     left: next.left,
     text: next.reached
-      ? `${all.length > 1 ? 'Objetivos alcançados' : 'Objetivo alcançado'}`
-      : `Faltam ${money(next.left)}${
-          next.goal.goalObjective ? ` · ${monthYear(next.goal.goalObjective)}` : ''
+      ? all.length > 1
+        ? t().goals.goalsReached
+        : t().goals.goalReached
+      : `${t().goals.left(money(next.left))}${
+          next.goal.goalObjective
+            ? ` · ${monthYear(next.goal.goalObjective)}`
+            : ''
         }${count}`,
   };
 }

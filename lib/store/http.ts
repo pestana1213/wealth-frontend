@@ -14,12 +14,14 @@ const at = (path: string, id: string) => `${path}/${encodeURIComponent(id)}`;
 // The store over wealth-service's REST API. `send` is lib/api's `request`.
 export function createHttpStore(send: typeof request): WealthStore {
   const get = <T>(path: string) => send<T>(path, undefined, 'GET');
-  const post = <T = void>(path: string, body?: object) => send<T>(path, body, 'POST');
+  const post = <T = void>(path: string, body?: object) =>
+    send<T>(path, body, 'POST');
   const patch = (path: string, body: object) => send<void>(path, body, 'PATCH');
   const del = (path: string) => send<void>(path, undefined, 'DELETE');
   return {
     register: () => post<{ id: string }>('/users/me'),
-    dashboard: async () => normalizeDashboard(await get<Dashboard>('/dashboard')),
+    dashboard: async () =>
+      normalizeDashboard(await get<Dashboard>('/dashboard')),
     transactions: (page) => get<TransactionPage>(`/transactions?page=${page}`),
     createTransaction: (input) => post('/transactions', input),
     reverseTransaction: (id) => post(`${at('/transactions', id)}/reversal`),
@@ -43,7 +45,10 @@ export function createHttpStore(send: typeof request): WealthStore {
     updateRecurring: (id, body) => patch(at('/v1/recurring', id), body),
     deleteRecurring: (id) => del(at('/v1/recurring', id)),
     confirmOccurrence: (id, body = {}) =>
-      post(`${at('/v1/recurring', id)}/confirm`, Object.keys(body).length ? body : undefined),
+      post(
+        `${at('/v1/recurring', id)}/confirm`,
+        Object.keys(body).length ? body : undefined,
+      ),
     skipOccurrence: (id) => post(`${at('/v1/recurring', id)}/skip`),
   };
 }

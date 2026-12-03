@@ -11,20 +11,19 @@ import {
   syncReminders,
   type Reminders,
 } from '@/lib/notifications';
+import { t } from '@/lib/i18n';
 import { pushAvailable } from '@/lib/platform';
 import type { Wealth } from '@/lib/use-wealth';
 
-const REMINDERS: { key: keyof Reminders; label: string; hint: string }[] = [
+const reminderRows = (
+  say = t().settings,
+): { key: keyof Reminders; label: string; hint: string }[] => [
   {
     key: 'valuations',
-    label: 'Atualizar investimentos',
-    hint: 'Dia 1 de cada mês, às 10h.',
+    label: say.updateInvestments,
+    hint: say.updateInvestmentsHint,
   },
-  {
-    key: 'goals',
-    label: 'Prazos dos objetivos',
-    hint: '30 dias antes da data de um objetivo por atingir.',
-  },
+  { key: 'goals', label: say.goalDeadlines, hint: say.goalDeadlinesHint },
 ];
 
 // Only in the Android app: reminders and push.
@@ -37,9 +36,7 @@ export function NativeSettings({ w }: { w: Wealth }) {
   async function toggle(key: keyof Reminders, on: boolean) {
     setProblem('');
     if (on && !(await allowNotifications())) {
-      setProblem(
-        'O Android não deu permissão para notificações. Ativa-a nas definições do telemóvel.',
-      );
+      setProblem(t().settings.notificationsDenied);
       return;
     }
     const next = { ...reminders, [key]: on };
@@ -51,8 +48,8 @@ export function NativeSettings({ w }: { w: Wealth }) {
   return (
     <>
       <section className="block">
-        <h3>Lembretes</h3>
-        {REMINDERS.map((item) => (
+        <h3>{t().settings.reminders}</h3>
+        {reminderRows().map((item) => (
           <div className="toggle-row" key={item.key}>
             <span>
               <b id={`reminder-${item.key}`}>{item.label}</b>
@@ -68,11 +65,9 @@ export function NativeSettings({ w }: { w: Wealth }) {
       </section>
 
       <section className="block">
-        <h3>Notificações push</h3>
+        <h3>{t().settings.push}</h3>
         {!pushAvailable() ? (
-          <p className="field-hint">
-            Ainda não configuradas nesta versão da app.
-          </p>
+          <p className="field-hint">{t().settings.pushNotSetUp}</p>
         ) : token ? (
           <button
             type="button"
@@ -84,9 +79,7 @@ export function NativeSettings({ w }: { w: Wealth }) {
               });
             }}
           >
-            <span className="menu-icon">
-              {copied ? <Check /> : <Copy />}
-            </span>
+            <span className="menu-icon">{copied ? <Check /> : <Copy />}</span>
             <code>{token.slice(0, 24)}…</code>
           </button>
         ) : (
@@ -100,7 +93,7 @@ export function NativeSettings({ w }: { w: Wealth }) {
                 .catch((e: Error) => setProblem(e.message));
             }}
           >
-            Ativar notificações push
+            {t().settings.turnOnPush}
           </button>
         )}
       </section>

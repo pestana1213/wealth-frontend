@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { DateTile } from '@/components/recurring';
+import { t } from '@/lib/i18n';
 
 // Seen once per device; Settings can show it again.
 const STORED_INTRO = 'wealth:intro:v1';
@@ -33,17 +34,19 @@ function markSeen() {
 
 type Slide = { title: string; text: string; art: ReactNode };
 
-const SLIDES: Slide[] = [
+// Built at render, in the language of the moment.
+const slides = (say = t().intro): Slide[] => [
   {
-    title: 'Todo o teu dinheiro, num só sítio',
-    text: 'Vê quanto tens, onde está e para que serve. Sem folhas de cálculo.',
+    title: say.allTitle,
+    text: say.allText,
     art: (
       <div className="art-hero">
-        <small>Património</small>
+        <small>{t().home.worth}</small>
         <b>
-          24 850<span>,00 €</span>
+          {say.worth[0]}
+          <span>{say.worth[1]}</span>
         </b>
-        <em>▲ + 1 240 € no mercado</em>
+        <em>{say.gain}</em>
         <div className="art-bar">
           <i style={{ flexGrow: 5, ['--c' as string]: 'var(--purpose-1)' }} />
           <i style={{ flexGrow: 3, ['--c' as string]: 'var(--purpose-2)' }} />
@@ -54,42 +57,45 @@ const SLIDES: Slide[] = [
     ),
   },
   {
-    title: 'Contas: onde está',
-    text: 'Um banco, uma corretora, um mealheiro. Cada conta guarda o seu saldo — e, se investires, quanto vale hoje.',
+    title: say.accountsTitle,
+    text: say.accountsText,
     art: (
       <ul className="art-list">
         <li>
           <span style={{ ['--c' as string]: 'var(--place-1)' }}>
             <Landmark />
           </span>
-          Banco<b>8 200 €</b>
+          {say.bank}
+          <b>{say.bankAmount}</b>
         </li>
         <li>
           <span style={{ ['--c' as string]: 'var(--place-2)' }}>
             <TrendingUp />
           </span>
-          Corretora<b>16 400 €</b>
+          {say.broker}
+          <b>{say.brokerAmount}</b>
         </li>
         <li>
           <span style={{ ['--c' as string]: 'var(--place-3)' }}>
             <PiggyBank />
           </span>
-          Mealheiro<b>250 €</b>
+          {say.piggy}
+          <b>{say.piggyAmount}</b>
         </li>
       </ul>
     ),
   },
   {
-    title: 'Finalidades: para que serve',
-    text: 'Cada conta divide o seu dinheiro por destinos como Casa ou Emergência, e cada destino pode ter vários objetivos. O total não muda — só fica organizado.',
+    title: say.bucketsTitle,
+    text: say.bucketsText,
     art: (
       <div className="art-goals">
         {[
-          ['Emergência', 'var(--purpose-1)', 82],
-          ['Casa', 'var(--purpose-2)', 45],
-          ['Férias', 'var(--purpose-3)', 100],
+          [t().newBucket.suggestions[0], 'var(--purpose-1)', 82],
+          [t().newBucket.suggestions[1], 'var(--purpose-2)', 45],
+          [t().newBucket.suggestions[2], 'var(--purpose-3)', 100],
         ].map(([name, color, done]) => (
-          <div key={name as string} style={{ ['--c' as string]: color }}>
+          <div key={color as string} style={{ ['--c' as string]: color }}>
             <svg viewBox="0 0 40 40" aria-hidden="true">
               <circle cx="20" cy="20" r="16" className="ring-track" />
               <circle
@@ -111,55 +117,55 @@ const SLIDES: Slide[] = [
     ),
   },
   {
-    title: 'Recorrentes: o que se repete',
-    text: 'Renda, salário, subscrições. Regista uma vez e, quando chegar o dia, a app pede-te para confirmar ou saltar.',
+    title: say.recurringTitle,
+    text: say.recurringText,
     art: (
       <ul className="art-recurring">
         <li>
           <DateTile date="2026-12-01" effect="EXPENSE" />
           <span>
-            Renda
-            <small>Todos os meses, ao dia 1</small>
+            {say.rent}
+            <small>{t().recurring.everyMonth(1)}</small>
           </span>
-          <b>−750 €</b>
-          <em>Confirmar</em>
+          <b>{say.rentAmount}</b>
+          <em>{t().common.confirm}</em>
         </li>
         <li>
           <DateTile date="2026-12-05" effect="INCOME" />
           <span>
-            Salário
-            <small>Todos os meses, ao dia 5</small>
+            {say.salary}
+            <small>{t().recurring.everyMonth(5)}</small>
           </span>
-          <b className="in">+1 800 €</b>
+          <b className="in">{say.salaryAmount}</b>
         </li>
         <li>
           <DateTile date="2026-12-18" effect="EXPENSE" />
           <span>
             Netflix
-            <small>Todos os meses, ao dia 18</small>
+            <small>{t().recurring.everyMonth(18)}</small>
           </span>
-          <b>−13,99 €</b>
+          <b>{say.netflixAmount}</b>
         </li>
       </ul>
     ),
   },
   {
-    title: 'Tudo começa no +',
-    text: 'Escreve o montante, escolhe de onde sai e para onde vai, guarda. Se é entrada, saída, transferência ou alocação, a app percebe sozinha.',
+    title: say.plusTitle,
+    text: say.plusText,
     art: (
       <div className="art-plus">
         <div className="art-tiles">
           <span data-kind="income">
-            <ArrowDownLeft /> Entrada
+            <ArrowDownLeft /> {t().presets.INCOME.title}
           </span>
           <span data-kind="expense">
-            <ArrowUpRight /> Saída
+            <ArrowUpRight /> {t().presets.EXPENSE.title}
           </span>
           <span data-kind="transfer">
-            <ArrowLeftRight /> Transferir
+            <ArrowLeftRight /> {t().presets.TRANSFER.title}
           </span>
           <span data-kind="allocate">
-            <PieChart /> Alocar
+            <PieChart /> {t().presets.ALLOCATE.title}
           </span>
         </div>
         <div className="art-dock">
@@ -179,7 +185,8 @@ const SLIDES: Slide[] = [
 export function Intro({ onDone }: { onDone: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
-  const last = index === SLIDES.length - 1;
+  const all = slides();
+  const last = index === all.length - 1;
 
   useEffect(() => {
     const node = track.current;
@@ -201,7 +208,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <section className="intro" aria-label="Introdução">
+    <section className="intro" aria-label={t().intro.label}>
       <div className="intro-top">
         <span className="brand">
           <span className="brand-mark" aria-hidden="true" />
@@ -209,14 +216,14 @@ export function Intro({ onDone }: { onDone: () => void }) {
         </span>
         {!last && (
           <button type="button" className="text-btn" onClick={finish}>
-            Saltar
+            {t().intro.skip}
           </button>
         )}
       </div>
       <div className="intro-track" ref={track}>
-        {SLIDES.map((slide, at) => (
+        {all.map((slide, at) => (
           <section
-            key={slide.title}
+            key={at}
             className="intro-slide"
             data-active={at === index ? '' : undefined}
             aria-hidden={at !== index}
@@ -229,8 +236,8 @@ export function Intro({ onDone }: { onDone: () => void }) {
       </div>
       <div className="intro-foot">
         <div className="dots" aria-hidden="true">
-          {SLIDES.map((slide, at) => (
-            <i key={slide.title} data-on={at === index ? '' : undefined} />
+          {all.map((slide, at) => (
+            <i key={at} data-on={at === index ? '' : undefined} />
           ))}
         </div>
         <button
@@ -238,7 +245,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
           className="btn primary wide"
           onClick={() => (last ? finish() : goTo(index + 1))}
         >
-          {last ? 'Começar' : 'Seguinte'}
+          {last ? t().intro.start : t().intro.next}
         </button>
       </div>
     </section>

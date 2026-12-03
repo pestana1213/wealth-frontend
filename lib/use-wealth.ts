@@ -1,9 +1,16 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as NativeApp } from '@capacitor/app';
-import { isApiError, SIGNED_OUT_EVENT, TokenRefused, withRetry, type ApiError } from '@/lib/api';
+import {
+  isApiError,
+  SIGNED_OUT_EVENT,
+  TokenRefused,
+  withRetry,
+  type ApiError,
+} from '@/lib/api';
 import { currentStore } from '@/lib/store';
 import { goalLine } from '@/lib/goals';
+import { t } from '@/lib/i18n';
 import type { Movement, Places } from '@/lib/movement';
 import * as auth from '@/lib/auth';
 import { explainRecurring } from '@/lib/recurring';
@@ -93,8 +100,6 @@ export const gainOf = (account: Account) =>
  */
 export type Resource = 'history' | 'recurring' | 'valuations';
 
-export const TOKEN_REFUSED_AT_LOGIN =
-  'O servidor recusou o token do fornecedor de identidade. Confirma que os tokens do cliente público trazem a audiência definida em OIDC_AUDIENCE e o scope openid.';
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
 export function useWealth() {
@@ -253,9 +258,7 @@ export function useWealth() {
     const active = inUse();
     fresh.current = new Set();
     if (active.includes('valuations')) void load('valuations');
-    await Promise.all(
-      active.filter((item) => item !== 'valuations').map(load),
-    );
+    await Promise.all(active.filter((item) => item !== 'valuations').map(load));
   }
   function takeDashboard(dashboard: Dashboard) {
     dashboardRef.current = dashboard;
@@ -300,7 +303,9 @@ export function useWealth() {
     const user = await store.register().catch((e: unknown) => {
       // The token is minutes old: wealth-service refusing it means the two
       // disagree, and signing in again would only loop.
-      throw e instanceof TokenRefused ? new Error(TOKEN_REFUSED_AT_LOGIN) : e;
+      throw e instanceof TokenRefused
+        ? new Error(t().errors.tokenRefusedAtLogin)
+        : e;
     });
     await auth.rememberUser(user.id);
     setMe({ userId: user.id, name: session.name, email: session.email });
@@ -333,7 +338,11 @@ export function useWealth() {
         if (!current) return;
         // A launch URL from a login that is long over (the app restarted
         // from the recents list) is no reason to hide the stored session.
-        if (launch?.url && auth.isCallback(launch.url) && (await completeLogin(launch.url)))
+        if (
+          launch?.url &&
+          auth.isCallback(launch.url) &&
+          (await completeLogin(launch.url))
+        )
           return;
         if (!current) return;
       }
@@ -389,7 +398,7 @@ export function useWealth() {
       try {
         await refresh();
       } catch {
-        setNotice(`${done ?? 'Guardado'}. Puxa para atualizar os saldos.`);
+        setNotice(t().notices.pullToRefresh(done ?? t().notices.saved));
       }
       return true;
     } catch (e) {
@@ -404,10 +413,7 @@ export function useWealth() {
 
   // A refused change to a recurring usually means this view is behind (handled
   // on another device, finished, edited): the list is fetched again.
-  async function runRecurring(
-    task: () => Promise<unknown>,
-    done: string,
-  ) {
+  async function runRecurring(task: () => Promise<unknown>, done: string) {
     const ok = await run(task, done, explainRecurring);
     if (!ok) await loadRecurring();
     return ok;
@@ -476,29 +482,24 @@ export function useWealth() {
     record: (movement: Movement) =>
       run(
         () => withRetry(() => store.createTransaction(movement)),
-        'Movimento registado',
+        t().notices.movementRecorded,
       ),
     reverse: (id: string) =>
       run(
-        () =>
-          withRetry(() => store.reverseTransaction(id)),
-        'Movimento revertido',
+        () => withRetry(() => store.reverseTransaction(id)),
+        t().notices.movementReversed,
         (e) =>
           e.status === 409 && !e.problem.detail
-            ? 'Uma finalidade deste movimento mudou de conta desde então, por isso já não pode ser revertido.'
+            ? t().notices.reverseMoved
             : undefined,
       ),
     createAccount: (name: string, type: AccountType, amount: string) =>
       run(
-        () =>
-          store.createAccount({ name, type, currentAmount: amount || '0' }),
-        'Conta criada',
+        () => store.createAccount({ name, type, currentAmount: amount || '0' }),
+        t().notices.accountCreated,
       ),
     updateAccount: (id: string, body: AccountUpdate) =>
-      run(
-        () => store.updateAccount(id, body),
-        'Conta atualizada',
-      ),
+      run(() => store.updateAccount(id, body), t().notices.accountUpdated),
     async recordValuation(accountId: string, value: string, valuedAt: string) {
       setBusy(true);
       setError('');
@@ -511,7 +512,7 @@ export function useWealth() {
           ...current,
           [accountId]: [...(current[accountId] || []), valuation],
         }));
-        setNotice('Valor registado');
+        setNotice(t().notices.valueRecorded);
         return true;
       } catch (e) {
         setError((e as Error).message);
@@ -542,11 +543,8 @@ export function useWealth() {
               goalObjective: goal.date || null,
             });
         },
-        'Finalidade criada',
-        (e) =>
-          e.status === 404
-            ? 'Essa conta já não existe. Atualiza e escolhe outra.'
-            : undefined,
+        t().notices.bucketCreated,
+        (e) => (e.status === 404 ? t().notices.accountGone : undefined),
       ),
     // Moving to another account goes first and alone: it needs the bucket
     // empty, and a new amount belongs to the new account.
@@ -559,25 +557,19 @@ export function useWealth() {
             await store.updateBucket(id, { accountId });
             moving = false;
           }
-          if (Object.keys(rest).length)
-            await store.updateBucket(id, rest);
+          if (Object.keys(rest).length) await store.updateBucket(id, rest);
         },
-        accountId ? 'Finalidade mudada de conta' : 'Finalidade atualizada',
+        accountId ? t().notices.bucketMoved : t().notices.bucketUpdated,
         (e) => {
           if (!moving) return undefined;
-          if (e.status === 409)
-            return 'Só uma finalidade vazia pode mudar de conta. Tira-lhe primeiro o dinheiro (Mover ou Gastar) e depois muda a conta.';
-          if (e.status === 404)
-            return 'Essa conta já não existe. Atualiza e escolhe outra.';
+          if (e.status === 409) return t().notices.onlyEmptyMoves;
+          if (e.status === 404) return t().notices.accountGone;
           return undefined;
         },
       );
     },
     archiveBucket: (id: string) =>
-      run(
-        () => store.archiveBucket(id),
-        'Finalidade arquivada',
-      ),
+      run(() => store.archiveBucket(id), t().notices.bucketArchived),
     createGoal: (bucketId: string, amount: string, date: string) =>
       run(
         () =>
@@ -586,44 +578,40 @@ export function useWealth() {
             goalAmount: amount,
             goalObjective: date || null,
           }),
-        'Objetivo criado',
+        t().notices.goalCreated,
       ),
     updateGoal: (id: string, body: GoalUpdate) =>
-      run(
-        () => store.updateGoal(id, body),
-        'Objetivo atualizado',
-      ),
+      run(() => store.updateGoal(id, body), t().notices.goalUpdated),
     createRecurring: (body: RecurringInput) =>
-      runRecurring(() => store.createRecurring(body), 'Recorrente criado'),
+      runRecurring(
+        () => store.createRecurring(body),
+        t().notices.recurringCreated,
+      ),
     updateRecurring: (id: string, body: RecurringUpdate) =>
       runRecurring(
         () => store.updateRecurring(id, body),
-        'Recorrente atualizado',
+        t().notices.recurringUpdated,
       ),
     deleteRecurring: (id: string) =>
       runRecurring(
         () => store.deleteRecurring(id),
-        'Recorrente apagado',
+        t().notices.recurringDeleted,
       ),
     // Both act on the recurring's oldest waiting occurrence. Only "busy;
     // retry" is sent again: repeating any other refusal could confirm the
     // next occurrence instead.
     confirmDue: (id: string, body: ConfirmBody = {}) =>
       runRecurring(
-        () =>
-          withRetry(() => store.confirmOccurrence(id, body)),
-        'Movimento registado',
+        () => withRetry(() => store.confirmOccurrence(id, body)),
+        t().notices.movementRecorded,
       ),
     skipDue: (id: string) =>
       runRecurring(
         () => store.skipOccurrence(id),
-        'Ocorrência saltada',
+        t().notices.occurrenceSkipped,
       ),
     deleteGoal: (id: string) =>
-      run(
-        () => store.deleteGoal(id),
-        'Objetivo removido',
-      ),
+      run(() => store.deleteGoal(id), t().notices.goalRemoved),
   };
 }
 export type Wealth = ReturnType<typeof useWealth>;

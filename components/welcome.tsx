@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { LogOut, RefreshCw } from 'lucide-react';
 import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { LOGIN_ERROR } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { serverUrl, setServerUrl } from '@/lib/server';
-import { Alert } from '@/components/kit';
+import { Alert, LanguageSwitch } from '@/components/kit';
 import { ServerInput } from '@/components/server-settings';
 import type { Wealth } from '@/lib/use-wealth';
 
@@ -17,11 +18,11 @@ export function Welcome({ w }: { w: Wealth }) {
       <div className="welcome-head">
         <Brand />
         <h1>
-          {w.me?.name ? `Olá, ${w.me.name.split(' ')[0]}.` : 'Olá.'}
+          {t().welcome.hello(w.me?.name?.split(' ')[0])}
           <br />
-          <span>Algo falhou.</span>
+          <span>{t().welcome.failed}</span>
         </h1>
-        <p>Não foi possível carregar as tuas contas.</p>
+        <p>{t().welcome.couldNotLoad}</p>
       </div>
       {w.error && <Alert>{w.error}</Alert>}
       <button
@@ -33,14 +34,14 @@ export function Welcome({ w }: { w: Wealth }) {
           w.me?.userId ? void w.reload() : window.location.reload()
         }
       >
-        <RefreshCw className={w.busy ? 'spin' : undefined} /> Tentar outra vez
+        <RefreshCw className={w.busy ? 'spin' : undefined} /> {t().common.retry}
       </button>
       <button
         type="button"
         className="text-btn logout-link"
         onClick={() => void w.disconnect()}
       >
-        <LogOut /> Terminar sessão
+        <LogOut /> {t().welcome.signOut}
       </button>
     </div>
   );
@@ -62,11 +63,13 @@ function Login({ w }: { w: Wealth }) {
   const [problem, setProblem] = useState('');
   const [starting, setStarting] = useState(false);
   // A failed login, left by the web callback (src/main.tsx). Shown once.
-  const [failed, setFailed] = useState(() => sessionStorage.getItem(LOGIN_ERROR) ?? '');
+  const [failed, setFailed] = useState(
+    () => sessionStorage.getItem(LOGIN_ERROR) ?? '',
+  );
   useEffect(() => {
     sessionStorage.removeItem(LOGIN_ERROR);
   }, []);
-  // The address changed in the settings: show the new one, or Entrar would
+  // The address changed in the settings: show the new one, or signing in would
   // switch back to the old.
   useEffect(() => {
     const follow = () => setServer(serverUrl());
@@ -94,26 +97,36 @@ function Login({ w }: { w: Wealth }) {
       <div className="welcome-head">
         <Brand />
         <h1>
-          Olá.
+          {t().welcome.hello()}
           <br />
-          <span>Entra na tua conta.</span>
+          <span>{t().welcome.signInTitle}</span>
         </h1>
-        <p>Indica o endereço do teu wealth-service e entra pelo teu fornecedor de identidade.</p>
+        <p>{t().welcome.signInHint}</p>
       </div>
 
       <ServerInput value={server} onChange={setServer} />
 
-      {(problem || failed || w.error) && <Alert>{problem || failed || w.error}</Alert>}
+      {(problem || failed || w.error) && (
+        <Alert>{problem || failed || w.error}</Alert>
+      )}
 
-      <button type="submit" className="btn primary wide" disabled={w.busy || starting}>
+      <button
+        type="submit"
+        className="btn primary wide"
+        disabled={w.busy || starting}
+      >
         {w.busy || starting ? (
           <>
-            <RefreshCw className="spin" /> A entrar…
+            <RefreshCw className="spin" /> {t().welcome.signingIn}
           </>
         ) : (
-          'Entrar'
+          t().welcome.signIn
         )}
       </button>
+
+      <div className="welcome-language">
+        <LanguageSwitch />
+      </div>
     </form>
   );
 }

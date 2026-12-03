@@ -1,36 +1,7 @@
 import { accessToken, forgetSession, SignedOut } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { cannotReachServer } from '@/lib/reach';
 import { serverUrl } from '@/lib/server';
-
-// Said when the server gives no detail of its own.
-const messages: Record<number, string> = {
-  400: 'Verifica os dados e tenta outra vez.',
-  401: 'Sessão terminada. Entra outra vez para continuares.',
-  404: 'Registo não encontrado.',
-  409: 'Conflito com o estado atual. Atualiza e tenta outra vez.',
-  502: 'Não foi possível contactar o wealth-service. Verifica se está a correr.',
-};
-
-// Field names of validation errors, as the person knows them.
-const FIELDS: Record<string, string> = {
-  transactionAmount: 'Montante',
-  occurredAt: 'Data',
-  category: 'Categoria',
-  description: 'Nota',
-  name: 'Nome',
-  currentAmount: 'Valor',
-  goalAmount: 'Objetivo',
-  goalObjective: 'Data do objetivo',
-  accountId: 'Conta',
-  value: 'Valor',
-  valuedAt: 'Data',
-  type: 'Tipo',
-  frequency: 'Frequência',
-  day: 'Dia',
-  startsOn: 'Início',
-  endsOn: 'Fim',
-  mode: 'Modo',
-};
 
 // An RFC 9457 problem, as wealth-service sends every error.
 export type Problem = {
@@ -48,10 +19,14 @@ export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem;
   constructor(status: number, problem: Problem) {
+    const { errors } = t();
+    const names: Record<string, string | undefined> = errors.fields;
+    const said: Record<number, string | undefined> = errors.status;
     const fields = Object.entries(problem.errors ?? {}).map(
-      ([field, message]) => `${FIELDS[field] ?? field}: ${message}`,
+      ([field, message]) => `${names[field] ?? field}: ${message}`,
     );
-    const detail = problem.detail?.trim() || messages[status] || `O pedido falhou (${status}).`;
+    const detail =
+      problem.detail?.trim() || said[status] || errors.requestFailed(status);
     super(fields.length ? `${detail} (${fields.join('; ')})` : detail);
     this.name = 'ApiError';
     this.status = status;
@@ -63,8 +38,12 @@ export class ApiError extends Error {
   }
 }
 
-export const isApiError = (error: unknown, status?: number): error is ApiError =>
-  error instanceof ApiError && (status === undefined || error.status === status);
+export const isApiError = (
+  error: unknown,
+  status?: number,
+): error is ApiError =>
+  error instanceof ApiError &&
+  (status === undefined || error.status === status);
 
 async function problemOf(response: Response): Promise<Problem> {
   try {
@@ -100,14 +79,17 @@ export async function request<T>(
   try {
     headers.Authorization = `Bearer ${await accessToken(server)}`;
   } catch (error) {
-    if (error instanceof SignedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    if (error instanceof SignedOut)
+      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw error;
   }
   let response: Response;
   try {
     response = await fetch(
       `${server}${path}`,
-      body ? { method, headers, body: JSON.stringify(body) } : { method, headers },
+      body
+        ? { method, headers, body: JSON.stringify(body) }
+        : { method, headers },
     );
   } catch {
     throw new Error(cannotReachServer(server));
@@ -119,7 +101,8 @@ export async function request<T>(
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw new TokenRefused();
   }
-  if (!response.ok) throw new ApiError(response.status, await problemOf(response));
+  if (!response.ok)
+    throw new ApiError(response.status, await problemOf(response));
   // 204 No Content has no body to parse: archiving and deleting return nothing.
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -128,12 +111,16 @@ export async function request<T>(
 // Sends a change again when the server says the conflict was momentary (an
 // account or bucket busy with another movement). A 409 changed nothing, so
 // trying again cannot apply it twice.
-export async function withRetry<T>(task: () => Promise<T>, attempts = 3): Promise<T> {
+export async function withRetry<T>(
+  task: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await task();
     } catch (error) {
-      if (attempt >= attempts || !isApiError(error) || !error.retryable) throw error;
+      if (attempt >= attempts || !isApiError(error) || !error.retryable)
+        throw error;
       await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
     }
   }

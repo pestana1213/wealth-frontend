@@ -3,7 +3,9 @@ import { ApiError, request, SIGNED_OUT_EVENT, TokenRefused } from '@/lib/api';
 import { forgetSession, SignedOut } from '@/lib/auth';
 
 const server = vi.hoisted(() => ({ url: 'https://w.example' }));
-const token = vi.hoisted(() => ({ get: vi.fn(async (_server?: string) => 't') }));
+const token = vi.hoisted(() => ({
+  get: vi.fn(async (_server?: string) => 't'),
+}));
 vi.mock('@/lib/server', () => ({ serverUrl: () => server.url }));
 vi.mock('@/lib/auth', () => ({
   accessToken: (server?: string) => token.get(server),
@@ -45,7 +47,7 @@ describe('request', () => {
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(request('/dashboard')).rejects.toThrow(
-      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC inclui https:\/\/w\.example/,
+      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC includes https:\/\/w\.example/,
     );
   });
   it('signsOutWhenTheServerRefusesTheToken', async () => {

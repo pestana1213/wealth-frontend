@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Plus, Repeat } from 'lucide-react';
 import { Empty, Field, Segmented, SkeletonList } from '@/components/kit';
 import type { Open } from '@/components/flows';
 import { money, today } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { Effect } from '@/lib/movement';
 import {
   defaultDay,
@@ -17,13 +18,13 @@ import {
   scheduleShort,
   tileParts,
   untilWhen,
-  WEEKDAYS,
   type Schedule,
 } from '@/lib/recurring';
 import type { MovementType, Recurring, RecurringMode } from '@/lib/types';
 import type { Wealth } from '@/lib/use-wealth';
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 export const signOf = (type: MovementType) =>
   type === 'INCOME' ? '+' : type === 'EXPENSE' ? '−' : '';
@@ -48,7 +49,7 @@ export function DateTile({
       aria-hidden="true"
     >
       <b>{parts ? parts.day : '—'}</b>
-      <small>{parts ? parts.month : 'fim'}</small>
+      <small>{parts ? parts.month : t().schedule.end}</small>
     </span>
   );
 }
@@ -76,25 +77,31 @@ export function ScheduleFields({
   return (
     <>
       <fieldset className="field">
-        <legend className="field-label">Repete</legend>
+        <legend className="field-label">{t().schedule.repeats}</legend>
         <Segmented
-          label="Frequência"
-          options={FREQUENCIES}
+          label={t().schedule.frequency}
+          options={FREQUENCIES.map((value) => ({
+            value,
+            label: t().recurring.frequencies[value],
+          }))}
           value={frequency}
           onChange={(next) => {
             // A weekday and a day of the month do not translate into each other.
             const keep = chosen && weekly === (next === 'WEEKLY');
             if (!keep) setChosen(false);
-            set({ frequency: next, day: keep ? day : defaultDay(next, startsOn) });
+            set({
+              frequency: next,
+              day: keep ? day : defaultDay(next, startsOn),
+            });
           }}
         />
       </fieldset>
 
       <Field
-        label="Começa"
+        label={t().schedule.starts}
         hint={
           !existing && startsOn && startsOn < today()
-            ? 'Começa no passado: as ocorrências desde essa data ficam por confirmar.'
+            ? t().schedule.startsInPast
             : undefined
         }
       >
@@ -116,35 +123,42 @@ export function ScheduleFields({
       </Field>
 
       <fieldset className="field">
-        <legend className="field-label">{weekly ? 'Ao dia da semana' : 'Ao dia'}</legend>
+        <legend className="field-label">
+          {weekly ? t().schedule.onWeekday : t().schedule.onDay}
+        </legend>
         <div className={weekly ? 'day-grid week' : 'day-grid'}>
-          {(weekly ? WEEKDAYS.map((item) => item.short) : Array.from({ length: 31 }, (_, index) => String(index + 1))).map(
-            (label, index) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={day === index + 1}
-                aria-label={weekly ? WEEKDAYS[index].long : `Dia ${index + 1}`}
-                onClick={() => {
-                  setChosen(true);
-                  set({ day: index + 1 });
-                }}
-              >
-                {label}
-              </button>
-            ),
-          )}
+          {(weekly
+            ? t().recurring.weekdays.map((item) => item.short)
+            : Array.from({ length: 31 }, (_, index) => String(index + 1))
+          ).map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={day === index + 1}
+              aria-label={
+                weekly
+                  ? t().recurring.weekdays[index].long
+                  : t().schedule.day(index + 1)
+              }
+              onClick={() => {
+                setChosen(true);
+                set({ day: index + 1 });
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {!weekly && day >= 29 && (
-          <small className="field-hint">Nos meses mais curtos, calha no último dia.</small>
+          <small className="field-hint">{t().schedule.shortMonths}</small>
         )}
         {frequency === 'YEARLY' && (
-          <small className="field-hint">O mês é o da data de início.</small>
+          <small className="field-hint">{t().schedule.yearMonth}</small>
         )}
       </fieldset>
 
       <fieldset className="field">
-        <legend className="field-label">Termina</legend>
+        <legend className="field-label">{t().schedule.ends}</legend>
         <div className="chips">
           <button
             type="button"
@@ -155,7 +169,7 @@ export function ScheduleFields({
               set({ endsOn: '' });
             }}
           >
-            Nunca
+            {t().common.never}
           </button>
           <button
             type="button"
@@ -163,14 +177,14 @@ export function ScheduleFields({
             aria-pressed={ending}
             onClick={() => setEnding(true)}
           >
-            Numa data
+            {t().schedule.onADate}
           </button>
         </div>
         {ending && (
           <input
             type="date"
             className="input"
-            aria-label="Data do fim"
+            aria-label={t().schedule.endDate}
             required
             min={startsOn}
             value={endsOn}
@@ -180,25 +194,22 @@ export function ScheduleFields({
       </fieldset>
 
       <fieldset className="field">
-        <legend className="field-label">Como se regista</legend>
+        <legend className="field-label">{t().schedule.howRecorded}</legend>
         <Segmented<RecurringMode>
-          label="Modo"
+          label={t().schedule.mode}
           options={[
-            { value: 'CONFIRM', label: 'Confirmo eu' },
-            { value: 'AUTO', label: 'Automático' },
+            { value: 'CONFIRM', label: t().schedule.confirmMode },
+            { value: 'AUTO', label: t().schedule.autoMode },
           ]}
           value={mode}
           onChange={(next) => set({ mode: next })}
         />
         {mode === 'CONFIRM' ? (
-          <small className="field-hint">
-            Quando chegar o dia, aparece no Início para confirmares ou saltares.
-          </small>
+          <small className="field-hint">{t().schedule.confirmHint}</small>
         ) : (
           <p className="field-hint warn">
             <AlertTriangle aria-hidden="true" />
-            O registo automático ainda não está ativo no servidor: até lá, um
-            recorrente automático não regista nada sozinho.
+            {t().schedule.autoNotActive}
           </p>
         )}
       </fieldset>
@@ -223,8 +234,11 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
   return (
     <section className="card due" aria-labelledby="due-title">
       <header className="due-head">
-        <h2 id="due-title">A confirmar</h2>
-        <span className="due-count" aria-label={`${w.due.length} por confirmar`}>
+        <h2 id="due-title">{t().due.title}</h2>
+        <span
+          className="due-count"
+          aria-label={t().common.toConfirm(w.due.length)}
+        >
           {w.due.length}
         </span>
       </header>
@@ -247,7 +261,7 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                   {route && <small>{route}</small>}
                   <small className="due-when">
                     {capitalize(dueWhen(first.dueOn))}
-                    {count > 1 && ` · +${count - 1} em atraso`}
+                    {count > 1 && t().due.overdue(count - 1)}
                   </small>
                 </span>
                 <span className="tx-amount">
@@ -262,7 +276,9 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                   disabled={w.busy}
                   onClick={() => void act(id, 'skip')}
                 >
-                  {working === `skip:${id}` ? 'A saltar…' : 'Saltar'}
+                  {working === `skip:${id}`
+                    ? t().common.skipping
+                    : t().common.skip}
                 </button>
                 <button
                   type="button"
@@ -270,7 +286,9 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                   disabled={w.busy}
                   onClick={() => void act(id, 'confirm')}
                 >
-                  {working === `confirm:${id}` ? 'A confirmar…' : 'Confirmar'}
+                  {working === `confirm:${id}`
+                    ? t().common.confirming
+                    : t().common.confirm}
                 </button>
               </div>
             </li>
@@ -301,7 +319,12 @@ export function UpcomingRail({
   if (!w.loaded.recurring) return null;
   if (!w.recurring.length) {
     // An invitation, once the person is using the app and has none.
-    if (!invite || w.recurringError || !w.data.accounts.length || !w.transactions.length)
+    if (
+      !invite ||
+      w.recurringError ||
+      !w.data.accounts.length ||
+      !w.transactions.length
+    )
       return null;
     return (
       <button type="button" className="card nudge subtle" onClick={create}>
@@ -309,11 +332,8 @@ export function UpcomingRail({
           <Repeat />
         </span>
         <span>
-          <b>Tens pagamentos fixos?</b>
-          <small>
-            Renda, salário, subscrições: regista-os uma vez e confirma com um
-            toque quando chegar o dia.
-          </small>
+          <b>{t().recurringList.invite}</b>
+          <small>{t().recurringList.inviteHint}</small>
         </span>
         <ArrowRight className="chev" />
       </button>
@@ -326,9 +346,9 @@ export function UpcomingRail({
   return (
     <section aria-labelledby="upcoming-title">
       <div className="section-head">
-        <h2 id="upcoming-title">Próximos recorrentes</h2>
+        <h2 id="upcoming-title">{t().recurringList.upcoming}</h2>
         <button type="button" className="text-btn" onClick={onSeeAll}>
-          Ver todos
+          {t().recurringList.seeAll}
         </button>
       </div>
       <div className="rail">
@@ -341,7 +361,10 @@ export function UpcomingRail({
             onClick={() => open({ kind: 'recurring', id: item.id })}
           >
             <span className="upcoming-top">
-              <DateTile date={item.nextOn} effect={recurringEffect(item, w.places)} />
+              <DateTile
+                date={item.nextOn}
+                effect={recurringEffect(item, w.places)}
+              />
               <small>{untilWhen(item.nextOn!)}</small>
             </span>
             <b>{item.name}</b>
@@ -353,7 +376,7 @@ export function UpcomingRail({
         ))}
         <button type="button" className="upcoming-card add" onClick={create}>
           <Plus />
-          Novo recorrente
+          {t().common.newRecurring}
         </button>
       </div>
     </section>
@@ -376,21 +399,25 @@ export function RecurringsFor({
 }) {
   // Only what is still running: finished ones stay in the History.
   const items = w.recurring.filter((item) =>
-    !item.nextOn ? false : bucketId
-      ? item.fromBucketId === bucketId || item.toBucketId === bucketId
-      : item.fromAccountId === accountId || item.toAccountId === accountId,
+    !item.nextOn
+      ? false
+      : bucketId
+        ? item.fromBucketId === bucketId || item.toBucketId === bucketId
+        : item.fromAccountId === accountId || item.toAccountId === accountId,
   );
   if (!items.length) return null;
   return (
     <section className="block">
-      <h3>Recorrentes</h3>
+      <h3>{t().recurringList.title}</h3>
       <div className="card list flat">
         {items.map((item) => (
           <RecurringRow
             key={item.id}
             w={w}
             item={item}
-            pending={w.due.filter((entry) => entry.recurringId === item.id).length}
+            pending={
+              w.due.filter((entry) => entry.recurringId === item.id).length
+            }
             onOpen={() => open({ kind: 'recurring', id: item.id })}
           />
         ))}
@@ -414,8 +441,8 @@ function RecurringRow({
   const ended = !item.nextOn;
   const details = [
     scheduleShort(scheduleOf(item)),
-    item.mode === 'AUTO' ? 'automático' : '',
-    pending ? `${pending} por confirmar` : '',
+    item.mode === 'AUTO' ? t().recurringList.automatic : '',
+    pending ? t().common.toConfirm(pending) : '',
   ].filter(Boolean);
   return (
     <button
@@ -427,7 +454,7 @@ function RecurringRow({
       <DateTile date={item.nextOn} effect={recurringEffect(item, w.places)} />
       <span className="tx-text">
         <b>{item.name}</b>
-        <small>{routeOf(item, w.places) || 'Sem origem ou destino'}</small>
+        <small>{routeOf(item, w.places) || t().common.noRoute}</small>
         <small>{details.join(' · ')}</small>
       </span>
       <span className="tx-amount">
@@ -446,13 +473,18 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
     w.due.filter((item) => item.recurringId === id).length;
   const create = () => open({ kind: 'movement', repeat: true });
 
-  if (!w.loaded.recurring && !w.recurringError) return <SkeletonList rows={4} />;
+  if (!w.loaded.recurring && !w.recurringError)
+    return <SkeletonList rows={4} />;
   if (w.recurringError && !w.recurring.length)
     return (
       <>
         <p className="alert">{w.recurringError}</p>
-        <button type="button" className="btn ghost wide" onClick={() => void w.reload()}>
-          Tentar outra vez
+        <button
+          type="button"
+          className="btn ghost wide"
+          onClick={() => void w.reload()}
+        >
+          {t().common.retry}
         </button>
       </>
     );
@@ -460,8 +492,8 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
     return (
       <Empty
         icon={<Repeat />}
-        title="Ainda sem recorrentes"
-        text="Renda, salário, subscrições: regista uma vez e, quando chegar o dia, o wealth pede-te para confirmar."
+        title={t().recurringList.emptyTitle}
+        text={t().recurringList.emptyText}
         action={
           <button
             type="button"
@@ -469,7 +501,7 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
             disabled={!w.data.accounts.length}
             onClick={create}
           >
-            <Plus /> Criar recorrente
+            <Plus /> {t().common.createRecurring}
           </button>
         }
       />
@@ -481,11 +513,11 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
       {(month.income > 0 || month.expense > 0) && (
         <dl className="totals">
           <div>
-            <dt>Entra por mês</dt>
+            <dt>{t().recurringList.inPerMonth}</dt>
             <dd className="in">+{money(month.income)}</dd>
           </div>
           <div>
-            <dt>Sai por mês</dt>
+            <dt>{t().recurringList.outPerMonth}</dt>
             <dd className="out">−{money(month.expense)}</dd>
           </div>
         </dl>
@@ -505,7 +537,7 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
       )}
       {ended.length > 0 && (
         <details className="disclosure" open={!active.length}>
-          <summary>Terminados ({ended.length})</summary>
+          <summary>{t().recurringList.ended(ended.length)}</summary>
           <div className="card list">
             {ended.map((item) => (
               <RecurringRow
@@ -520,10 +552,7 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
         </details>
       )}
       {(month.income > 0 || month.expense > 0) && (
-        <p className="footnote">
-          Por mês: os semanais contam 52 vezes por ano e os anuais a dividir por
-          12. As transferências não entram nas contas.
-        </p>
+        <p className="footnote">{t().recurringList.perMonthNote}</p>
       )}
     </>
   );

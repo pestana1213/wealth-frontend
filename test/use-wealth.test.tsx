@@ -5,15 +5,21 @@ import { SIGNED_OUT_EVENT, TokenRefused } from '@/lib/api';
 import * as auth from '@/lib/auth';
 import { isNative } from '@/lib/platform';
 import { emptyDashboard } from '@/lib/types';
-import { TOKEN_REFUSED_AT_LOGIN, useWealth } from '@/lib/use-wealth';
+import { t } from '@/lib/i18n';
+import { useWealth } from '@/lib/use-wealth';
 
 const store = vi.hoisted(() => ({
   register: vi.fn(async () => ({ id: 'u1' })),
   dashboard: vi.fn(async () => ({}) as never),
 }));
 vi.mock('@/lib/store', () => ({ currentStore: () => store }));
-vi.mock('@/lib/platform', () => ({ isNative: vi.fn(() => false), pushAvailable: () => false }));
-const launchUrl = vi.hoisted(() => vi.fn(async (): Promise<{ url: string } | undefined> => undefined));
+vi.mock('@/lib/platform', () => ({
+  isNative: vi.fn(() => false),
+  pushAvailable: () => false,
+}));
+const launchUrl = vi.hoisted(() =>
+  vi.fn(async (): Promise<{ url: string } | undefined> => undefined),
+);
 vi.mock('@capacitor/app', () => ({
   App: {
     getLaunchUrl: launchUrl,
@@ -54,7 +60,9 @@ async function mount() {
 }
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
   store.dashboard.mockResolvedValue(emptyDashboard as never);
 });
 afterEach(() => {
@@ -74,7 +82,9 @@ describe('useWealth', () => {
       throw new TokenRefused();
     });
     const root = await mount();
-    await vi.waitFor(() => expect(w.error).toBe(TOKEN_REFUSED_AT_LOGIN));
+    await vi.waitFor(() =>
+      expect(w.error).toBe(t().errors.tokenRefusedAtLogin),
+    );
     expect(w.error).toMatch(/OIDC_AUDIENCE/);
     expect(w.me).toBeNull();
     act(() => root.unmount());

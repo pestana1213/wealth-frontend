@@ -38,6 +38,7 @@ import {
 } from '@/components/flows';
 import { groupByDay, reversedIds, search, totals } from '@/lib/history';
 import { money, percent, signed } from '@/lib/format';
+import { locale, t } from '@/lib/i18n';
 import { accountSide, bucketSide, type Preset } from '@/lib/movement';
 import { placeColor, purposeColor } from '@/lib/palette';
 import type { Transaction } from '@/lib/types';
@@ -63,7 +64,11 @@ function hideSetup(userId: string) {
 }
 
 // `view` is a view inside the tab, kept in the hash (#historico/recorrentes).
-type ScreenProps = { w: Wealth; open: Open; go: (tab: Tab, view?: string) => void };
+type ScreenProps = {
+  w: Wealth;
+  open: Open;
+  go: (tab: Tab, view?: string) => void;
+};
 
 const status = (item: Transaction, reversed: Set<string>) =>
   item.reversalOf
@@ -102,10 +107,12 @@ function ShortWarnings({ w, open }: { w: Wealth; open: Open }) {
           </span>
           <span>
             <b>
-              {account.name}: alocado a mais{' '}
-              {money(-Number(account.availableAmount))}
+              {t().home.overAllocated(
+                account.name,
+                money(-Number(account.availableAmount)),
+              )}
             </b>
-            <small>As finalidades somam mais do que o saldo da conta.</small>
+            <small>{t().home.bucketsExceed}</small>
           </span>
           <ArrowRight className="chev" />
         </button>
@@ -114,12 +121,12 @@ function ShortWarnings({ w, open }: { w: Wealth; open: Open }) {
   );
 }
 
-/* ================================================================== Início */
-const QUICK: { preset: Preset; label: string; icon: typeof Plus }[] = [
-  { preset: 'INCOME', label: 'Entrada', icon: ArrowDownLeft },
-  { preset: 'EXPENSE', label: 'Saída', icon: ArrowUpRight },
-  { preset: 'TRANSFER', label: 'Transferir', icon: ArrowLeftRight },
-  { preset: 'ALLOCATE', label: 'Alocar', icon: PieChart },
+/* ================================================================== Home */
+const QUICK: { preset: Preset; icon: typeof Plus }[] = [
+  { preset: 'INCOME', icon: ArrowDownLeft },
+  { preset: 'EXPENSE', icon: ArrowUpRight },
+  { preset: 'TRANSFER', icon: ArrowLeftRight },
+  { preset: 'ALLOCATE', icon: PieChart },
 ];
 
 export function HomeScreen({ w, open, go }: ScreenProps) {
@@ -130,39 +137,40 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
   const recent = [...transactions]
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 4);
+  const say = t().home;
   const steps = [
     {
       done: data.accounts.length > 0,
-      short: 'Conta',
-      title: 'Adiciona a tua primeira conta',
-      why: 'Diz onde está o teu dinheiro: um banco, uma corretora, um mealheiro.',
-      cta: 'Adicionar conta',
+      short: say.steps.account,
+      title: say.steps.accountTitle,
+      why: say.steps.accountWhy,
+      cta: t().common.addAccount,
       action: () => open({ kind: 'new-account' }),
     },
     {
       done: w.buckets.length > 0,
-      short: 'Finalidade',
-      title: 'Cria uma finalidade',
-      why: 'Dá um destino a parte do dinheiro, como Emergência ou Férias, e acompanha quanto falta.',
-      cta: 'Criar finalidade',
+      short: say.steps.bucket,
+      title: say.steps.bucketTitle,
+      why: say.steps.bucketWhy,
+      cta: t().common.createBucket,
       action: () => open({ kind: 'new-bucket' }),
     },
     {
       // A history that failed to load says nothing about this step.
       done: transactions.length > 0 || Boolean(w.historyError),
-      short: 'Movimento',
-      title: 'Regista o primeiro movimento',
-      why: 'Sempre que recebes, gastas ou mudas dinheiro de sítio, regista-o para os saldos ficarem certos.',
-      cta: 'Registar movimento',
+      short: say.steps.movement,
+      title: say.steps.movementTitle,
+      why: say.steps.movementWhy,
+      cta: t().common.recordTransaction,
       action: () => open({ kind: 'quick' }),
     },
     {
       // Recurrings that failed to load say nothing about this step either.
       done: w.recurring.length > 0 || Boolean(w.recurringError),
-      short: 'Recorrente',
-      title: 'Regista o que se repete',
-      why: 'Renda, salário, subscrições: cria-os uma vez e, quando chegar o dia, confirmas com um toque.',
-      cta: 'Criar recorrente',
+      short: say.steps.recurring,
+      title: say.steps.recurringTitle,
+      why: say.steps.recurringWhy,
+      cta: t().common.createRecurring,
       action: () => open({ kind: 'movement', repeat: true }),
     },
   ];
@@ -183,14 +191,17 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
   const roomy = data.accounts
     .filter((item) => Number(item.availableAmount) > 0)
     .sort((a, b) => Number(b.availableAmount) - Number(a.availableAmount));
-  const free = roomy.reduce((sum, item) => sum + Number(item.availableAmount), 0);
+  const free = roomy.reduce(
+    (sum, item) => sum + Number(item.availableAmount),
+    0,
+  );
   const top = summary.gaps.find((gap) => freeIn(gap.bucket.accountId) > 0);
 
   return (
     <div className="screen">
       <section className="hero" aria-labelledby="hero-label">
         <p className="hero-label" id="hero-label">
-          Património
+          {say.worth}
         </p>
         <p className="hero-figure">
           <AnimatedAmount value={summary.worth} />
@@ -199,11 +210,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           <p className={`hero-gain ${summary.gain < 0 ? 'out' : 'in'}`}>
             {summary.gain < 0 ? '▼' : '▲'} {signed(summary.gain)}
             <span>
-              {' '}
-              no mercado ·{' '}
-              {Math.abs(
-                percent(summary.gain, summary.total),
-              ).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}
+              {` ${say.inMarket} · `}
+              {Math.abs(percent(summary.gain, summary.total)).toLocaleString(
+                locale(),
+                { maximumFractionDigits: 1 },
+              )}
               %
             </span>
           </p>
@@ -214,11 +225,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
         />
         <dl className="hero-split">
           <div>
-            <dt>Com finalidade</dt>
+            <dt>{say.inBuckets}</dt>
             <dd>{money(summary.allocated)}</dd>
           </div>
           <div>
-            <dt>Por alocar</dt>
+            <dt>{say.unallocated}</dt>
             <dd className={summary.unallocated < 0 ? 'short' : undefined}>
               {money(summary.unallocated)}
             </dd>
@@ -226,7 +237,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
         </dl>
       </section>
 
-      <nav className="quick" aria-label="Ações rápidas">
+      <nav className="quick" aria-label={say.quickActions}>
         {QUICK.map((item) => (
           <button
             key={item.preset}
@@ -237,7 +248,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
             <span>
               <item.icon />
             </span>
-            {item.label}
+            {t().presets[item.preset].title}
           </button>
         ))}
       </nav>
@@ -253,12 +264,12 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
               <Sparkles />
             </span>
             <p className="setup-eyebrow">
-              Configurar o wealth · passo {doneCount + 1} de {steps.length}
+              {say.setupStep(doneCount + 1, steps.length)}
             </p>
             <button
               type="button"
               className="icon-btn small"
-              aria-label="Esconder os primeiros passos"
+              aria-label={say.hideSetup}
               onClick={() => {
                 hideSetup(data.userId);
                 setHidden(true);
@@ -269,10 +280,14 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           </header>
           <h2 id="setup-title">{next!.title}</h2>
           <p className="setup-why">{next!.why}</p>
-          <button type="button" className="btn primary wide" onClick={next!.action}>
+          <button
+            type="button"
+            className="btn primary wide"
+            onClick={next!.action}
+          >
             {next!.cta} <ArrowRight />
           </button>
-          <ol className="setup-steps" aria-label="Progresso">
+          <ol className="setup-steps" aria-label={say.progress}>
             {steps.map((step, index) => (
               <li
                 key={step.short}
@@ -319,11 +334,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
               <PieChart />
             </span>
             <span>
-              <b>{money(free)} sem finalidade</b>
+              <b>{say.withoutBucket(money(free))}</b>
               <small>
                 {top
-                  ? `Alocar a ${top.bucket.name} — faltam ${money(top.left)}`
-                  : 'Dá-lhes um destino em dois toques.'}
+                  ? say.allocateTo(top.bucket.name, money(top.left))
+                  : say.givePurpose}
               </small>
             </span>
             <ArrowRight className="chev" />
@@ -334,9 +349,13 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
       {w.buckets.length > 0 && (
         <section aria-labelledby="goals-title">
           <div className="section-head">
-            <h2 id="goals-title">Finalidades</h2>
-            <button type="button" className="text-btn" onClick={() => go('finalidades')}>
-              Ver todas
+            <h2 id="goals-title">{t().tabs.finalidades}</h2>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => go('finalidades')}
+            >
+              {say.seeAllBuckets}
             </button>
           </div>
           <div className="rail">
@@ -359,7 +378,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
               onClick={() => open({ kind: 'new-bucket' })}
             >
               <Plus />
-              Nova finalidade
+              {t().sheets.newBucket}
             </button>
           </div>
         </section>
@@ -375,9 +394,13 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
       {recent.length > 0 && (
         <section aria-labelledby="recent-title">
           <div className="section-head">
-            <h2 id="recent-title">Últimos movimentos</h2>
-            <button type="button" className="text-btn" onClick={() => go('historico')}>
-              Ver tudo
+            <h2 id="recent-title">{t().common.recentTransactions}</h2>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => go('historico')}
+            >
+              {say.seeAllTransactions}
             </button>
           </div>
           <div className="card list">
@@ -387,7 +410,9 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
                 item={item}
                 accountOf={summary.accountOf}
                 status={status(item, reversed)}
-                onOpen={() => open({ kind: 'transaction', id: item.transactionId })}
+                onOpen={() =>
+                  open({ kind: 'transaction', id: item.transactionId })
+                }
               />
             ))}
           </div>
@@ -397,7 +422,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
   );
 }
 
-/* ================================================================== Contas */
+/* ================================================================== Accounts */
 export function AccountsScreen({ w, open }: ScreenProps) {
   useNeed(w, 'valuations');
   const { data, summary, valuations } = w;
@@ -411,25 +436,28 @@ export function AccountsScreen({ w, open }: ScreenProps) {
     <div className="screen">
       <header className="screen-head">
         <div>
-          <p className="eyebrow">Onde está o dinheiro</p>
-          <h1>Contas</h1>
+          <p className="eyebrow">{t().accounts.eyebrow}</p>
+          <h1>{t().tabs.contas}</h1>
         </div>
         <button
           type="button"
           className="pill-btn"
           onClick={() => open({ kind: 'new-account' })}
         >
-          <Plus /> Nova
+          <Plus /> {t().accounts.new}
         </button>
       </header>
       {data.accounts.length ? (
         <>
           <section className="card summary">
-            <p className="summary-label">Total nas contas</p>
+            <p className="summary-label">{t().accounts.total}</p>
             <Money value={summary.total} className="summary-figure" />
             {summary.valued && (
               <p className={`summary-sub ${summary.gain < 0 ? 'out' : 'in'}`}>
-                Valem {money(summary.worth)} hoje ({signed(summary.gain)})
+                {t().accounts.worthToday(
+                  money(summary.worth),
+                  signed(summary.gain),
+                )}
               </p>
             )}
             <AllocationBar
@@ -477,27 +505,24 @@ export function AccountsScreen({ w, open }: ScreenProps) {
                   open({ kind: 'new-bucket', accountId: account.id })
                 }
               >
-                <Plus /> Finalidade em {account.name}
+                <Plus /> {t().common.bucketIn(account.name)}
               </button>
             </section>
           ))}
-          <p className="footnote">
-            As finalidades são fatias do saldo de cada conta. Toca numa conta de
-            investimento para registares quanto vale hoje.
-          </p>
+          <p className="footnote">{t().accounts.footnote}</p>
         </>
       ) : (
         <Empty
           icon={<Landmark />}
-          title="Ainda sem contas"
-          text="Começa por onde o dinheiro está: um banco, uma corretora, um mealheiro."
+          title={t().accounts.emptyTitle}
+          text={t().accounts.emptyText}
           action={
             <button
               type="button"
               className="btn primary"
               onClick={() => open({ kind: 'new-account' })}
             >
-              <Plus /> Adicionar conta
+              <Plus /> {t().common.addAccount}
             </button>
           }
         />
@@ -506,7 +531,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
   );
 }
 
-/* ================================================================== Finalidades */
+/* ================================================================== Buckets */
 export function BucketsScreen({ w, open }: ScreenProps) {
   const { data, summary } = w;
   const segments = purposeSegments(w);
@@ -514,25 +539,26 @@ export function BucketsScreen({ w, open }: ScreenProps) {
     <div className="screen">
       <header className="screen-head">
         <div>
-          <p className="eyebrow">Para que serve o dinheiro</p>
-          <h1>Finalidades</h1>
+          <p className="eyebrow">{t().buckets.eyebrow}</p>
+          <h1>{t().tabs.finalidades}</h1>
         </div>
         <button
           type="button"
           className="pill-btn"
           onClick={() => open({ kind: 'new-bucket' })}
         >
-          <Plus /> Nova
+          <Plus /> {t().buckets.new}
         </button>
       </header>
       {w.buckets.length ? (
         <>
           <section className="card summary">
-            <p className="summary-label">Com finalidade</p>
+            <p className="summary-label">{t().home.inBuckets}</p>
             <Money value={summary.allocated} className="summary-figure" />
             <p className="summary-sub">
-              {percent(summary.allocated, summary.total).toFixed(0)}% do que
-              tens nas contas
+              {t().buckets.share(
+                percent(summary.allocated, summary.total).toFixed(0),
+              )}
             </p>
             <AllocationBar
               segments={segments}
@@ -548,7 +574,7 @@ export function BucketsScreen({ w, open }: ScreenProps) {
                 <section
                   key={account.id}
                   className="bucket-group"
-                  aria-label={`Finalidades em ${account.name}`}
+                  aria-label={t().buckets.bucketsIn(account.name)}
                 >
                   <div className="section-head">
                     <h2>{account.name}</h2>
@@ -567,15 +593,14 @@ export function BucketsScreen({ w, open }: ScreenProps) {
                     >
                       {free < 0 && <AlertTriangle aria-hidden="true" />}
                       {free < 0
-                        ? `${money(-free)} a mais`
-                        : `${money(free)} por alocar`}
+                        ? t().buckets.over(money(-free))
+                        : t().common.toAllocate(money(free))}
                     </button>
                   </div>
                   {free < 0 && (
                     <p className="warn-note">
                       <AlertTriangle aria-hidden="true" />
-                      Estas finalidades somam mais do que os{' '}
-                      {money(account.currentAmount)} da conta.
+                      {t().buckets.exceed(money(account.currentAmount))}
                     </p>
                   )}
                   <div className="card list">
@@ -591,23 +616,20 @@ export function BucketsScreen({ w, open }: ScreenProps) {
                 </section>
               );
             })}
-          <p className="footnote">
-            Cada finalidade é uma fatia do saldo de uma conta, e os objetivos de
-            uma finalidade leem todos o mesmo saldo. Alocar não muda o total.
-          </p>
+          <p className="footnote">{t().buckets.footnote}</p>
         </>
       ) : (
         <Empty
           icon={<Target />}
-          title="Dá um destino ao dinheiro"
-          text="Casa, emergência, férias: cada finalidade é parte do dinheiro de uma conta. O total não muda, só fica organizado — e podes definir vários objetivos para cada uma."
+          title={t().buckets.emptyTitle}
+          text={t().buckets.emptyText}
           action={
             <button
               type="button"
               className="btn primary"
               onClick={() => open({ kind: 'new-bucket' })}
             >
-              <Plus /> Criar finalidade
+              <Plus /> {t().common.createBucket}
             </button>
           }
         />
@@ -616,18 +638,22 @@ export function BucketsScreen({ w, open }: ScreenProps) {
   );
 }
 
-/* ================================================================== Histórico */
-const FILTERS: { value: string; label: string }[] = [
-  { value: '', label: 'Tudo' },
-  { value: 'INCOME', label: 'Entradas' },
-  { value: 'EXPENSE', label: 'Saídas' },
-  { value: 'TRANSFER', label: 'Transf.' },
+/* ================================================================== History */
+const filters = (
+  say = t().historyScreen,
+): { value: string; label: string }[] => [
+  { value: '', label: say.all },
+  { value: 'INCOME', label: say.income },
+  { value: 'EXPENSE', label: say.expenses },
+  { value: 'TRANSFER', label: say.transfers },
 ];
 // Movements already recorded, and the recurring ones still to come.
 type HistoryView = 'movimentos' | 'recorrentes';
-const VIEWS: { value: HistoryView; label: string }[] = [
-  { value: 'movimentos', label: 'Movimentos' },
-  { value: 'recorrentes', label: 'Recorrentes' },
+const views = (
+  say = t().historyScreen,
+): { value: HistoryView; label: string }[] => [
+  { value: 'movimentos', label: say.transactions },
+  { value: 'recorrentes', label: say.recurring },
 ];
 
 export function HistoryScreen({
@@ -648,10 +674,10 @@ export function HistoryScreen({
         <div>
           <p className="eyebrow">
             {view === 'movimentos'
-              ? `${w.historyTotal} movimentos`
-              : `${recurring} ${recurring === 1 ? 'recorrente' : 'recorrentes'}`}
+              ? t().historyScreen.transactionCount(w.historyTotal)
+              : t().historyScreen.recurringCount(recurring)}
           </p>
-          <h1>Histórico</h1>
+          <h1>{t().tabs.historico}</h1>
         </div>
         {view === 'recorrentes' && recurring > 0 && (
           <button
@@ -659,12 +685,16 @@ export function HistoryScreen({
             className="pill-btn"
             onClick={() => open({ kind: 'movement', repeat: true })}
           >
-            <Plus /> Novo
+            <Plus /> {t().historyScreen.new}
           </button>
         )}
       </header>
-      <div className="view-tabs" role="tablist" aria-label="Ver">
-        {VIEWS.map((item) => (
+      <div
+        className="view-tabs"
+        role="tablist"
+        aria-label={t().historyScreen.view}
+      >
+        {views().map((item) => (
           <button
             key={item.value}
             type="button"
@@ -674,7 +704,10 @@ export function HistoryScreen({
           >
             {item.label}
             {item.value === 'recorrentes' && w.due.length > 0 && (
-              <span className="due-count" aria-label={`${w.due.length} por confirmar`}>
+              <span
+                className="due-count"
+                aria-label={t().common.toConfirm(w.due.length)}
+              >
                 {w.due.length}
               </span>
             )}
@@ -728,30 +761,30 @@ function MovementHistory({ w, open }: ScreenProps) {
             <Search aria-hidden="true" />
             <input
               type="search"
-              aria-label="Pesquisar movimentos"
-              placeholder="Pesquisar"
+              aria-label={t().historyScreen.searchLabel}
+              placeholder={t().historyScreen.search}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
           </div>
           <Segmented
-            label="Filtrar por tipo"
-            options={FILTERS}
+            label={t().historyScreen.filter}
+            options={filters()}
             value={type}
             onChange={setType}
           />
           <dl className="totals">
             <div>
-              <dt>Entradas</dt>
+              <dt>{t().historyScreen.income}</dt>
               <dd className="in">+{money(sum.income)}</dd>
             </div>
             <div>
-              <dt>Saídas</dt>
+              <dt>{t().historyScreen.expenses}</dt>
               <dd className="out">−{money(sum.expense)}</dd>
             </div>
           </dl>
           {groups.length === 0 && !hasMoreHistory && (
-            <p className="footnote">Nenhum movimento corresponde à pesquisa.</p>
+            <p className="footnote">{t().historyScreen.noMatch}</p>
           )}
           {groups.map((group) => (
             <section key={group.day} className="day">
@@ -781,11 +814,11 @@ function MovementHistory({ w, open }: ScreenProps) {
                     className="btn ghost wide"
                     onClick={() => void w.loadMoreHistory()}
                   >
-                    Tentar outra vez
+                    {t().common.retry}
                   </button>
                 </>
               ) : (
-                <p className="footnote">A carregar mais movimentos…</p>
+                <p className="footnote">{t().historyScreen.loadingMore}</p>
               )}
             </div>
           )}
@@ -794,15 +827,15 @@ function MovementHistory({ w, open }: ScreenProps) {
         !w.historyError && (
           <Empty
             icon={<History />}
-            title="Ainda não há movimentos"
-            text="Regista a primeira entrada, saída ou transferência e ela aparece aqui."
+            title={t().historyScreen.emptyTitle}
+            text={t().historyScreen.emptyText}
             action={
               <button
                 type="button"
                 className="btn primary"
                 onClick={() => open({ kind: 'quick' })}
               >
-                <Plus /> Registar movimento
+                <Plus /> {t().common.recordTransaction}
               </button>
             }
           />

@@ -22,14 +22,29 @@ export interface WealthStore {
   transactions(page: number): Promise<TransactionPage>;
   createTransaction(input: Movement): Promise<void>;
   reverseTransaction(id: string): Promise<void>;
-  createAccount(input: { name: string; type: AccountType; currentAmount: string }): Promise<void>;
+  createAccount(input: {
+    name: string;
+    type: AccountType;
+    currentAmount: string;
+  }): Promise<void>;
   updateAccount(id: string, body: AccountUpdate): Promise<void>;
   valuations(accountId: string, from?: string): Promise<Valuation[]>;
-  createValuation(accountId: string, input: { value: string; valuedAt: string }): Promise<Valuation>;
-  createBucket(input: { accountId: string; name: string; currentAmount: string }): Promise<{ id: string }>;
+  createValuation(
+    accountId: string,
+    input: { value: string; valuedAt: string },
+  ): Promise<Valuation>;
+  createBucket(input: {
+    accountId: string;
+    name: string;
+    currentAmount: string;
+  }): Promise<{ id: string }>;
   updateBucket(id: string, body: BucketUpdate): Promise<void>;
   archiveBucket(id: string): Promise<void>;
-  createGoal(input: { bucketId: string; goalAmount: string; goalObjective: string | null }): Promise<void>;
+  createGoal(input: {
+    bucketId: string;
+    goalAmount: string;
+    goalObjective: string | null;
+  }): Promise<void>;
   updateGoal(id: string, body: GoalUpdate): Promise<void>;
   deleteGoal(id: string): Promise<void>;
   recurring(): Promise<Recurring[]>;

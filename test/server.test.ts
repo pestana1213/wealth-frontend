@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadClientConfig, normalizeServerUrl, serverUrl, setServerUrl } from '@/lib/server';
+import {
+  loadClientConfig,
+  normalizeServerUrl,
+  serverUrl,
+  setServerUrl,
+} from '@/lib/server';
 import * as auth from '@/lib/auth';
 import { readSession } from '@/lib/auth';
 import { Preferences } from '@capacitor/preferences';
@@ -16,14 +21,20 @@ beforeEach(async () => {
 
 describe('normalizeServerUrl', () => {
   it('trims and strips the trailing slash', () => {
-    expect(normalizeServerUrl(' https://w.example/ ')).toBe('https://w.example');
+    expect(normalizeServerUrl(' https://w.example/ ')).toBe(
+      'https://w.example',
+    );
   });
   it('adds https when there is no scheme', () => {
     expect(normalizeServerUrl('w.example')).toBe('https://w.example');
   });
   it('allows http for localhost and 127.0.0.1', () => {
-    expect(normalizeServerUrl('http://localhost:8080/')).toBe('http://localhost:8080');
-    expect(normalizeServerUrl('http://127.0.0.1:8080')).toBe('http://127.0.0.1:8080');
+    expect(normalizeServerUrl('http://localhost:8080/')).toBe(
+      'http://localhost:8080',
+    );
+    expect(normalizeServerUrl('http://127.0.0.1:8080')).toBe(
+      'http://127.0.0.1:8080',
+    );
   });
   it('refuses http elsewhere', () => {
     expect(() => normalizeServerUrl('http://w.example')).toThrow(/https/);
@@ -35,7 +46,9 @@ describe('normalizeServerUrl', () => {
     expect(normalizeServerUrl('localhost:8080')).toBe('http://localhost:8080');
     expect(normalizeServerUrl('127.0.0.1:8080/')).toBe('http://127.0.0.1:8080');
     expect(normalizeServerUrl('localhost')).toBe('http://localhost');
-    expect(normalizeServerUrl('https://localhost:8443')).toBe('https://localhost:8443');
+    expect(normalizeServerUrl('https://localhost:8443')).toBe(
+      'https://localhost:8443',
+    );
   });
 });
 
@@ -132,7 +145,10 @@ describe('loadClientConfig', () => {
       }),
     );
     await expect(loadClientConfig()).rejects.toThrow(/OIDC_PUBLIC_CLIENT_ID/);
-    expect(fetchMock).toHaveBeenCalledWith('https://w.example/client-config', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://w.example/client-config',
+      expect.anything(),
+    );
   });
   it('explainsAnOlderServerThatAsksForAToken', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
@@ -141,11 +157,17 @@ describe('loadClientConfig', () => {
   it('fetchesTheClientOnce', async () => {
     fetchMock.mockResolvedValue(
       new Response(
-        JSON.stringify({ issuer: 'https://id.example/realms/wealth', clientId: 'wealth-web' }),
+        JSON.stringify({
+          issuer: 'https://id.example/realms/wealth',
+          clientId: 'wealth-web',
+        }),
         { status: 200 },
       ),
     );
-    const expected = { issuer: 'https://id.example/realms/wealth', clientId: 'wealth-web' };
+    const expected = {
+      issuer: 'https://id.example/realms/wealth',
+      clientId: 'wealth-web',
+    };
     expect(await loadClientConfig()).toEqual(expected);
     expect(await loadClientConfig()).toEqual(expected);
     expect(fetchMock).toHaveBeenCalledOnce();
@@ -153,31 +175,49 @@ describe('loadClientConfig', () => {
   it('fetchesAgainForAnotherServer', async () => {
     fetchMock.mockImplementation(
       async () =>
-        new Response(JSON.stringify({ issuer: 'https://id.example', clientId: 'wealth-web' }), {
-          status: 200,
-        }),
+        new Response(
+          JSON.stringify({
+            issuer: 'https://id.example',
+            clientId: 'wealth-web',
+          }),
+          {
+            status: 200,
+          },
+        ),
     );
     await loadClientConfig();
     await setServerUrl('https://other.example');
     await loadClientConfig();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toBe('https://other.example/client-config');
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      'https://other.example/client-config',
+    );
   });
   it('aReloadAsksTheServerAgain', async () => {
-    fetchMock.mockResolvedValueOnce(answer('https://id.example', 'wrong-client'));
-    expect(await loadClientConfig()).toMatchObject({ clientId: 'wrong-client' });
+    fetchMock.mockResolvedValueOnce(
+      answer('https://id.example', 'wrong-client'),
+    );
+    expect(await loadClientConfig()).toMatchObject({
+      clientId: 'wrong-client',
+    });
     // The operator fixes OIDC_PUBLIC_CLIENT_ID; the person reloads the page.
     expect(localStorage.getItem('wealth:client-config')).toBeNull();
     vi.resetModules();
     const reloaded = await import('@/lib/server');
     fetchMock.mockResolvedValueOnce(answer('https://id.example', 'wealth-web'));
-    expect(await reloaded.loadClientConfig()).toMatchObject({ clientId: 'wealth-web' });
+    expect(await reloaded.loadClientConfig()).toMatchObject({
+      clientId: 'wealth-web',
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   it('dropsTheCopyAnEarlierVersionKept', async () => {
     localStorage.setItem(
       'wealth:client-config',
-      JSON.stringify({ server: 'https://w.example', issuer: 'https://old-id.example', clientId: 'old' }),
+      JSON.stringify({
+        server: 'https://w.example',
+        issuer: 'https://old-id.example',
+        clientId: 'old',
+      }),
     );
     vi.resetModules();
     const reloaded = await import('@/lib/server');
@@ -191,14 +231,17 @@ describe('loadClientConfig', () => {
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(loadClientConfig()).rejects.toThrow(
-      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC inclui https:\/\/w\.example/,
+      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC includes https:\/\/w\.example/,
     );
   });
   it('refusesAnIssuerOverPlainHttp', async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ issuer: 'http://id.example', clientId: 'wealth-web' }), {
-        status: 200,
-      }),
+      new Response(
+        JSON.stringify({ issuer: 'http://id.example', clientId: 'wealth-web' }),
+        {
+          status: 200,
+        },
+      ),
     );
     await expect(loadClientConfig()).rejects.toThrow(/https/);
   });

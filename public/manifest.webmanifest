@@ -1,8 +1,8 @@
 {
   "name": "wealth",
   "short_name": "wealth",
-  "description": "Contas, finalidades e objetivos de poupança num só lugar.",
-  "lang": "pt-PT",
+  "description": "Accounts, buckets and savings goals in one place.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

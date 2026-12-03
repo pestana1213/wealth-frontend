@@ -7,4 +7,5 @@ export type { WealthStore } from '@/lib/store/types';
 let http: WealthStore | undefined;
 
 // The store the app reads and writes through.
-export const currentStore = (): WealthStore => (http ??= createHttpStore(request));
+export const currentStore = (): WealthStore =>
+  (http ??= createHttpStore(request));
