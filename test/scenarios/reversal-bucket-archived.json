@@ -1,0 +1,67 @@
+{
+  "name": "reversal: refused once a bucket in it is archived",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Trip" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "toBucketId": "@bucket:Trip",
+          "transactionAmount": "40.00"
+        }
+      ],
+      "as": "Allocate"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Trip",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "40.00"
+        }
+      ],
+      "as": "Back"
+    },
+    { "call": "archiveBucket", "args": ["@bucket:Trip"] },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Allocate"],
+      "status": 409
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Back"],
+      "status": 409
+    },
+    { "call": "transactions", "args": [0], "returns": { "totalElements": 2 } }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 0,
+    "availableAmount": 100,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}
