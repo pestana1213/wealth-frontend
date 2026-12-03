@@ -24,6 +24,7 @@ import {
   Chip,
   Chips,
   Field,
+  LanguageSwitch,
   Money,
   Ring,
   Segmented,
@@ -2118,6 +2119,10 @@ export function SettingsSheet({
           value={theme}
           onChange={setTheme}
         />
+      </section>
+      <section className="block">
+        <h3>{t().settings.language}</h3>
+        <LanguageSwitch />
       </section>
       <section className="block">
         <h3>{t().settings.help}</h3>

@@ -5,7 +5,7 @@ import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { LOGIN_ERROR } from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import { serverUrl, setServerUrl } from '@/lib/server';
-import { Alert } from '@/components/kit';
+import { Alert, LanguageSwitch } from '@/components/kit';
 import { ServerInput } from '@/components/server-settings';
 import type { Wealth } from '@/lib/use-wealth';
 
@@ -123,6 +123,10 @@ function Login({ w }: { w: Wealth }) {
           t().welcome.signIn
         )}
       </button>
+
+      <div className="welcome-language">
+        <LanguageSwitch />
+      </div>
     </form>
   );
 }

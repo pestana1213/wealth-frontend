@@ -671,6 +671,7 @@ export const en = {
     signOut: 'Sign out',
     signOutHint: 'Leaves your account. You will need to sign in again.',
     appearance: 'Appearance',
+    language: 'Language',
     theme: 'Theme',
     system: 'System',
     light: 'Light',

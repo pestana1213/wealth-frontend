@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { amountForInput, moneyParts } from '@/lib/format';
-import { t } from '@/lib/i18n';
+import { languages, t, useLanguage } from '@/lib/i18n';
 
 /* ------------------------------------------------------------------ Sheet
    A bottom sheet on a native <dialog>: the browser gives focus trapping, the
@@ -255,6 +255,19 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </fieldset>
+  );
+}
+
+// Each language under its own name, so a person can find theirs in any.
+export function LanguageSwitch() {
+  const [language, setLanguage] = useLanguage();
+  return (
+    <Segmented
+      label={t().settings.language}
+      options={languages}
+      value={language}
+      onChange={setLanguage}
+    />
   );
 }
 

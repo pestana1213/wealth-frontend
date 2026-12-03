@@ -2552,6 +2552,15 @@ input[type='date'].input {
   margin-top: 12px;
   color: var(--ink-2);
 }
+/* Before signing in, Settings is a tap away; the language sits in reach. */
+.welcome-language {
+  align-self: center;
+  width: 220px;
+}
+.welcome-language .segmented button {
+  height: 30px;
+  font-size: 13px;
+}
 
 /* ------------------------------------------------------------------ intro */
 .intro {

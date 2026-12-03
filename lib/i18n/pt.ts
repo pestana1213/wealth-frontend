@@ -654,6 +654,7 @@ export const pt: Messages = {
     signOut: 'Sair',
     signOutHint: 'Sai da tua conta. Tens de voltar a entrar.',
     appearance: 'Aparência',
+    language: 'Idioma',
     theme: 'Tema',
     system: 'Sistema',
     light: 'Claro',
