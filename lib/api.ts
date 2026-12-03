@@ -1,4 +1,4 @@
-import { accessToken, forgetSession, SignedOut } from '@/lib/native-auth';
+import { accessToken, forgetSession, SignedOut } from '@/lib/auth';
 import { serverUrl } from '@/lib/server';
 
 // Said when the server gives no detail of its own.
@@ -88,6 +88,9 @@ export async function request<T>(
   const headers: Record<string, string> = body
     ? { 'Content-Type': 'application/json' }
     : {};
+  // Read before the token: the address only changes after the session is
+  // cleared, so a token read from here on belongs to this server (or is none).
+  const server = serverUrl();
   try {
     headers.Authorization = `Bearer ${await accessToken()}`;
   } catch (error) {
@@ -97,12 +100,12 @@ export async function request<T>(
   let response: Response;
   try {
     response = await fetch(
-      `${serverUrl()}${path}`,
+      `${server}${path}`,
       body ? { method, headers, body: JSON.stringify(body) } : { method, headers },
     );
   } catch {
     throw new Error(
-      `Não foi possível contactar ${serverUrl()}. Confirma o endereço e que o servidor aceita esta origem (CORS_ALLOWED_ORIGINS).`,
+      `Não foi possível contactar ${server}. Confirma o endereço e que o servidor aceita esta origem (CORS_ALLOWED_ORIGINS).`,
     );
   }
   // No session, or one that expired beyond rescue: the stored tokens are

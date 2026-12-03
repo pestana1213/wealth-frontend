@@ -2546,11 +2546,6 @@ input[type='date'].input {
   margin-top: 12px;
   color: var(--ink-2);
 }
-.login-more {
-  align-self: center;
-  text-align: center;
-  color: var(--ink-3);
-}
 
 /* ------------------------------------------------------------------ intro */
 .intro {

@@ -45,6 +45,7 @@ import {
 } from '@/components/parts';
 import { ValuationChart, investedOf } from '@/components/valuation-chart';
 import { NativeSettings } from '@/components/native-settings';
+import { ServerSettings } from '@/components/server-settings';
 import {
   DateTile,
   RecurringsFor,
@@ -1932,7 +1933,6 @@ export function SettingsSheet({
   onIntro: () => void;
 }) {
   const [leaving, setLeaving] = useState(false);
-  const web = !isNative();
   return (
     <div className="flow">
       {w.me && (
@@ -1946,7 +1946,7 @@ export function SettingsSheet({
           </span>
         </div>
       )}
-      {(web || w.me) && (
+      {w.me && (
         <section className="block">
           <h3>Sessão</h3>
           {leaving ? (
@@ -2014,7 +2014,8 @@ export function SettingsSheet({
           </span>
         </button>
       </section>
-      {!web && <NativeSettings w={w} />}
+      {isNative() && <NativeSettings w={w} />}
+      <ServerSettings w={w} />
     </div>
   );
 }

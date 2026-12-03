@@ -1,13 +1,17 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { LogOut, RefreshCw } from 'lucide-react';
-import { isNative } from '@/lib/platform';
+import { SIGNED_OUT_EVENT } from '@/lib/api';
+import { LOGIN_ERROR } from '@/lib/auth';
+import { serverUrl, setServerUrl } from '@/lib/server';
 import { Alert } from '@/components/kit';
+import { ServerInput } from '@/components/server-settings';
 import type { Wealth } from '@/lib/use-wealth';
 
-// Shown when there is no money to show yet: on Android before logging in, and
-// anywhere when the signed-in user's data could not be loaded.
+// Shown when there is no money to show yet: before logging in, and when the
+// signed-in user's data could not be loaded.
 export function Welcome({ w }: { w: Wealth }) {
-  if (isNative() && !w.me) return <NativeLogin w={w} />;
+  if (!w.me) return <Login w={w} />;
   return (
     <div className="welcome">
       <div className="welcome-head">
@@ -25,8 +29,8 @@ export function Welcome({ w }: { w: Wealth }) {
         className="btn primary wide"
         disabled={w.busy}
         onClick={() =>
-          // Without a session there is nothing to retry but the whole start.
-          w.me ? void w.reload() : window.location.reload()
+          // Not registered yet: the start registers, so it runs again.
+          w.me?.userId ? void w.reload() : window.location.reload()
         }
       >
         <RefreshCw className={w.busy ? 'spin' : undefined} /> Tentar outra vez
@@ -51,11 +55,42 @@ function Brand() {
   );
 }
 
-// The Android login: the identity provider's pages in a browser sheet; see
-// lib/native-auth.ts.
-function NativeLogin({ w }: { w: Wealth }) {
+// The login, the same on the web and on Android: which server, then the
+// identity provider's pages (see lib/auth.ts).
+function Login({ w }: { w: Wealth }) {
+  const [server, setServer] = useState(serverUrl);
+  const [problem, setProblem] = useState('');
+  const [starting, setStarting] = useState(false);
+  // A failed login, left by the web callback (src/main.tsx). Shown once.
+  const [failed, setFailed] = useState(() => sessionStorage.getItem(LOGIN_ERROR) ?? '');
+  useEffect(() => {
+    sessionStorage.removeItem(LOGIN_ERROR);
+  }, []);
+  // The address changed in the settings: show the new one, or Entrar would
+  // switch back to the old.
+  useEffect(() => {
+    const follow = () => setServer(serverUrl());
+    window.addEventListener(SIGNED_OUT_EVENT, follow);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, follow);
+  }, []);
+
   return (
-    <div className="welcome">
+    <form
+      className="welcome"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setProblem('');
+        setFailed('');
+        setStarting(true);
+        setServerUrl(server)
+          .then(() => {
+            setServer(serverUrl());
+            return w.signIn();
+          })
+          .catch((e: Error) => setProblem(e.message))
+          .finally(() => setStarting(false));
+      }}
+    >
       <div className="welcome-head">
         <Brand />
         <h1>
@@ -63,25 +98,22 @@ function NativeLogin({ w }: { w: Wealth }) {
           <br />
           <span>Entra na tua conta.</span>
         </h1>
-        <p>A mesma conta da versão web.</p>
+        <p>Indica o endereço do teu wealth-service e entra pelo teu fornecedor de identidade.</p>
       </div>
 
-      {w.error && <Alert>{w.error}</Alert>}
+      <ServerInput value={server} onChange={setServer} />
 
-      <button
-        type="button"
-        className="btn primary wide"
-        disabled={w.busy}
-        onClick={() => void w.signIn()}
-      >
-        {w.busy ? (
+      {(problem || failed || w.error) && <Alert>{problem || failed || w.error}</Alert>}
+
+      <button type="submit" className="btn primary wide" disabled={w.busy || starting}>
+        {w.busy || starting ? (
           <>
             <RefreshCw className="spin" /> A entrar…
           </>
         ) : (
-          'Entrar pelo navegador'
+          'Entrar'
         )}
       </button>
-    </div>
+    </form>
   );
 }

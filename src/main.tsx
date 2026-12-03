@@ -8,9 +8,29 @@ import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import '@fontsource-variable/instrument-sans';
 import '@/app/globals.css';
 import Page from '@/app/page';
+import { finishLogin, LOGIN_ERROR } from '@/lib/auth';
+import { replace } from '@/lib/navigate';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Page />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+
+if (location.pathname === '/callback') {
+  // Back from the identity provider's login. The code becomes a session,
+  // then the app starts at / on it; a failed login is left for the welcome
+  // screen. Either way the callback URL leaves the history.
+  root.render(
+    <div className="app">
+      <div className="splash" aria-label="A entrar">
+        <span className="brand-mark" />
+      </div>
+    </div>,
+  );
+  void finishLogin(location.href)
+    .catch((error: Error) => sessionStorage.setItem(LOGIN_ERROR, error.message))
+    .finally(() => replace('/'));
+} else {
+  root.render(
+    <StrictMode>
+      <Page />
+    </StrictMode>,
+  );
+}

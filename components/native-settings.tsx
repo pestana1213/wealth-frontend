@@ -1,7 +1,6 @@
 'use client';
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { Alert, Switch } from '@/components/kit';
 import {
   allowNotifications,
@@ -13,7 +12,6 @@ import {
   type Reminders,
 } from '@/lib/notifications';
 import { pushAvailable } from '@/lib/platform';
-import { serverUrl, setServerUrl } from '@/lib/server';
 import type { Wealth } from '@/lib/use-wealth';
 
 const REMINDERS: { key: keyof Reminders; label: string; hint: string }[] = [
@@ -29,12 +27,10 @@ const REMINDERS: { key: keyof Reminders; label: string; hint: string }[] = [
   },
 ];
 
-// Only in the Android app: server address, reminders and push.
+// Only in the Android app: reminders and push.
 export function NativeSettings({ w }: { w: Wealth }) {
-  const [server, setServer] = useState(serverUrl);
   const [reminders, setReminders] = useState(readReminders);
   const [token, setToken] = useState(storedPushToken);
-  const [status, setStatus] = useState('');
   const [problem, setProblem] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -109,47 +105,6 @@ export function NativeSettings({ w }: { w: Wealth }) {
         )}
       </section>
 
-      <section className="block">
-        <h3>Servidor</h3>
-        <form
-          className="inline-form-row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setProblem('');
-            setStatus('');
-            const changed = server.trim() !== serverUrl();
-            setServerUrl(server)
-              .then(() => {
-                setServer(serverUrl());
-                setStatus(
-                  changed
-                    ? 'Endereço guardado. Entra outra vez neste servidor.'
-                    : 'Endereço guardado.',
-                );
-                if (changed) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-                else if (w.data.userId) void w.reload();
-              })
-              .catch((e: Error) => setProblem(e.message));
-          }}
-        >
-          <input
-            className="input"
-            aria-label="Endereço do wealth-service"
-            inputMode="url"
-            required
-            value={server}
-            onChange={(event) => setServer(event.target.value)}
-            placeholder="https://wealth.example.com"
-          />
-          <button type="submit" className="btn ghost">
-            Guardar
-          </button>
-        </form>
-        <small className="field-hint">
-          Tem de ser HTTPS: cada pedido leva o teu token de sessão.
-        </small>
-        {status && <small className="field-hint in">{status}</small>}
-      </section>
       {problem && <Alert>{problem}</Alert>}
     </>
   );

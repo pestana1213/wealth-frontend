@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, request } from '@/lib/api';
 
-vi.mock('@/lib/server', () => ({ serverUrl: () => 'https://w.example' }));
-vi.mock('@/lib/native-auth', () => ({
-  accessToken: async () => 't',
+const server = vi.hoisted(() => ({ url: 'https://w.example' }));
+const token = vi.hoisted(() => ({ get: async () => 't' }));
+vi.mock('@/lib/server', () => ({ serverUrl: () => server.url }));
+vi.mock('@/lib/auth', () => ({
+  accessToken: () => token.get(),
   forgetSession: async () => undefined,
   SignedOut: class SignedOut extends Error {},
 }));
@@ -11,6 +13,8 @@ vi.mock('@/lib/native-auth', () => ({
 const fetchMock = vi.fn();
 beforeEach(() => vi.stubGlobal('fetch', fetchMock));
 afterEach(() => {
+  server.url = 'https://w.example';
+  token.get = async () => 't';
   fetchMock.mockReset();
   vi.unstubAllGlobals();
 });
@@ -25,6 +29,15 @@ describe('request', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://w.example/dashboard');
     expect(init.headers.Authorization).toBe('Bearer t');
+  });
+  it('sendsTheTokenToTheServerItWasReadFor', async () => {
+    fetchMock.mockResolvedValue(reply(200, {}));
+    token.get = async () => {
+      server.url = 'https://other.example';
+      return 't';
+    };
+    await request('/dashboard');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://w.example/dashboard');
   });
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));

@@ -1,4 +1,5 @@
-// The signed-in user, as /api/auth/me describes it.
+// The signed-in user: wealth-service's id (from registering after login) and
+// the name and email the identity provider gave.
 export type Me = { userId: string; name?: string; email?: string };
 
 // A goal is a target over its bucket's balance, not money of its own: every

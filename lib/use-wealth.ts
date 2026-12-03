@@ -5,7 +5,7 @@ import { isApiError, SIGNED_OUT_EVENT, withRetry, type ApiError } from '@/lib/ap
 import { currentStore } from '@/lib/store';
 import { goalLine } from '@/lib/goals';
 import type { Movement, Places } from '@/lib/movement';
-import * as nativeAuth from '@/lib/native-auth';
+import * as auth from '@/lib/auth';
 import { explainRecurring } from '@/lib/recurring';
 import { isNative } from '@/lib/platform';
 import {
@@ -32,13 +32,6 @@ import {
 // One account's valuations on or after `from` (yyyy-MM-dd), newest first.
 export const valuationsSince = (accountId: string, from: string) =>
   currentStore().valuations(accountId, from);
-
-// Sends the browser to the web login, which brings it back to the page it was
-// on. Replaced by the PKCE login in the next step.
-function signIn() {
-  const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.assign(`/api/auth/login?next=${encodeURIComponent(here)}`);
-}
 
 // Figures every screen reads, derived once from the dashboard. Buckets and goals
 // arrive nested in their account; the flat lists keep the parent's id.
@@ -298,11 +291,11 @@ export function useWealth() {
     setValuations({});
   }
 
-  // Android, after either way in. Registering is idempotent; it is what the
-  // web callback does on the server.
-  async function enter(session: nativeAuth.NativeSession) {
+  // The first start after a login: registering is idempotent and brings the
+  // id wealth-service knows this user by.
+  async function enter(session: auth.Session) {
     const user = await store.register();
-    await nativeAuth.rememberUser(user.id);
+    await auth.rememberUser(user.id);
     setMe({ userId: user.id, name: session.name, email: session.email });
     await refresh();
   }
@@ -311,7 +304,7 @@ export function useWealth() {
     setBusy(true);
     setError('');
     try {
-      const session = await nativeAuth.finishLogin(url);
+      const session = await auth.finishLogin(url);
       if (session) await enter(session);
     } catch (e) {
       setError((e as Error).message);
@@ -321,73 +314,41 @@ export function useWealth() {
     }
   }
 
+  // Opens on the stored session; with none, the login screen shows. The web
+  // callback was turned into a session before the app started (src/main.tsx).
   useEffect(() => {
     let current = true;
-    let leaving = false;
-    if (isNative()) {
-      // Opens on the stored session; with none, the login screen shows.
-      void (async () => {
+    void (async () => {
+      if (isNative()) {
         const launch = await NativeApp.getLaunchUrl();
-        if (launch?.url && nativeAuth.isCallback(launch.url))
-          return completeLogin(launch.url);
-        const session = await nativeAuth.readSession();
-        if (!session || !current) return;
-        setMe({
-          userId: session.userId ?? '',
-          name: session.name,
-          email: session.email,
-        });
-        await refresh();
-      })()
-        .catch((e: Error) => current && setError(e.message))
-        .finally(() => current && setRestoring(false));
-      const opened = NativeApp.addListener('appUrlOpen', ({ url }) => {
-        if (nativeAuth.isCallback(url)) void completeLogin(url);
+        if (!current) return;
+        if (launch?.url && auth.isCallback(launch.url)) return completeLogin(launch.url);
+      }
+      const session = await auth.readSession();
+      if (!session || !current) return;
+      setMe({
+        userId: session.userId ?? '',
+        name: session.name,
+        email: session.email,
       });
-      // wealth-service refused the token, or it could not be renewed.
-      const signedOut = () => forget();
-      window.addEventListener(SIGNED_OUT_EVENT, signedOut);
-      return () => {
-        current = false;
-        void opened.then((handle) => handle.remove());
-        window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
-      };
-    }
-    void fetch('/api/auth/me', { cache: 'no-store' })
-      .then(async (response) => {
-        const session = (
-          response.ok ? await response.json() : {}
-        ) as Partial<Me>;
-        if (!current) return;
-        // No session, or one opened before login registered users: logging in
-        // again registers the user and brings the id.
-        if (!session.userId) {
-          leaving = true;
-          signIn();
-          return;
-        }
-        setMe({
-          userId: session.userId,
-          name: session.name,
-          email: session.email,
-        });
-        const dashboard = await store.dashboard();
-        if (!current) return;
-        takeDashboard(dashboard);
-        void loadInUse();
-      })
-      .catch((e: Error) => {
-        if (current)
-          setError(
-            e instanceof TypeError
-              ? 'Não foi possível contactar o servidor. Tenta outra vez.'
-              : e.message,
-          );
-      })
-      // While the browser heads to the login the splash stays up.
-      .finally(() => current && !leaving && setRestoring(false));
+      if (session.userId) await refresh();
+      else await enter(session);
+    })()
+      .catch((e: Error) => current && setError(e.message))
+      .finally(() => current && setRestoring(false));
+    const opened = isNative()
+      ? NativeApp.addListener('appUrlOpen', ({ url }) => {
+          if (auth.isCallback(url)) void completeLogin(url);
+        })
+      : undefined;
+    // wealth-service refused the token, it could not be renewed, or the
+    // server changed.
+    const signedOut = () => forget();
+    window.addEventListener(SIGNED_OUT_EVENT, signedOut);
     return () => {
       current = false;
+      void opened?.then((handle) => handle.remove());
+      window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
     // Runs once on mount: load the signed-in user.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -469,23 +430,21 @@ export function useWealth() {
     buckets: summary.buckets,
     goals: summary.goals,
     places: summary.places,
-    // Android: the identity provider's pages in a browser sheet.
+    // The identity provider's login: the whole page on the web, a browser
+    // sheet on Android.
     async signIn() {
       setError('');
       try {
-        await nativeAuth.startLogin();
+        await auth.startLogin();
       } catch (e) {
         setError((e as Error).message);
       }
     },
-    // Ends the session here and at the identity provider. On the web the login page is where
-    // it lands; on Android the app goes back to its own login screen.
+    // Ends the session here and at the identity provider. The web goes
+    // through the provider's logout page and back; Android goes back to the
+    // login screen.
     async disconnect() {
-      if (!isNative()) {
-        window.location.assign('/api/auth/logout');
-        return;
-      }
-      await nativeAuth.logout();
+      await auth.logout();
       forget();
     },
     async reload() {
