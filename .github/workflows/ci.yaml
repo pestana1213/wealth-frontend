@@ -25,3 +25,73 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # On main, once the checks pass: publish the nginx image to the GitHub
+  # Container Registry of whichever repository runs this.
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}:latest
+
+      # The author's own deployment: a GitOps repository whose kustomization
+      # pins the image tag. Forks skip it.
+      - name: Update GitOps repo image tag
+        if: github.repository == 'pestana1213/wealth-frontend'
+        env:
+          GH_ACTIONS_TOKEN: ${{ secrets.GH_ACTIONS_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          git clone "https://x-access-token:${GH_ACTIONS_TOKEN}@github.com/pestana1213/golias-homelab.git"
+          cd golias-homelab
+
+          FILE=apps/wealth-service/kustomization.yaml
+
+          # Narrow range: only the wealth-frontend entry, so the wealth-service
+          # tag next to it is left alone.
+          sed -i "/name: ghcr.io\/pestana1213\/wealth-frontend$/,/newTag:/ s/newTag:.*/newTag: ${SHA}/" "$FILE"
+
+          # Verify rather than trust the sed exit status: a malformed range
+          # fails silently and would commit the wrong tag.
+          if ! grep -A1 "name: ghcr.io/pestana1213/wealth-frontend$" "$FILE" | grep -q "newTag: ${SHA}"; then
+            echo "::error::wealth-frontend was not updated to ${SHA}"
+            exit 1
+          fi
+
+          git diff
+          git add "$FILE"
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "Update wealth-frontend image to ${SHA}"
+          git push
