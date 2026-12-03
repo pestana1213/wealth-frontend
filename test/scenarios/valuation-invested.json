@@ -1,0 +1,152 @@
+{
+  "name": "valuations: invested is the balance on the date, worth adds what moved since, gain sums the valued accounts",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [
+        { "name": "Fund", "type": "INVESTMENT", "currentAmount": "1000.00" }
+      ]
+    },
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Savings", "currentAmount": "500.00" }]
+    },
+    {
+      "call": "createAccount",
+      "args": [
+        { "name": "Loss", "type": "INVESTMENT", "currentAmount": "200.00" }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Fund",
+          "transactionAmount": "200.00",
+          "occurredAt": "@today-20"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Fund",
+          "transactionAmount": "10.00",
+          "occurredAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Fund",
+          "transactionAmount": "300.00",
+          "occurredAt": "@today-5"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Fund",
+          "transactionAmount": "50.00",
+          "occurredAt": "@today-2"
+        }
+      ]
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Fund", { "value": "900.00", "valuedAt": "@today-30" }],
+      "returns": { "value": 900, "invested": 1000, "valuedAt": "@today-30" }
+    },
+    {
+      "call": "createValuation",
+      "args": [
+        "@account:Fund",
+        { "value": "1300.00", "valuedAt": "@today-10" }
+      ],
+      "returns": { "value": 1300, "invested": 1210, "valuedAt": "@today-10" }
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Loss", { "value": "150.00", "valuedAt": "@today" }],
+      "returns": { "value": 150, "invested": 200 }
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Savings",
+          "toAccountId": "@account:Fund",
+          "transactionAmount": "100.00"
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Fund"],
+      "returns": [
+        {
+          "accountId": "@account:Fund",
+          "value": 1300,
+          "invested": 1210,
+          "valuedAt": "@today-10"
+        },
+        {
+          "accountId": "@account:Fund",
+          "value": 900,
+          "invested": 1000,
+          "valuedAt": "@today-30"
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Fund", "@today-10"],
+      "returns": [{ "value": 1300, "valuedAt": "@today-10" }]
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 2160,
+    "allocatedAmount": 0,
+    "availableAmount": 2160,
+    "marketAmount": 2200,
+    "marketGain": 40,
+    "accounts": [
+      {
+        "id": "@account:Fund",
+        "name": "Fund",
+        "currentAmount": 1560,
+        "allocatedAmount": 0,
+        "availableAmount": 1560,
+        "marketValue": 1300,
+        "investedMoney": 1210,
+        "buckets": []
+      },
+      {
+        "id": "@account:Loss",
+        "name": "Loss",
+        "currentAmount": 200,
+        "allocatedAmount": 0,
+        "availableAmount": 200,
+        "marketValue": 150,
+        "investedMoney": 200,
+        "buckets": []
+      },
+      {
+        "id": "@account:Savings",
+        "name": "Savings",
+        "currentAmount": 400,
+        "allocatedAmount": 0,
+        "availableAmount": 400,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}
