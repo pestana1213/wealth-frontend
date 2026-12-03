@@ -143,7 +143,7 @@ describe('login', () => {
       }),
     );
     await expect(startLogin()).rejects.toThrow(
-      /CSP_CONNECT_SRC inclui http:\/\/localhost:8180/,
+      /CSP_CONNECT_SRC includes http:\/\/localhost:8180/,
     );
   });
 
@@ -198,7 +198,7 @@ describe('login', () => {
   it('startLoginGivesUpWhenTheServerChangesMeanwhile', async () => {
     const starting = startLogin();
     localStorage.setItem('wealth:server', OTHER_SERVER);
-    await expect(starting).rejects.toThrow(/servidor/);
+    await expect(starting).rejects.toThrow(/server/);
     expect(navigate).not.toHaveBeenCalled();
     expect(
       (await Preferences.get({ key: 'wealth:login-pending' })).value,
@@ -262,7 +262,7 @@ describe('accessToken', () => {
     token = async () => {
       throw new TypeError('Failed to fetch');
     };
-    await expect(accessToken()).rejects.toThrow(/renovar/);
+    await expect(accessToken()).rejects.toThrow(/renew/);
     expect(await readSession()).not.toBeNull();
   });
 

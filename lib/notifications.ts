@@ -1,6 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import { dateOf, money } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import { isNative, pushAvailable } from '@/lib/platform';
 import type { Bucket } from '@/lib/types';
 
@@ -56,8 +57,8 @@ export async function syncReminders(reminders: Reminders, buckets: Bucket[]) {
     return;
   await LocalNotifications.createChannel({
     id: CHANNEL,
-    name: 'Lembretes',
-    description: 'Lembretes para registar valores e acompanhar objetivos.',
+    name: t().notifications.channelName,
+    description: t().notifications.channelDescription,
     importance: 3,
   });
   const now = Date.now();
@@ -66,8 +67,8 @@ export async function syncReminders(reminders: Reminders, buckets: Bucket[]) {
     scheduled.push({
       id: VALUATION_ID,
       channelId: CHANNEL,
-      title: 'Hora de atualizar os investimentos',
-      body: 'Regista quanto valem hoje as tuas contas de investimento.',
+      title: t().notifications.valuationTitle,
+      body: t().notifications.valuationBody,
       schedule: { on: { day: 1, hour: 10, minute: 0 }, allowWhileIdle: true },
       // Inexact is plenty for reminders, and asking for exact alarms would
       // send the user to the system "Alarms & reminders" screen.
@@ -84,12 +85,12 @@ export async function syncReminders(reminders: Reminders, buckets: Bucket[]) {
         at.setDate(at.getDate() - GOAL_LEAD_DAYS);
         at.setHours(10, 0, 0, 0);
         if (at.getTime() <= now) return;
-        const name = bucket.name || 'objetivo';
+        const name = bucket.name || t().notifications.goalFallbackName;
         scheduled.push({
           id: GOAL_BASE + index,
           channelId: CHANNEL,
-          title: `Faltam ${GOAL_LEAD_DAYS} dias para ${name}`,
-          body: `Ainda faltam ${money(left)} para chegares a ${money(goal.goalAmount)}.`,
+          title: t().notifications.goalTitle(GOAL_LEAD_DAYS, name),
+          body: t().notifications.goalBody(money(left), money(goal.goalAmount)),
           schedule: { at, allowWhileIdle: true },
           // Inexact is plenty for reminders, and asking for exact alarms would
           // send the user to the system "Alarms & reminders" screen.
@@ -112,11 +113,10 @@ export function storedPushToken() {
 // Asks for permission and registers with FCM. The token is kept locally until
 // wealth-service has an endpoint to receive it.
 export async function enablePush(): Promise<string> {
-  if (!pushAvailable())
-    throw new Error('As notificações push ainda não estão configuradas.');
+  if (!pushAvailable()) throw new Error(t().notifications.pushNotConfigured);
   const permission = await PushNotifications.requestPermissions();
   if (permission.receive !== 'granted')
-    throw new Error('Sem permissão para notificações.');
+    throw new Error(t().notifications.pushDenied);
   const token = new Promise<string>((resolve, reject) => {
     void PushNotifications.addListener('registration', (result) =>
       resolve(result.value),

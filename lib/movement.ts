@@ -1,4 +1,5 @@
 import { money } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { Account, Bucket, Transaction } from '@/lib/types';
 
 /*
@@ -17,15 +18,6 @@ export type Effect =
   | 'ALLOCATE'
   | 'DEALLOCATE'
   | 'REALLOCATE';
-
-export const EFFECT_LABEL: Record<Effect, string> = {
-  INCOME: 'Entrada',
-  EXPENSE: 'Saída',
-  TRANSFER: 'Transferência',
-  ALLOCATE: 'Alocação',
-  DEALLOCATE: 'Desalocação',
-  REALLOCATE: 'Realocação',
-};
 
 // Entry points that open the form already pointed somewhere. Only a start: the
 // person can change either side, and the type follows.
@@ -182,15 +174,16 @@ export function presetDraft(preset: Preset, places: Places): Partial<Draft> {
 
 // Why an entry point cannot be used with what the person has, if anything.
 export function blocker(preset: Preset | undefined, places: Places): string {
-  if (!places.accounts.length) return 'Adiciona primeiro uma conta.';
+  const say = t().movement;
+  if (!places.accounts.length) return say.noAccount;
   if (
     preset === 'TRANSFER' &&
     places.accounts.length < 2 &&
     !places.buckets.length
   )
-    return 'Precisas de outra conta ou de uma finalidade para transferir.';
+    return say.transferNeedsMore;
   if (preset === 'ALLOCATE' && !places.buckets.length)
-    return 'Cria primeiro uma finalidade para lhe dares dinheiro.';
+    return say.allocateNeedsBucket;
   return '';
 }
 
@@ -202,18 +195,18 @@ export function missing(
   places: Places,
   { later = false }: { later?: boolean } = {},
 ): string {
-  if (!draft.amount) return 'Indica o montante';
-  if (!draft.from) return 'Escolhe de onde sai';
-  if (!draft.to) return 'Escolhe para onde vai';
-  if (draft.from === OUTSIDE && draft.to === OUTSIDE)
-    return 'Escolhe uma conta ou finalidade';
-  if (draft.from === draft.to) return 'A origem e o destino são iguais';
+  const say = t().movement;
+  if (!draft.amount) return say.missingAmount;
+  if (!draft.from) return say.missingFrom;
+  if (!draft.to) return say.missingTo;
+  if (draft.from === OUTSIDE && draft.to === OUTSIDE) return say.missingPlace;
+  if (draft.from === draft.to) return say.sameSides;
   const from = parseSide(draft.from);
   if (from?.kind === 'bucket' && !later) {
     // Accounts can go below zero; buckets cannot.
     const bucket = findBucket(places, from.id);
     if (bucket && Number(draft.amount) > Number(bucket.currentAmount))
-      return `${bucket.name} só tem ${money(bucket.currentAmount)}`;
+      return say.onlyHas(bucket.name, money(bucket.currentAmount));
   }
   return '';
 }
@@ -222,7 +215,7 @@ export function missing(
 function nameOf(key: string, places: Places, withAccount: boolean): string {
   const side = parseSide(key);
   if (!side) return '…';
-  if (side.kind === 'outside') return 'fora';
+  if (side.kind === 'outside') return t().movement.outside;
   if (side.kind === 'account') return findAccount(places, side.id)?.name ?? '…';
   const bucket = findBucket(places, side.id);
   if (!bucket) return '…';
@@ -232,7 +225,8 @@ function nameOf(key: string, places: Places, withAccount: boolean): string {
 
 // One plain sentence describing the effect, shown before saving.
 export function outline(draft: Draft, places: Places): string {
-  const value = draft.amount ? money(draft.amount) : 'O montante';
+  const say = t().movement;
+  const value = draft.amount ? money(draft.amount) : say.theAmount;
   const from = parseSide(draft.from);
   const to = parseSide(draft.to);
   const name = (key: string) => nameOf(key, places, false);
@@ -241,22 +235,27 @@ export function outline(draft: Draft, places: Places): string {
     findAccount(places, accountOf(side, places) ?? '')?.name ?? '…';
   switch (effectOf(draft, places)) {
     case null:
-      return 'Escolhe de onde sai e para onde vai o dinheiro.';
+      return say.pickSides;
     case 'INCOME':
       return to?.kind === 'bucket'
-        ? `${value} entra em ${home(to)} e fica para ${name(draft.to)}. O total sobe.`
-        : `${value} entra em ${name(draft.to)}. O total sobe.`;
+        ? say.incomeToBucket(value, home(to), name(draft.to))
+        : say.income(value, name(draft.to));
     case 'EXPENSE':
       return from?.kind === 'bucket'
-        ? `${value} sai de ${home(from)}, pago por ${name(draft.from)}. O total desce.`
-        : `${value} sai de ${name(draft.from)}. O total desce.`;
+        ? say.expenseFromBucket(value, home(from), name(draft.from))
+        : say.expense(value, name(draft.from));
     case 'TRANSFER':
-      return `${value} passa de ${placed(draft.from)} para ${placed(draft.to)}. O total fica igual.`;
+      return say.transfer(value, placed(draft.from), placed(draft.to));
     case 'ALLOCATE':
-      return `${value} de ${name(draft.from)} fica para ${name(draft.to)}. O saldo da conta não muda.`;
+      return say.allocate(value, name(draft.from), name(draft.to));
     case 'DEALLOCATE':
-      return `${value} sai de ${name(draft.from)} e fica livre em ${name(draft.to)}. O saldo da conta não muda.`;
+      return say.deallocate(value, name(draft.from), name(draft.to));
     case 'REALLOCATE':
-      return `${value} passa de ${name(draft.from)} para ${name(draft.to)}, dentro de ${home(from)}. O saldo da conta não muda.`;
+      return say.reallocate(
+        value,
+        name(draft.from),
+        name(draft.to),
+        home(from),
+      );
   }
 }

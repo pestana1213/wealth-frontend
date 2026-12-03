@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { isNative } from '@/lib/platform';
 
 // Said when a fetch fails outright: the address, the network, or a browser
@@ -8,16 +9,10 @@ export function cannotReach(
   origin: string,
   check: string,
 ): string {
-  const csp = isNative()
-    ? ''
-    : ` Se a app corre na imagem Docker, confirma também que CSP_CONNECT_SRC inclui ${origin}.`;
-  return `Não foi possível contactar ${what}. ${check}${csp}`;
+  const csp = isNative() ? '' : ` ${t().errors.cspHint(origin)}`;
+  return `${t().errors.cannotReach(what)} ${check}${csp}`;
 }
 
 // wealth-service must also accept this origin (CORS_ALLOWED_ORIGINS).
 export const cannotReachServer = (server: string) =>
-  cannotReach(
-    server,
-    server,
-    'Confirma o endereço e que o servidor aceita esta origem (CORS_ALLOWED_ORIGINS).',
-  );
+  cannotReach(server, server, t().errors.serverCheck);

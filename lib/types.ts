@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 // The signed-in user: wealth-service's id (from registering after login) and
 // the name and email the identity provider gave.
 export type Me = { userId: string; name?: string; email?: string };
@@ -201,30 +203,19 @@ export type RecurringUpdate = Partial<RecurringInput>;
 // Both optional: the recurring's amount, dated on the day it was due.
 export type ConfirmBody = { transactionAmount?: string; occurredAt?: string };
 
-export const ACCOUNT_TYPES: {
-  value: AccountType;
-  label: string;
-  hint: string;
-}[] = [
-  {
-    value: 'SAVINGS',
-    label: 'Poupança',
-    hint: 'Banco, depósitos, contas à ordem.',
-  },
-  {
-    value: 'INVESTMENT',
-    label: 'Investimento',
-    hint: 'Corretoras, fundos, ações. Podes registar quanto vale.',
-  },
-];
+export const ACCOUNT_TYPES: AccountType[] = ['SAVINGS', 'INVESTMENT'];
 
 export const CATEGORIES = [
-  { value: 'OTHER', label: 'Outra' },
-  { value: 'HOUSE', label: 'Casa' },
-  { value: 'EMERGENCY', label: 'Emergência' },
-  { value: 'CAR', label: 'Carro' },
-  { value: 'INVESTMENT', label: 'Investimento' },
-];
+  'OTHER',
+  'HOUSE',
+  'EMERGENCY',
+  'CAR',
+  'INVESTMENT',
+] as const;
+export type Category = (typeof CATEGORIES)[number];
 
-export const categoryLabel = (value: string) =>
-  CATEGORIES.find((item) => item.value === value)?.label ?? 'Outra';
+// An unknown category reads as the catch-all one.
+export const categoryLabel = (value: string) => {
+  const labels: Record<string, string | undefined> = t().categories;
+  return labels[value] ?? t().categories.OTHER;
+};

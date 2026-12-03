@@ -1,4 +1,5 @@
 import { forgetPending, forgetSession, resetDiscovery } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { cannotReachServer } from '@/lib/reach';
 
 const STORED = 'wealth:server';
@@ -34,11 +35,9 @@ export function normalizeServerUrl(input: string): string {
         return probe && local(probe) ? parse(`http://${text}`) : probe;
       })();
   if (!text || !url || !url.hostname || !/^https?:$/.test(url.protocol))
-    throw new Error('Endereço do servidor inválido.');
+    throw new Error(t().errors.invalidAddress);
   if (url.protocol === 'http:' && !local(url))
-    throw new Error(
-      'O endereço tem de usar https (http só é aceite para localhost).',
-    );
+    throw new Error(t().errors.httpsOnly);
   return `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '')}`;
 }
 
@@ -95,13 +94,10 @@ export async function setServerUrl(url: string): Promise<boolean> {
   return changed;
 }
 
-const NO_LOGIN =
-  'Este servidor não tem o login da app configurado: falta definir OIDC_PUBLIC_CLIENT_ID no wealth-service.';
-
 export async function loadClientConfig(
   server = serverUrl(),
 ): Promise<ClientConfig> {
-  if (!server) throw new Error('Indica primeiro o endereço do servidor.');
+  if (!server) throw new Error(t().errors.addressFirst);
   if (clientConfig?.server === server) return clientConfig.config;
 
   let response: Response;
@@ -114,11 +110,8 @@ export async function loadClientConfig(
   }
   // Older servers guard every path, so they ask for a token here instead of a 404.
   if (response.status === 401 || response.status === 404)
-    throw new Error(NO_LOGIN);
-  if (!response.ok)
-    throw new Error(
-      `O servidor respondeu ${response.status} ao pedir a configuração de login.`,
-    );
+    throw new Error(t().errors.noLogin);
+  if (!response.ok) throw new Error(t().errors.configStatus(response.status));
   const body = (await response
     .json()
     .catch(() => null)) as Partial<ClientConfig> | null;
@@ -127,7 +120,7 @@ export async function loadClientConfig(
     typeof body.clientId !== 'string' ||
     !body.clientId
   )
-    throw new Error('O servidor devolveu uma configuração de login inválida.');
+    throw new Error(t().errors.badConfig);
   const config = { issuer: checkIssuer(body.issuer), clientId: body.clientId };
   // An answer that arrives after the address changed belongs to no one.
   if (serverUrl() === server) clientConfig = { server, config };
@@ -144,10 +137,8 @@ function checkIssuer(issuer: string) {
     }
   })();
   if (!url || !/^https?:$/.test(url.protocol))
-    throw new Error('O servidor indicou um fornecedor de identidade inválido.');
+    throw new Error(t().errors.badIssuer);
   if (url.protocol === 'http:' && !local(url))
-    throw new Error(
-      'O fornecedor de identidade indicado pelo servidor tem de usar https (http só é aceite para localhost).',
-    );
+    throw new Error(t().errors.issuerHttps);
   return issuer.replace(/\/+$/, '');
 }

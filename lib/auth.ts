@@ -1,6 +1,7 @@
 'use client';
 import { registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { t } from '@/lib/i18n';
 import { navigate } from '@/lib/navigate';
 import { isNative } from '@/lib/platform';
 import { cannotReach } from '@/lib/reach';
@@ -170,23 +171,15 @@ function provider(server = serverUrl()): Promise<Provider> {
     const { issuer, clientId } = await loadClientConfig(server);
     const unreachable = (check: string) =>
       new Error(
-        cannotReach(
-          'o fornecedor de identidade',
-          new URL(issuer).origin,
-          check,
-        ),
+        cannotReach(t().errors.identityProvider, new URL(issuer).origin, check),
       );
     const response = await fetch(
       `${issuer}/.well-known/openid-configuration`,
     ).catch(() => {
-      throw unreachable(
-        'Confirma a ligação à rede e que o fornecedor aceita esta origem.',
-      );
+      throw unreachable(t().errors.providerCheck);
     });
     if (!response.ok)
-      throw new Error(
-        `O fornecedor de identidade respondeu ${response.status} ao pedir a sua configuração.`,
-      );
+      throw new Error(t().errors.providerStatus(response.status));
     return {
       server,
       issuer,
@@ -264,8 +257,7 @@ const fromTokens = (
 });
 
 /* ------------------------------------------------------------------ login */
-const moved = () =>
-  new Error('O endereço do servidor mudou entretanto. Tenta outra vez.');
+const moved = () => new Error(t().errors.serverMoved);
 
 export async function startLogin() {
   const server = serverUrl();
@@ -327,14 +319,11 @@ export async function finishLogin(url: string): Promise<Session | null> {
   if (error)
     throw new Error(
       error === 'access_denied'
-        ? 'O início de sessão foi cancelado.'
+        ? t().errors.loginCancelled
         : params.get('error_description') || error,
     );
   const code = params.get('code');
-  if (!code)
-    throw new Error(
-      'O fornecedor de identidade não devolveu um código de acesso.',
-    );
+  if (!code) throw new Error(t().errors.noCode);
   // Signed out, or another server (here or in another tab), since the login
   // started: the code is for a session nobody wants now.
   const current = () => started === epoch && serverUrl() === pending.server;
@@ -376,7 +365,7 @@ export async function finishLogin(url: string): Promise<Session | null> {
 /* ------------------------------------------------------------------ tokens */
 export class SignedOut extends Error {
   constructor() {
-    super('Sessão terminada. Entra outra vez para continuares.');
+    super(t().errors.signedOut);
   }
 }
 
@@ -417,9 +406,7 @@ function renew(session: Session, refreshToken: string): Promise<Session> {
           await forgetSession();
         throw new SignedOut();
       }
-      throw new Error(
-        'Não foi possível renovar a sessão. Confirma a ligação à rede.',
-      );
+      throw new Error(t().errors.renewFailed);
     })
     .finally(() => {
       if (renewing?.session === attempt) renewing = undefined;

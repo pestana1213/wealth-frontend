@@ -231,7 +231,7 @@ describe('loadClientConfig', () => {
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(loadClientConfig()).rejects.toThrow(
-      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC inclui https:\/\/w\.example/,
+      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC includes https:\/\/w\.example/,
     );
   });
   it('refusesAnIssuerOverPlainHttp', async () => {

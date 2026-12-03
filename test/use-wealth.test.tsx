@@ -5,7 +5,8 @@ import { SIGNED_OUT_EVENT, TokenRefused } from '@/lib/api';
 import * as auth from '@/lib/auth';
 import { isNative } from '@/lib/platform';
 import { emptyDashboard } from '@/lib/types';
-import { TOKEN_REFUSED_AT_LOGIN, useWealth } from '@/lib/use-wealth';
+import { t } from '@/lib/i18n';
+import { useWealth } from '@/lib/use-wealth';
 
 const store = vi.hoisted(() => ({
   register: vi.fn(async () => ({ id: 'u1' })),
@@ -81,7 +82,9 @@ describe('useWealth', () => {
       throw new TokenRefused();
     });
     const root = await mount();
-    await vi.waitFor(() => expect(w.error).toBe(TOKEN_REFUSED_AT_LOGIN));
+    await vi.waitFor(() =>
+      expect(w.error).toBe(t().errors.tokenRefusedAtLogin),
+    );
     expect(w.error).toMatch(/OIDC_AUDIENCE/);
     expect(w.me).toBeNull();
     act(() => root.unmount());

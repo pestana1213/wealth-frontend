@@ -1,36 +1,7 @@
 import { accessToken, forgetSession, SignedOut } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { cannotReachServer } from '@/lib/reach';
 import { serverUrl } from '@/lib/server';
-
-// Said when the server gives no detail of its own.
-const messages: Record<number, string> = {
-  400: 'Verifica os dados e tenta outra vez.',
-  401: 'Sessão terminada. Entra outra vez para continuares.',
-  404: 'Registo não encontrado.',
-  409: 'Conflito com o estado atual. Atualiza e tenta outra vez.',
-  502: 'Não foi possível contactar o wealth-service. Verifica se está a correr.',
-};
-
-// Field names of validation errors, as the person knows them.
-const FIELDS: Record<string, string> = {
-  transactionAmount: 'Montante',
-  occurredAt: 'Data',
-  category: 'Categoria',
-  description: 'Nota',
-  name: 'Nome',
-  currentAmount: 'Valor',
-  goalAmount: 'Objetivo',
-  goalObjective: 'Data do objetivo',
-  accountId: 'Conta',
-  value: 'Valor',
-  valuedAt: 'Data',
-  type: 'Tipo',
-  frequency: 'Frequência',
-  day: 'Dia',
-  startsOn: 'Início',
-  endsOn: 'Fim',
-  mode: 'Modo',
-};
 
 // An RFC 9457 problem, as wealth-service sends every error.
 export type Problem = {
@@ -48,13 +19,14 @@ export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem;
   constructor(status: number, problem: Problem) {
+    const { errors } = t();
+    const names: Record<string, string | undefined> = errors.fields;
+    const said: Record<number, string | undefined> = errors.status;
     const fields = Object.entries(problem.errors ?? {}).map(
-      ([field, message]) => `${FIELDS[field] ?? field}: ${message}`,
+      ([field, message]) => `${names[field] ?? field}: ${message}`,
     );
     const detail =
-      problem.detail?.trim() ||
-      messages[status] ||
-      `O pedido falhou (${status}).`;
+      problem.detail?.trim() || said[status] || errors.requestFailed(status);
     super(fields.length ? `${detail} (${fields.join('; ')})` : detail);
     this.name = 'ApiError';
     this.status = status;

@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowRight, Plus, Repeat } from 'lucide-react';
 import { Empty, Field, Segmented, SkeletonList } from '@/components/kit';
 import type { Open } from '@/components/flows';
 import { money, today } from '@/lib/format';
+import { t } from '@/lib/i18n';
 import type { Effect } from '@/lib/movement';
 import {
   defaultDay,
@@ -17,7 +18,6 @@ import {
   scheduleShort,
   tileParts,
   untilWhen,
-  WEEKDAYS,
   type Schedule,
 } from '@/lib/recurring';
 import type { MovementType, Recurring, RecurringMode } from '@/lib/types';
@@ -80,7 +80,10 @@ export function ScheduleFields({
         <legend className="field-label">Repete</legend>
         <Segmented
           label="Frequência"
-          options={FREQUENCIES}
+          options={FREQUENCIES.map((value) => ({
+            value,
+            label: t().recurring.frequencies[value],
+          }))}
           value={frequency}
           onChange={(next) => {
             // A weekday and a day of the month do not translate into each other.
@@ -125,14 +128,16 @@ export function ScheduleFields({
         </legend>
         <div className={weekly ? 'day-grid week' : 'day-grid'}>
           {(weekly
-            ? WEEKDAYS.map((item) => item.short)
+            ? t().recurring.weekdays.map((item) => item.short)
             : Array.from({ length: 31 }, (_, index) => String(index + 1))
           ).map((label, index) => (
             <button
               key={label}
               type="button"
               aria-pressed={day === index + 1}
-              aria-label={weekly ? WEEKDAYS[index].long : `Dia ${index + 1}`}
+              aria-label={
+                weekly ? t().recurring.weekdays[index].long : `Dia ${index + 1}`
+              }
               onClick={() => {
                 setChosen(true);
                 set({ day: index + 1 });

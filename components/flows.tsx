@@ -70,7 +70,6 @@ import {
   blankDraft,
   blocker,
   bucketSide,
-  EFFECT_LABEL,
   effectOf,
   missing,
   outline,
@@ -96,6 +95,7 @@ import {
   type DueGroup,
   type Schedule,
 } from '@/lib/recurring';
+import { t } from '@/lib/i18n';
 import { isNative } from '@/lib/platform';
 import type { Theme } from '@/lib/theme';
 import {
@@ -241,6 +241,8 @@ export function sheetTitle(
   }
 }
 
+const categoryChips = (): ChipOption[] =>
+  CATEGORIES.map((value) => ({ id: value, label: categoryLabel(value) }));
 const accountChips = (items: Account[]): ChipOption[] =>
   items.map((item, index) => ({
     id: item.id,
@@ -472,7 +474,7 @@ export function MovementFlow({
       >
         {effect ? (
           <>
-            <EffectIcon effect={effect} /> {EFFECT_LABEL[effect]}
+            <EffectIcon effect={effect} /> {t().effects[effect]}
           </>
         ) : (
           'O tipo segue a origem e o destino'
@@ -580,10 +582,7 @@ export function MovementFlow({
           )}
           <Chips
             label="Categoria"
-            options={CATEGORIES.map((item) => ({
-              id: item.value,
-              label: item.label,
-            }))}
+            options={categoryChips()}
             value={draft.category}
             onChange={(category) => patch({ category })}
           />
@@ -645,19 +644,19 @@ export function NewAccount({ w, close }: FlowProps) {
       <div className="field">
         <span className="field-label">Tipo</span>
         <div className="tiles two">
-          {ACCOUNT_TYPES.map((item) => (
+          {ACCOUNT_TYPES.map((value) => (
             <button
-              key={item.value}
+              key={value}
               type="button"
-              aria-pressed={type === item.value}
+              aria-pressed={type === value}
               className="tile choice"
-              onClick={() => setType(item.value)}
+              onClick={() => setType(value)}
             >
               <span className="tile-icon">
-                {item.value === 'SAVINGS' ? <Landmark /> : <TrendingUp />}
+                {value === 'SAVINGS' ? <Landmark /> : <TrendingUp />}
               </span>
-              <b>{item.label}</b>
-              <small>{item.hint}</small>
+              <b>{t().accountTypes[value].label}</b>
+              <small>{t().accountTypes[value].hint}</small>
             </button>
           ))}
         </div>
@@ -1184,9 +1183,9 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               label="Tipo"
               options={[
                 { id: '', label: 'Manter' },
-                ...ACCOUNT_TYPES.map((item) => ({
-                  id: item.value,
-                  label: item.label,
+                ...ACCOUNT_TYPES.map((value) => ({
+                  id: value,
+                  label: t().accountTypes[value].label,
                 })),
               ]}
               value={type}
@@ -1914,10 +1913,7 @@ export function RecurringSheet({
         />
         <Chips
           label="Categoria"
-          options={CATEGORIES.map((entry) => ({
-            id: entry.value,
-            label: entry.label,
-          }))}
+          options={categoryChips()}
           value={category}
           onChange={setCategory}
         />

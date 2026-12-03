@@ -14,7 +14,8 @@ import { Money, Ring } from '@/components/kit';
 import { Sparkline } from '@/components/valuation-chart';
 import { monthYear, money, percent, signed } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
-import { EFFECT_LABEL, historyEffect, type Effect } from '@/lib/movement';
+import { t } from '@/lib/i18n';
+import { historyEffect, type Effect } from '@/lib/movement';
 import { OVERFLOW } from '@/lib/palette';
 import {
   categoryLabel,
@@ -53,9 +54,10 @@ export const noteOf = (item: Transaction) =>
 export function movementTitle(item: Transaction, accountOf: AccountOf) {
   if (item.reversalOf) return 'Reversão';
   if (item.description) return item.description;
-  if (item.type === 'EXPENSE' && categoryLabel(item.category) !== 'Outra')
-    return categoryLabel(item.category);
-  return EFFECT_LABEL[historyEffect(item, accountOf)];
+  const category = categoryLabel(item.category);
+  if (item.type === 'EXPENSE' && category !== t().categories.OTHER)
+    return category;
+  return t().effects[historyEffect(item, accountOf)];
 }
 
 export function movementRoute(item: Transaction) {
