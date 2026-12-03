@@ -1,15 +1,35 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage, t } from '@/lib/i18n';
 import { blankSchedule, scheduleText } from '@/lib/recurring';
 import { normalizeServerUrl } from '@/lib/server';
 
+async function freshLocale(device: string, chosen?: string) {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(device);
+  if (chosen === undefined) localStorage.removeItem('wealth:language');
+  else localStorage.setItem('wealth:language', chosen);
+  vi.resetModules();
+  const fresh = await import('@/lib/i18n');
+  return fresh.locale();
+}
+
 describe('language', () => {
-  it('isEnglishUnlessPortugueseWasChosen', async () => {
-    localStorage.setItem('wealth:language', 'fr');
-    vi.resetModules();
-    const fresh = await import('@/lib/i18n');
-    expect(fresh.locale()).toBe('en-GB');
-    expect(document.documentElement.lang).toBe('en-GB');
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['pt-PT', 'pt-PT'],
+    ['pt-BR', 'pt-PT'],
+    ['en-US', 'en-GB'],
+    ['fr-FR', 'en-GB'],
+  ])('followsADeviceIn%sUntilAChoiceIsStored', async (device, expected) => {
+    expect(await freshLocale(device)).toBe(expected);
+    expect(document.documentElement.lang).toBe(expected);
+  });
+  it('keepsTheStoredChoiceOverTheDevice', async () => {
+    expect(await freshLocale('pt-PT', 'en')).toBe('en-GB');
+    expect(await freshLocale('en-US', 'pt')).toBe('pt-PT');
+  });
+  it('ignoresAStoredValueItDoesNotSpeak', async () => {
+    expect(await freshLocale('en-US', 'fr')).toBe('en-GB');
   });
   it('startsInPortugueseWhenStored', async () => {
     localStorage.setItem('wealth:language', 'pt');
