@@ -34,6 +34,7 @@ import {
   HomeScreen,
   type Tab,
 } from '@/components/screens';
+import { ServiceWorker } from '@/components/service-worker';
 import { Welcome } from '@/components/welcome';
 import { initial } from '@/lib/format';
 import { readReminders, syncReminders } from '@/lib/notifications';
@@ -280,6 +281,7 @@ export default function Page() {
 
   return (
     <div className="app">
+      <ServiceWorker />
       {intro && <Intro onDone={() => setIntro(false)} />}
 
       {!connected ? (

@@ -1,3 +1,125 @@
 # wealth frontend
 
-The web and Android client for wealth-service: accounts, buckets and savings goals in one place, with a Portuguese interface. It is a React + TypeScript single-page app built with Vite (`npm install`, then `npm run dev` on http://localhost:3000, or `npm run build` for a static `dist/`), and the same bundle is packaged for Android with Capacitor. Full setup and self-hosting instructions are coming.
+The web and Android client for
+[wealth-service](<link to wealth-service repository>): accounts, purposes
+(buckets) and savings goals in one place. The interface is in Portuguese.
+
+It is a React + TypeScript single-page app built with Vite. The same static
+build is served on the web as an installable PWA and packaged for Android with
+Capacitor.
+
+## Two modes
+
+- **On my server** (available now): the app talks to a wealth-service you run,
+  and you sign in through that server's identity provider.
+- **On this device** (coming in a later release): the data stays in the
+  browser or on the phone, with no server at all.
+
+## Running against a self-hosted wealth-service
+
+1. Run wealth-service as its README describes (*Quickstart*). For this app it
+   needs two things:
+   - `CORS_ALLOWED_ORIGINS` set to the origin the app is served from, for
+     example `http://localhost:3000` in development or
+     `https://wealth.example.com` in production. Without it the browser blocks
+     every request to the API.
+   - A public OpenID Connect client that uses PKCE, set in
+     `OIDC_PUBLIC_CLIENT_ID`. The server publishes it, with its issuer, at
+     `GET /client-config`, and the app reads it from there. The local Keycloak
+     in the service's `compose.yaml` already has one, `wealth-web`, with a
+     user `dev` / `dev`. With another provider, create the client with:
+     - redirect URIs `<app origin>/callback` (web) and
+       `com.joaonogueira.wealth:/callback` (Android);
+     - post-logout redirect URIs `<app origin>/` and
+       `com.joaonogueira.wealth:/logout`;
+     - the app origin as an allowed web origin (CORS), since the browser calls
+       the provider's discovery, token, userinfo and revocation endpoints
+       itself.
+2. Open the app, type the server address (for example `http://localhost:8080`)
+   and press **Entrar**. You sign in on the provider's page and come back to
+   the app.
+
+The server address must use `https`; `http` is accepted only for `localhost`
+and `127.0.0.1`. The same goes for the identity provider the server names.
+
+## Development
+
+Requirements: Node.js 22.13 or later.
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server on port 3000 |
+| `npm test` | Unit tests (Vitest) |
+| `npm run typecheck` | TypeScript |
+| `npm run lint` | oxlint |
+| `npm run build` | Static build in `dist/`, with the service worker `dist/sw.js` |
+
+Optional build-time settings live in `.env` (see `.env.example`):
+`VITE_DEFAULT_SERVER_URL` pre-fills the server address on first launch.
+
+## Self-hosting with Docker
+
+The image builds the app and serves `dist/` with nginx on port 8080:
+
+```bash
+docker build -t wealth-frontend .
+docker run --rm -p 3000:8080 \
+  -e CSP_CONNECT_SRC="https://wealth.example.com https://id.example.com" \
+  wealth-frontend
+```
+
+`CSP_CONNECT_SRC` is required: the container refuses to start without it. Set
+it to the origins the app talks to, separated by spaces: your wealth-service
+and your identity provider (the origin of its issuer). It becomes the
+`connect-src` of the Content-Security-Policy, so the browser blocks requests to
+any other origin. For the local setup of the service's Quickstart:
+
+```bash
+docker run --rm -p 3000:8080 \
+  -e CSP_CONNECT_SRC="http://localhost:8080 http://localhost:8180" \
+  wealth-frontend
+```
+
+Put the container behind a reverse proxy that terminates TLS. Every response
+carries the Content-Security-Policy, `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: no-referrer`. Hashed files under `/assets/` are cached for a
+year; the page, `/sw.js` and the other files are revalidated on every load, so
+a new image is picked up on the next reload. Any path that is not a file, such
+as `/callback`, serves the app.
+
+## Installing and offline use
+
+On the web the app can be installed from the browser: it ships a web manifest
+and a service worker. The service worker caches only the app's own files, so
+the app opens without a network. Requests to wealth-service and the identity
+provider always go to the network, and the worker stores no data and no
+tokens. Each build has its own cache, and the previous one is deleted when the
+new version activates.
+
+## Android
+
+Requirements: Android Studio, with its JDK and Android SDK.
+
+```bash
+npm run build:android   # vite build, then copy dist/ into the Android project
+npm run android         # the same, then open the project in Android Studio
+```
+
+The Android app signs in through the system browser (a Custom Tab) and comes
+back on `com.joaonogueira.wealth:/callback`. Its requests go through
+Capacitor's native HTTP, so the server needs no CORS for it. Push
+notifications stay off unless the build sets `VITE_PUSH_ENABLED=1` and
+`android/app/google-services.json` exists.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

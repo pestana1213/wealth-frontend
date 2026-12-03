@@ -8,5 +8,5 @@ export default defineConfig({
   css: { postcss: { plugins: [tailwindcss()] } },
   resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
   server: { port: 3000 },
-  build: { outDir: 'dist' },
+  build: { outDir: 'dist', manifest: true },
 });
