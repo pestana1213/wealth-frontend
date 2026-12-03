@@ -2,7 +2,8 @@
 // `npm run build`.
 //
 // PRECACHE is the app shell: the page, the theme script, the web manifest, the
-// icons and every hashed file Vite lists in dist/.vite/manifest.json. BUILD_ID
+// icons, SQLite's wasm and every hashed file Vite lists in
+// dist/.vite/manifest.json. BUILD_ID
 // is a hash of the contents of all of them, so any change to the shell gives a
 // new worker and a new cache.
 
@@ -14,7 +15,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Sorted by code unit, so the order never depends on the locale.
 const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// Files from public/ and the page itself, served at fixed paths.
+// Files from public/ and the page itself, served at fixed paths. The wasm,
+// copied by scripts/copy-sql-wasm.mjs, lets local mode open offline.
 export const SHELL = [
   '/',
   '/index.html',
@@ -23,6 +25,7 @@ export const SHELL = [
   '/favicon.svg',
   '/icon-192.png',
   '/icon-512.png',
+  '/assets/sql-wasm.wasm',
 ];
 
 // The hashed files of the build, as Vite's manifest lists them: each chunk,

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -43,5 +44,25 @@ describe('require-csp-connect-src.sh', () => {
       'https://$host',
     ])
       expect(check(value).status, value).toBe(1);
+  });
+});
+
+// The header nginx sends (nginx/security-headers.conf.template).
+describe('the Content-Security-Policy', () => {
+  const template = readFileSync(
+    new URL('../nginx/security-headers.conf.template', import.meta.url),
+    'utf8',
+  );
+  const directive = (name: string) =>
+    template
+      .match(/Content-Security-Policy "([^"]*)"/)?.[1]
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name} `));
+
+  it('lets scripts compile WebAssembly, for SQLite, but not eval', () => {
+    expect(directive('script-src')).toBe(
+      "script-src 'self' 'wasm-unsafe-eval'",
+    );
   });
 });

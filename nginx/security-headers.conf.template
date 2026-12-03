@@ -3,9 +3,11 @@
 # default.conf: a location that sets its own add_header (Cache-Control) no
 # longer inherits the server's, so each one includes these again.
 #
-# Scripts come only from this origin (no inline script, no eval); styles
+# Scripts come only from this origin (no inline script, no eval);
+# 'wasm-unsafe-eval' lets the page compile WebAssembly, which SQLite needs
+# in the browser (jeep-sqlite runs sql.js), without allowing eval. Styles
 # allow inline style attributes, which React sets. Fetches go to this origin
 # and to CSP_CONNECT_SRC: the wealth-service and identity provider origins.
-add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ${CSP_CONNECT_SRC}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' ${CSP_CONNECT_SRC}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
 add_header X-Content-Type-Options nosniff always;
 add_header Referrer-Policy no-referrer always;
