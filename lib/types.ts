@@ -201,7 +201,11 @@ export type RecurringUpdate = Partial<RecurringInput>;
 // Both optional: the recurring's amount, dated on the day it was due.
 export type ConfirmBody = { transactionAmount?: string; occurredAt?: string };
 
-export const ACCOUNT_TYPES:{ value: AccountType; label: string; hint: string }[] = [
+export const ACCOUNT_TYPES: {
+  value: AccountType;
+  label: string;
+  hint: string;
+}[] = [
   {
     value: 'SAVINGS',
     label: 'Poupança',

@@ -45,7 +45,9 @@ export function goalLine(goals: GoalView[], balance: number) {
     text: next.reached
       ? `${all.length > 1 ? 'Objetivos alcançados' : 'Objetivo alcançado'}`
       : `Faltam ${money(next.left)}${
-          next.goal.goalObjective ? ` · ${monthYear(next.goal.goalObjective)}` : ''
+          next.goal.goalObjective
+            ? ` · ${monthYear(next.goal.goalObjective)}`
+            : ''
         }${count}`,
   };
 }

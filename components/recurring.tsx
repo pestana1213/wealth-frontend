@@ -23,7 +23,8 @@ import {
 import type { MovementType, Recurring, RecurringMode } from '@/lib/types';
 import type { Wealth } from '@/lib/use-wealth';
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
 
 export const signOf = (type: MovementType) =>
   type === 'INCOME' ? '+' : type === 'EXPENSE' ? '−' : '';
@@ -85,7 +86,10 @@ export function ScheduleFields({
             // A weekday and a day of the month do not translate into each other.
             const keep = chosen && weekly === (next === 'WEEKLY');
             if (!keep) setChosen(false);
-            set({ frequency: next, day: keep ? day : defaultDay(next, startsOn) });
+            set({
+              frequency: next,
+              day: keep ? day : defaultDay(next, startsOn),
+            });
           }}
         />
       </fieldset>
@@ -116,27 +120,32 @@ export function ScheduleFields({
       </Field>
 
       <fieldset className="field">
-        <legend className="field-label">{weekly ? 'Ao dia da semana' : 'Ao dia'}</legend>
+        <legend className="field-label">
+          {weekly ? 'Ao dia da semana' : 'Ao dia'}
+        </legend>
         <div className={weekly ? 'day-grid week' : 'day-grid'}>
-          {(weekly ? WEEKDAYS.map((item) => item.short) : Array.from({ length: 31 }, (_, index) => String(index + 1))).map(
-            (label, index) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={day === index + 1}
-                aria-label={weekly ? WEEKDAYS[index].long : `Dia ${index + 1}`}
-                onClick={() => {
-                  setChosen(true);
-                  set({ day: index + 1 });
-                }}
-              >
-                {label}
-              </button>
-            ),
-          )}
+          {(weekly
+            ? WEEKDAYS.map((item) => item.short)
+            : Array.from({ length: 31 }, (_, index) => String(index + 1))
+          ).map((label, index) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={day === index + 1}
+              aria-label={weekly ? WEEKDAYS[index].long : `Dia ${index + 1}`}
+              onClick={() => {
+                setChosen(true);
+                set({ day: index + 1 });
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {!weekly && day >= 29 && (
-          <small className="field-hint">Nos meses mais curtos, calha no último dia.</small>
+          <small className="field-hint">
+            Nos meses mais curtos, calha no último dia.
+          </small>
         )}
         {frequency === 'YEARLY' && (
           <small className="field-hint">O mês é o da data de início.</small>
@@ -224,7 +233,10 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
     <section className="card due" aria-labelledby="due-title">
       <header className="due-head">
         <h2 id="due-title">A confirmar</h2>
-        <span className="due-count" aria-label={`${w.due.length} por confirmar`}>
+        <span
+          className="due-count"
+          aria-label={`${w.due.length} por confirmar`}
+        >
           {w.due.length}
         </span>
       </header>
@@ -301,7 +313,12 @@ export function UpcomingRail({
   if (!w.loaded.recurring) return null;
   if (!w.recurring.length) {
     // An invitation, once the person is using the app and has none.
-    if (!invite || w.recurringError || !w.data.accounts.length || !w.transactions.length)
+    if (
+      !invite ||
+      w.recurringError ||
+      !w.data.accounts.length ||
+      !w.transactions.length
+    )
       return null;
     return (
       <button type="button" className="card nudge subtle" onClick={create}>
@@ -341,7 +358,10 @@ export function UpcomingRail({
             onClick={() => open({ kind: 'recurring', id: item.id })}
           >
             <span className="upcoming-top">
-              <DateTile date={item.nextOn} effect={recurringEffect(item, w.places)} />
+              <DateTile
+                date={item.nextOn}
+                effect={recurringEffect(item, w.places)}
+              />
               <small>{untilWhen(item.nextOn!)}</small>
             </span>
             <b>{item.name}</b>
@@ -376,9 +396,11 @@ export function RecurringsFor({
 }) {
   // Only what is still running: finished ones stay in the History.
   const items = w.recurring.filter((item) =>
-    !item.nextOn ? false : bucketId
-      ? item.fromBucketId === bucketId || item.toBucketId === bucketId
-      : item.fromAccountId === accountId || item.toAccountId === accountId,
+    !item.nextOn
+      ? false
+      : bucketId
+        ? item.fromBucketId === bucketId || item.toBucketId === bucketId
+        : item.fromAccountId === accountId || item.toAccountId === accountId,
   );
   if (!items.length) return null;
   return (
@@ -390,7 +412,9 @@ export function RecurringsFor({
             key={item.id}
             w={w}
             item={item}
-            pending={w.due.filter((entry) => entry.recurringId === item.id).length}
+            pending={
+              w.due.filter((entry) => entry.recurringId === item.id).length
+            }
             onOpen={() => open({ kind: 'recurring', id: item.id })}
           />
         ))}
@@ -446,12 +470,17 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
     w.due.filter((item) => item.recurringId === id).length;
   const create = () => open({ kind: 'movement', repeat: true });
 
-  if (!w.loaded.recurring && !w.recurringError) return <SkeletonList rows={4} />;
+  if (!w.loaded.recurring && !w.recurringError)
+    return <SkeletonList rows={4} />;
   if (w.recurringError && !w.recurring.length)
     return (
       <>
         <p className="alert">{w.recurringError}</p>
-        <button type="button" className="btn ghost wide" onClick={() => void w.reload()}>
+        <button
+          type="button"
+          className="btn ghost wide"
+          onClick={() => void w.reload()}
+        >
           Tentar outra vez
         </button>
       </>

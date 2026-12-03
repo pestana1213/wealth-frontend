@@ -33,7 +33,11 @@ type Ends = Pick<
 
 // A side with a bucket also carries the bucket's account: the bucket wins.
 export const sideKey = (accountId: string | null, bucketId: string | null) =>
-  bucketId ? bucketSide(bucketId) : accountId ? accountSide(accountId) : OUTSIDE;
+  bucketId
+    ? bucketSide(bucketId)
+    : accountId
+      ? accountSide(accountId)
+      : OUTSIDE;
 export const fromKey = (item: Ends) =>
   sideKey(item.fromAccountId, item.fromBucketId);
 export const toKey = (item: Ends) => sideKey(item.toAccountId, item.toBucketId);
@@ -63,7 +67,9 @@ export function routeOf(item: Ends, places: Places) {
     const side = parseSide(key);
     if (!side || side.kind === 'outside') return '';
     if (side.kind === 'account')
-      return places.accounts.find((entry) => entry.id === side.id)?.name ?? 'Conta';
+      return (
+        places.accounts.find((entry) => entry.id === side.id)?.name ?? 'Conta'
+      );
     return (
       places.buckets.find((entry) => entry.id === side.id)?.name ??
       'Finalidade arquivada'
@@ -98,7 +104,8 @@ export const WEEKDAYS = [
   { short: 'Dom', long: 'domingo' },
 ];
 // getDay counts from Sunday = 0.
-const weekdayOf = (iso: string) => (((parseDay(iso)?.getDay() ?? 1) + 6) % 7) + 1;
+const weekdayOf = (iso: string) =>
+  (((parseDay(iso)?.getDay() ?? 1) + 6) % 7) + 1;
 const dayOfMonth = (iso: string) => parseDay(iso)?.getDate() ?? 1;
 const monthName = (iso: string) =>
   dateOf(iso).toLocaleDateString('pt-PT', { month: 'long' });
@@ -132,7 +139,9 @@ const onWeekday = (day: number) => {
 export function scheduleText({ frequency, day, startsOn }: Schedule) {
   if (frequency === 'WEEKLY') return `Todas as semanas, ${onWeekday(day)}`;
   if (frequency === 'MONTHLY')
-    return day === 31 ? 'No último dia de cada mês' : `Todos os meses, ao dia ${day}`;
+    return day === 31
+      ? 'No último dia de cada mês'
+      : `Todos os meses, ao dia ${day}`;
   return `Todos os anos, a ${day} de ${monthName(startsOn)}`;
 }
 
@@ -268,13 +277,16 @@ export function recurringPatch(
   if (edit.amount && Number(edit.amount) !== Number(item.transactionAmount))
     body.transactionAmount = edit.amount;
   if (edit.category !== item.category) body.category = edit.category;
-  if (edit.from !== fromKey(item)) Object.assign(body, sideBody('from', edit.from));
+  if (edit.from !== fromKey(item))
+    Object.assign(body, sideBody('from', edit.from));
   if (edit.to !== toKey(item)) Object.assign(body, sideBody('to', edit.to));
   const { schedule } = edit;
-  if (schedule.frequency !== item.frequency) body.frequency = schedule.frequency;
+  if (schedule.frequency !== item.frequency)
+    body.frequency = schedule.frequency;
   if (schedule.day !== item.day) body.day = schedule.day;
   if (schedule.startsOn !== item.startsOn) body.startsOn = schedule.startsOn;
-  if (schedule.endsOn !== (item.endsOn ?? '')) body.endsOn = schedule.endsOn || null;
+  if (schedule.endsOn !== (item.endsOn ?? ''))
+    body.endsOn = schedule.endsOn || null;
   if (schedule.mode !== item.mode) body.mode = schedule.mode;
   const rescheduled = ['frequency', 'day', 'startsOn', 'endsOn'].some(
     (key) => key in body,
@@ -286,7 +298,9 @@ export function recurringPatch(
 // details fall through to the server's own words.
 export function explainRecurring(error: ApiError): string | undefined {
   const detail = error.problem.detail ?? '';
-  const next = /next occurrence, on (\d{4}-\d{2}-\d{2}), is not due/i.exec(detail);
+  const next = /next occurrence, on (\d{4}-\d{2}-\d{2}), is not due/i.exec(
+    detail,
+  );
   if (next) return `A próxima ocorrência é só a ${shortDay(next[1])}.`;
   if (/already handled/i.test(detail))
     return 'Esta ocorrência já tinha sido tratada noutro dispositivo. A lista foi atualizada.';
@@ -313,6 +327,9 @@ export function explainRecurring(error: ApiError): string | undefined {
   };
   if (known[detail]) return known[detail];
   if (error.message.startsWith('Request validation failed'))
-    return error.message.replace(/^Request validation failed/, 'Verifica os dados');
+    return error.message.replace(
+      /^Request validation failed/,
+      'Verifica os dados',
+    );
   return undefined;
 }

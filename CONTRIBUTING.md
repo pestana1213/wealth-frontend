@@ -29,7 +29,7 @@ CI runs the same commands. The unit tests run in jsdom and need no server.
 
 ## Running locally
 
-See *Running against a self-hosted wealth-service* and *Development* in the
+See _Running against a self-hosted wealth-service_ and _Development_ in the
 `README.md`.
 
 ## Code style

@@ -17,7 +17,7 @@ Capacitor.
 
 ## Running against a self-hosted wealth-service
 
-1. Run wealth-service as its README describes (*Quickstart*). For this app it
+1. Run wealth-service as its README describes (_Quickstart_). For this app it
    needs two things:
    - `CORS_ALLOWED_ORIGINS` set to the origin the app is served from, for
      example `http://localhost:3000` in development or
@@ -52,13 +52,13 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Dev server on port 3000 |
-| `npm test` | Unit tests (Vitest) |
-| `npm run typecheck` | TypeScript |
-| `npm run lint` | oxlint |
-| `npm run build` | Static build in `dist/`, with the service worker `dist/sw.js` |
+| Command             | What it does                                                  |
+| ------------------- | ------------------------------------------------------------- |
+| `npm run dev`       | Dev server on port 3000                                       |
+| `npm test`          | Unit tests (Vitest)                                           |
+| `npm run typecheck` | TypeScript                                                    |
+| `npm run lint`      | oxlint                                                        |
+| `npm run build`     | Static build in `dist/`, with the service worker `dist/sw.js` |
 
 Optional build-time settings live in `.env` (see `.env.example`):
 `VITE_DEFAULT_SERVER_URL` pre-fills the server address on first launch.

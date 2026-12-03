@@ -139,7 +139,11 @@ function useModelContext(w: Wealth) {
             },
             annotations: { readOnlyHint: true },
             execute(input) {
-              if (!input || typeof input !== 'object' || Object.keys(input).length)
+              if (
+                !input ||
+                typeof input !== 'object' ||
+                Object.keys(input).length
+              )
                 throw new Error('Expected an empty object.');
               return {
                 connected: Boolean(w.data.userId),

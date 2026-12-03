@@ -62,7 +62,9 @@ function Login({ w }: { w: Wealth }) {
   const [problem, setProblem] = useState('');
   const [starting, setStarting] = useState(false);
   // A failed login, left by the web callback (src/main.tsx). Shown once.
-  const [failed, setFailed] = useState(() => sessionStorage.getItem(LOGIN_ERROR) ?? '');
+  const [failed, setFailed] = useState(
+    () => sessionStorage.getItem(LOGIN_ERROR) ?? '',
+  );
   useEffect(() => {
     sessionStorage.removeItem(LOGIN_ERROR);
   }, []);
@@ -98,14 +100,23 @@ function Login({ w }: { w: Wealth }) {
           <br />
           <span>Entra na tua conta.</span>
         </h1>
-        <p>Indica o endereço do teu wealth-service e entra pelo teu fornecedor de identidade.</p>
+        <p>
+          Indica o endereço do teu wealth-service e entra pelo teu fornecedor de
+          identidade.
+        </p>
       </div>
 
       <ServerInput value={server} onChange={setServer} />
 
-      {(problem || failed || w.error) && <Alert>{problem || failed || w.error}</Alert>}
+      {(problem || failed || w.error) && (
+        <Alert>{problem || failed || w.error}</Alert>
+      )}
 
-      <button type="submit" className="btn primary wide" disabled={w.busy || starting}>
+      <button
+        type="submit"
+        className="btn primary wide"
+        disabled={w.busy || starting}
+      >
         {w.busy || starting ? (
           <>
             <RefreshCw className="spin" /> A entrar…

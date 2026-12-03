@@ -63,7 +63,11 @@ function hideSetup(userId: string) {
 }
 
 // `view` is a view inside the tab, kept in the hash (#historico/recorrentes).
-type ScreenProps = { w: Wealth; open: Open; go: (tab: Tab, view?: string) => void };
+type ScreenProps = {
+  w: Wealth;
+  open: Open;
+  go: (tab: Tab, view?: string) => void;
+};
 
 const status = (item: Transaction, reversed: Set<string>) =>
   item.reversalOf
@@ -183,7 +187,10 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
   const roomy = data.accounts
     .filter((item) => Number(item.availableAmount) > 0)
     .sort((a, b) => Number(b.availableAmount) - Number(a.availableAmount));
-  const free = roomy.reduce((sum, item) => sum + Number(item.availableAmount), 0);
+  const free = roomy.reduce(
+    (sum, item) => sum + Number(item.availableAmount),
+    0,
+  );
   const top = summary.gaps.find((gap) => freeIn(gap.bucket.accountId) > 0);
 
   return (
@@ -201,9 +208,10 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
             <span>
               {' '}
               no mercado ·{' '}
-              {Math.abs(
-                percent(summary.gain, summary.total),
-              ).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}
+              {Math.abs(percent(summary.gain, summary.total)).toLocaleString(
+                'pt-PT',
+                { maximumFractionDigits: 1 },
+              )}
               %
             </span>
           </p>
@@ -269,7 +277,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           </header>
           <h2 id="setup-title">{next!.title}</h2>
           <p className="setup-why">{next!.why}</p>
-          <button type="button" className="btn primary wide" onClick={next!.action}>
+          <button
+            type="button"
+            className="btn primary wide"
+            onClick={next!.action}
+          >
             {next!.cta} <ArrowRight />
           </button>
           <ol className="setup-steps" aria-label="Progresso">
@@ -335,7 +347,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
         <section aria-labelledby="goals-title">
           <div className="section-head">
             <h2 id="goals-title">Finalidades</h2>
-            <button type="button" className="text-btn" onClick={() => go('finalidades')}>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => go('finalidades')}
+            >
               Ver todas
             </button>
           </div>
@@ -376,7 +392,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
         <section aria-labelledby="recent-title">
           <div className="section-head">
             <h2 id="recent-title">Últimos movimentos</h2>
-            <button type="button" className="text-btn" onClick={() => go('historico')}>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => go('historico')}
+            >
               Ver tudo
             </button>
           </div>
@@ -387,7 +407,9 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
                 item={item}
                 accountOf={summary.accountOf}
                 status={status(item, reversed)}
-                onOpen={() => open({ kind: 'transaction', id: item.transactionId })}
+                onOpen={() =>
+                  open({ kind: 'transaction', id: item.transactionId })
+                }
               />
             ))}
           </div>
@@ -674,7 +696,10 @@ export function HistoryScreen({
           >
             {item.label}
             {item.value === 'recorrentes' && w.due.length > 0 && (
-              <span className="due-count" aria-label={`${w.due.length} por confirmar`}>
+              <span
+                className="due-count"
+                aria-label={`${w.due.length} por confirmar`}
+              >
                 {w.due.length}
               </span>
             )}

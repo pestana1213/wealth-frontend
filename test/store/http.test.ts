@@ -26,7 +26,11 @@ describe('HttpStore', () => {
   it('reverseTransaction', async () => {
     const { send, store } = setup();
     await store.reverseTransaction('a/b');
-    expect(send).toHaveBeenCalledWith('/transactions/a%2Fb/reversal', undefined, 'POST');
+    expect(send).toHaveBeenCalledWith(
+      '/transactions/a%2Fb/reversal',
+      undefined,
+      'POST',
+    );
   });
   it('createAccount', async () => {
     const { send, store } = setup();
@@ -42,14 +46,26 @@ describe('HttpStore', () => {
   it('valuations with and without from', async () => {
     const { send, store } = setup([]);
     await store.valuations('acc', '2026-01-01');
-    expect(send).toHaveBeenLastCalledWith('/accounts/acc/valuations?from=2026-01-01', undefined, 'GET');
+    expect(send).toHaveBeenLastCalledWith(
+      '/accounts/acc/valuations?from=2026-01-01',
+      undefined,
+      'GET',
+    );
     await store.valuations('acc');
-    expect(send).toHaveBeenLastCalledWith('/accounts/acc/valuations', undefined, 'GET');
+    expect(send).toHaveBeenLastCalledWith(
+      '/accounts/acc/valuations',
+      undefined,
+      'GET',
+    );
   });
   it('createValuation', async () => {
     const { send, store } = setup({});
     await store.createValuation('acc', { value: '1', valuedAt: '2026-01-01' });
-    expect(send).toHaveBeenCalledWith('/accounts/acc/valuations', { value: '1', valuedAt: '2026-01-01' }, 'POST');
+    expect(send).toHaveBeenCalledWith(
+      '/accounts/acc/valuations',
+      { value: '1', valuedAt: '2026-01-01' },
+      'POST',
+    );
   });
   it('buckets', async () => {
     const { send, store } = setup({ id: 'b' });
@@ -67,7 +83,11 @@ describe('HttpStore', () => {
     await store.createGoal(input);
     expect(send).toHaveBeenLastCalledWith('/goals', input, 'POST');
     await store.updateGoal('g', { goalAmount: '1' } as never);
-    expect(send).toHaveBeenLastCalledWith('/goals/g', { goalAmount: '1' }, 'PATCH');
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g',
+      { goalAmount: '1' },
+      'PATCH',
+    );
     await store.deleteGoal('g');
     expect(send).toHaveBeenLastCalledWith('/goals/g', undefined, 'DELETE');
   });
@@ -76,28 +96,58 @@ describe('HttpStore', () => {
     await store.recurring();
     expect(send).toHaveBeenLastCalledWith('/v1/recurring', undefined, 'GET');
     await store.dueOccurrences();
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/due', undefined, 'GET');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/due',
+      undefined,
+      'GET',
+    );
     await store.createRecurring({ a: 1 } as never);
     expect(send).toHaveBeenLastCalledWith('/v1/recurring', { a: 1 }, 'POST');
     await store.updateRecurring('r', { a: 2 } as never);
     expect(send).toHaveBeenLastCalledWith('/v1/recurring/r', { a: 2 }, 'PATCH');
     await store.deleteRecurring('r');
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r', undefined, 'DELETE');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r',
+      undefined,
+      'DELETE',
+    );
   });
   it('occurrences', async () => {
     const { send, store } = setup();
     await store.confirmOccurrence('r', {});
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', undefined, 'POST');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/confirm',
+      undefined,
+      'POST',
+    );
     await store.confirmOccurrence('r');
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', undefined, 'POST');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/confirm',
+      undefined,
+      'POST',
+    );
     await store.confirmOccurrence('r', { occurredAt: '2026-12-01' });
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', { occurredAt: '2026-12-01' }, 'POST');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/confirm',
+      { occurredAt: '2026-12-01' },
+      'POST',
+    );
     await store.skipOccurrence('r');
-    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/skip', undefined, 'POST');
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/skip',
+      undefined,
+      'POST',
+    );
   });
   it('dashboard is normalized', async () => {
     const { send, store } = setup({
-      accounts: [{ id: 'a', currentAmount: 10, buckets: [{ id: 'b', currentAmount: 4 }] }],
+      accounts: [
+        {
+          id: 'a',
+          currentAmount: 10,
+          buckets: [{ id: 'b', currentAmount: 4 }],
+        },
+      ],
     });
     const dashboard = await store.dashboard();
     expect(send).toHaveBeenCalledWith('/dashboard', undefined, 'GET');

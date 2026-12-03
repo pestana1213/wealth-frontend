@@ -78,25 +78,25 @@ export async function syncReminders(reminders: Reminders, buckets: Bucket[]) {
     buckets
       .flatMap((bucket) => bucket.goals.map((goal) => ({ bucket, goal })))
       .forEach(({ bucket, goal }, index) => {
-      const left = Number(goal.goalAmount) - Number(bucket.currentAmount);
-      if (!goal.goalObjective || left <= 0) return;
-      const at = dateOf(goal.goalObjective);
-      at.setDate(at.getDate() - GOAL_LEAD_DAYS);
-      at.setHours(10, 0, 0, 0);
-      if (at.getTime() <= now) return;
-      const name = bucket.name || 'objetivo';
-      scheduled.push({
-        id: GOAL_BASE + index,
-        channelId: CHANNEL,
-        title: `Faltam ${GOAL_LEAD_DAYS} dias para ${name}`,
-        body: `Ainda faltam ${money(left)} para chegares a ${money(goal.goalAmount)}.`,
-        schedule: { at, allowWhileIdle: true },
-        // Inexact is plenty for reminders, and asking for exact alarms would
-        // send the user to the system "Alarms & reminders" screen.
-        isExactNotification: false,
-        extra: { kind: 'goal', bucketId: bucket.id },
+        const left = Number(goal.goalAmount) - Number(bucket.currentAmount);
+        if (!goal.goalObjective || left <= 0) return;
+        const at = dateOf(goal.goalObjective);
+        at.setDate(at.getDate() - GOAL_LEAD_DAYS);
+        at.setHours(10, 0, 0, 0);
+        if (at.getTime() <= now) return;
+        const name = bucket.name || 'objetivo';
+        scheduled.push({
+          id: GOAL_BASE + index,
+          channelId: CHANNEL,
+          title: `Faltam ${GOAL_LEAD_DAYS} dias para ${name}`,
+          body: `Ainda faltam ${money(left)} para chegares a ${money(goal.goalAmount)}.`,
+          schedule: { at, allowWhileIdle: true },
+          // Inexact is plenty for reminders, and asking for exact alarms would
+          // send the user to the system "Alarms & reminders" screen.
+          isExactNotification: false,
+          extra: { kind: 'goal', bucketId: bucket.id },
+        });
       });
-    });
   if (scheduled.length)
     await LocalNotifications.schedule({ notifications: scheduled });
 }

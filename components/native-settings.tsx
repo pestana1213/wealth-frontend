@@ -84,9 +84,7 @@ export function NativeSettings({ w }: { w: Wealth }) {
               });
             }}
           >
-            <span className="menu-icon">
-              {copied ? <Check /> : <Copy />}
-            </span>
+            <span className="menu-icon">{copied ? <Check /> : <Copy />}</span>
             <code>{token.slice(0, 24)}…</code>
           </button>
         ) : (

@@ -1,7 +1,13 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as NativeApp } from '@capacitor/app';
-import { isApiError, SIGNED_OUT_EVENT, TokenRefused, withRetry, type ApiError } from '@/lib/api';
+import {
+  isApiError,
+  SIGNED_OUT_EVENT,
+  TokenRefused,
+  withRetry,
+  type ApiError,
+} from '@/lib/api';
 import { currentStore } from '@/lib/store';
 import { goalLine } from '@/lib/goals';
 import type { Movement, Places } from '@/lib/movement';
@@ -253,9 +259,7 @@ export function useWealth() {
     const active = inUse();
     fresh.current = new Set();
     if (active.includes('valuations')) void load('valuations');
-    await Promise.all(
-      active.filter((item) => item !== 'valuations').map(load),
-    );
+    await Promise.all(active.filter((item) => item !== 'valuations').map(load));
   }
   function takeDashboard(dashboard: Dashboard) {
     dashboardRef.current = dashboard;
@@ -333,7 +337,11 @@ export function useWealth() {
         if (!current) return;
         // A launch URL from a login that is long over (the app restarted
         // from the recents list) is no reason to hide the stored session.
-        if (launch?.url && auth.isCallback(launch.url) && (await completeLogin(launch.url)))
+        if (
+          launch?.url &&
+          auth.isCallback(launch.url) &&
+          (await completeLogin(launch.url))
+        )
           return;
         if (!current) return;
       }
@@ -404,10 +412,7 @@ export function useWealth() {
 
   // A refused change to a recurring usually means this view is behind (handled
   // on another device, finished, edited): the list is fetched again.
-  async function runRecurring(
-    task: () => Promise<unknown>,
-    done: string,
-  ) {
+  async function runRecurring(task: () => Promise<unknown>, done: string) {
     const ok = await run(task, done, explainRecurring);
     if (!ok) await loadRecurring();
     return ok;
@@ -480,8 +485,7 @@ export function useWealth() {
       ),
     reverse: (id: string) =>
       run(
-        () =>
-          withRetry(() => store.reverseTransaction(id)),
+        () => withRetry(() => store.reverseTransaction(id)),
         'Movimento revertido',
         (e) =>
           e.status === 409 && !e.problem.detail
@@ -490,15 +494,11 @@ export function useWealth() {
       ),
     createAccount: (name: string, type: AccountType, amount: string) =>
       run(
-        () =>
-          store.createAccount({ name, type, currentAmount: amount || '0' }),
+        () => store.createAccount({ name, type, currentAmount: amount || '0' }),
         'Conta criada',
       ),
     updateAccount: (id: string, body: AccountUpdate) =>
-      run(
-        () => store.updateAccount(id, body),
-        'Conta atualizada',
-      ),
+      run(() => store.updateAccount(id, body), 'Conta atualizada'),
     async recordValuation(accountId: string, value: string, valuedAt: string) {
       setBusy(true);
       setError('');
@@ -559,8 +559,7 @@ export function useWealth() {
             await store.updateBucket(id, { accountId });
             moving = false;
           }
-          if (Object.keys(rest).length)
-            await store.updateBucket(id, rest);
+          if (Object.keys(rest).length) await store.updateBucket(id, rest);
         },
         accountId ? 'Finalidade mudada de conta' : 'Finalidade atualizada',
         (e) => {
@@ -574,10 +573,7 @@ export function useWealth() {
       );
     },
     archiveBucket: (id: string) =>
-      run(
-        () => store.archiveBucket(id),
-        'Finalidade arquivada',
-      ),
+      run(() => store.archiveBucket(id), 'Finalidade arquivada'),
     createGoal: (bucketId: string, amount: string, date: string) =>
       run(
         () =>
@@ -589,10 +585,7 @@ export function useWealth() {
         'Objetivo criado',
       ),
     updateGoal: (id: string, body: GoalUpdate) =>
-      run(
-        () => store.updateGoal(id, body),
-        'Objetivo atualizado',
-      ),
+      run(() => store.updateGoal(id, body), 'Objetivo atualizado'),
     createRecurring: (body: RecurringInput) =>
       runRecurring(() => store.createRecurring(body), 'Recorrente criado'),
     updateRecurring: (id: string, body: RecurringUpdate) =>
@@ -601,29 +594,19 @@ export function useWealth() {
         'Recorrente atualizado',
       ),
     deleteRecurring: (id: string) =>
-      runRecurring(
-        () => store.deleteRecurring(id),
-        'Recorrente apagado',
-      ),
+      runRecurring(() => store.deleteRecurring(id), 'Recorrente apagado'),
     // Both act on the recurring's oldest waiting occurrence. Only "busy;
     // retry" is sent again: repeating any other refusal could confirm the
     // next occurrence instead.
     confirmDue: (id: string, body: ConfirmBody = {}) =>
       runRecurring(
-        () =>
-          withRetry(() => store.confirmOccurrence(id, body)),
+        () => withRetry(() => store.confirmOccurrence(id, body)),
         'Movimento registado',
       ),
     skipDue: (id: string) =>
-      runRecurring(
-        () => store.skipOccurrence(id),
-        'Ocorrência saltada',
-      ),
+      runRecurring(() => store.skipOccurrence(id), 'Ocorrência saltada'),
     deleteGoal: (id: string) =>
-      run(
-        () => store.deleteGoal(id),
-        'Objetivo removido',
-      ),
+      run(() => store.deleteGoal(id), 'Objetivo removido'),
   };
 }
 export type Wealth = ReturnType<typeof useWealth>;

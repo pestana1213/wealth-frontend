@@ -12,8 +12,13 @@ const store = vi.hoisted(() => ({
   dashboard: vi.fn(async () => ({}) as never),
 }));
 vi.mock('@/lib/store', () => ({ currentStore: () => store }));
-vi.mock('@/lib/platform', () => ({ isNative: vi.fn(() => false), pushAvailable: () => false }));
-const launchUrl = vi.hoisted(() => vi.fn(async (): Promise<{ url: string } | undefined> => undefined));
+vi.mock('@/lib/platform', () => ({
+  isNative: vi.fn(() => false),
+  pushAvailable: () => false,
+}));
+const launchUrl = vi.hoisted(() =>
+  vi.fn(async (): Promise<{ url: string } | undefined> => undefined),
+);
 vi.mock('@capacitor/app', () => ({
   App: {
     getLaunchUrl: launchUrl,
@@ -54,7 +59,9 @@ async function mount() {
 }
 
 beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
   store.dashboard.mockResolvedValue(emptyDashboard as never);
 });
 afterEach(() => {

@@ -39,8 +39,10 @@ export const redirectUri = () =>
   isNative() ? NATIVE_CALLBACK : `${window.location.origin}/callback`;
 // offline_access is what buys Android a refresh token that outlives the
 // identity provider's browser session; the web lives within that session.
-const scope = () => (isNative() ? 'openid profile email offline_access' : 'openid profile email');
-const loggedOutUri = () => (isNative() ? NATIVE_LOGGED_OUT : `${window.location.origin}/`);
+const scope = () =>
+  isNative() ? 'openid profile email offline_access' : 'openid profile email';
+const loggedOutUri = () =>
+  isNative() ? NATIVE_LOGGED_OUT : `${window.location.origin}/`;
 
 export type Session = {
   // The wealth-service this session was opened for, and its identity provider.
@@ -73,7 +75,12 @@ type Endpoints = {
   end_session_endpoint?: string;
   revocation_endpoint?: string;
 };
-type Provider = { server: string; issuer: string; clientId: string; endpoints: Endpoints };
+type Provider = {
+  server: string;
+  issuer: string;
+  clientId: string;
+  endpoints: Endpoints;
+};
 type Tokens = {
   access_token: string;
   refresh_token?: string;
@@ -124,11 +131,14 @@ function newEpoch() {
 
 // The stored session, if it belongs to `server`: one opened for another
 // server is none at all.
-export async function readSession(server = serverUrl()): Promise<Session | null> {
+export async function readSession(
+  server = serverUrl(),
+): Promise<Session | null> {
   const session = await readJson<Session>(STORED_SESSION);
   return session && session.server === server ? session : null;
 }
-const saveSession = (session: Session | null) => writeJson(STORED_SESSION, session);
+const saveSession = (session: Session | null) =>
+  writeJson(STORED_SESSION, session);
 export async function rememberUser(userId: string) {
   // A refresh in flight is about to store rotated tokens: wait for it, or
   // they would be overwritten with the spent ones.
@@ -159,15 +169,30 @@ function provider(server = serverUrl()): Promise<Provider> {
   const lookup: Promise<Provider> = (async () => {
     const { issuer, clientId } = await loadClientConfig(server);
     const unreachable = (check: string) =>
-      new Error(cannotReach('o fornecedor de identidade', new URL(issuer).origin, check));
-    const response = await fetch(`${issuer}/.well-known/openid-configuration`).catch(() => {
-      throw unreachable('Confirma a ligação à rede e que o fornecedor aceita esta origem.');
+      new Error(
+        cannotReach(
+          'o fornecedor de identidade',
+          new URL(issuer).origin,
+          check,
+        ),
+      );
+    const response = await fetch(
+      `${issuer}/.well-known/openid-configuration`,
+    ).catch(() => {
+      throw unreachable(
+        'Confirma a ligação à rede e que o fornecedor aceita esta origem.',
+      );
     });
     if (!response.ok)
       throw new Error(
         `O fornecedor de identidade respondeu ${response.status} ao pedir a sua configuração.`,
       );
-    return { server, issuer, clientId, endpoints: (await response.json()) as Endpoints };
+    return {
+      server,
+      issuer,
+      clientId,
+      endpoints: (await response.json()) as Endpoints,
+    };
   })().catch((error: unknown) => {
     // A failed lookup must not stick for the rest of the app's life.
     if (discovery?.lookup === lookup) discovery = undefined;
@@ -184,7 +209,10 @@ function base64Url(bytes: Uint8Array) {
 }
 const random = () => base64Url(crypto.getRandomValues(new Uint8Array(32)));
 async function challengeOf(verifier: string) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(verifier),
+  );
   return base64Url(new Uint8Array(digest));
 }
 
@@ -236,7 +264,8 @@ const fromTokens = (
 });
 
 /* ------------------------------------------------------------------ login */
-const moved = () => new Error('O endereço do servidor mudou entretanto. Tenta outra vez.');
+const moved = () =>
+  new Error('O endereço do servidor mudou entretanto. Tenta outra vez.');
 
 export async function startLogin() {
   const server = serverUrl();
@@ -271,7 +300,11 @@ export async function startLogin() {
 
 export function isCallback(url: string) {
   const callback = redirectUri();
-  return url === callback || url.startsWith(`${callback}?`) || url.startsWith(`${callback}#`);
+  return (
+    url === callback ||
+    url.startsWith(`${callback}?`) ||
+    url.startsWith(`${callback}#`)
+  );
 }
 
 // The same redirect can arrive twice, as the launch URL and as an event, when
@@ -286,7 +319,8 @@ export async function finishLogin(url: string): Promise<Session | null> {
   handled.add(url);
   const started = epoch;
   const pending = await readJson<Pending>(STORED_PENDING);
-  const params = new URL(url.replace(`${SCHEME}:`, 'https://callback')).searchParams;
+  const params = new URL(url.replace(`${SCHEME}:`, 'https://callback'))
+    .searchParams;
   if (!pending || params.get('state') !== pending.state) return null;
   await forgetPending();
   const error = params.get('error');
@@ -297,7 +331,10 @@ export async function finishLogin(url: string): Promise<Session | null> {
         : params.get('error_description') || error,
     );
   const code = params.get('code');
-  if (!code) throw new Error('O fornecedor de identidade não devolveu um código de acesso.');
+  if (!code)
+    throw new Error(
+      'O fornecedor de identidade não devolveu um código de acesso.',
+    );
   // Signed out, or another server (here or in another tab), since the login
   // started: the code is for a session nobody wants now.
   const current = () => started === epoch && serverUrl() === pending.server;
@@ -351,7 +388,8 @@ function renew(session: Session, refreshToken: string): Promise<Session> {
     .then(({ issuer, clientId, endpoints }) => {
       // The server now names another identity provider: this session's
       // refresh token means nothing to it.
-      if (issuer !== session.issuer) throw new TokenError('issuer changed', true);
+      if (issuer !== session.issuer)
+        throw new TokenError('issuer changed', true);
       return tokenRequest(endpoints.token_endpoint, clientId, {
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
@@ -372,11 +410,16 @@ function renew(session: Session, refreshToken: string): Promise<Session> {
       if (error instanceof SignedOut) throw error;
       if (error instanceof TokenError && error.rejected) {
         // Only the session that holds this refresh token is dead.
-        if (current() && (await readSession(session.server))?.refreshToken === refreshToken)
+        if (
+          current() &&
+          (await readSession(session.server))?.refreshToken === refreshToken
+        )
           await forgetSession();
         throw new SignedOut();
       }
-      throw new Error('Não foi possível renovar a sessão. Confirma a ligação à rede.');
+      throw new Error(
+        'Não foi possível renovar a sessão. Confirma a ligação à rede.',
+      );
     })
     .finally(() => {
       if (renewing?.session === attempt) renewing = undefined;

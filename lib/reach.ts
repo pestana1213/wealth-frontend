@@ -3,7 +3,11 @@ import { isNative } from '@/lib/platform';
 // Said when a fetch fails outright: the address, the network, or a browser
 // rule. On the web the page may only connect to the origins its Content
 // Security Policy allows, which the Docker image takes from CSP_CONNECT_SRC.
-export function cannotReach(what: string, origin: string, check: string): string {
+export function cannotReach(
+  what: string,
+  origin: string,
+  check: string,
+): string {
   const csp = isNative()
     ? ''
     : ` Se a app corre na imagem Docker, confirma também que CSP_CONNECT_SRC inclui ${origin}.`;

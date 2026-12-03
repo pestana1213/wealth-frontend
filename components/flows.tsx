@@ -113,7 +113,12 @@ import { useNeed, type Wealth } from '@/lib/use-wealth';
 export type SheetState =
   | { kind: 'quick' }
   // repeat opens the form as a recurring movement.
-  | { kind: 'movement'; preset?: Preset; draft?: Partial<Draft>; repeat?: boolean }
+  | {
+      kind: 'movement';
+      preset?: Preset;
+      draft?: Partial<Draft>;
+      repeat?: boolean;
+    }
   | { kind: 'recurring'; id: string }
   // The oldest waiting occurrence of one recurring.
   | { kind: 'due'; id: string }
@@ -176,7 +181,10 @@ export function accountSegments(w: Wealth, account: Account): Segment[] {
   ];
 }
 
-export function sheetTitle(state: SheetState, w: Wealth): {
+export function sheetTitle(
+  state: SheetState,
+  w: Wealth,
+): {
   title: string;
   subtitle?: string;
 } {
@@ -189,12 +197,16 @@ export function sheetTitle(state: SheetState, w: Wealth): {
         : { title: 'Registar movimento' };
     case 'recurring':
       return {
-        title: w.recurring.find((item) => item.id === state.id)?.name ?? 'Recorrente',
+        title:
+          w.recurring.find((item) => item.id === state.id)?.name ??
+          'Recorrente',
         subtitle: 'Recorrente',
       };
     case 'due':
       return {
-        title: w.due.find((item) => item.recurringId === state.id)?.name ?? 'Recorrente',
+        title:
+          w.due.find((item) => item.recurringId === state.id)?.name ??
+          'Recorrente',
         subtitle: 'Por confirmar',
       };
     case 'account':
@@ -378,7 +390,11 @@ export function MovementFlow({
   preset,
   initial: start = {},
   repeat = false,
-}: FlowProps & { preset?: Preset; initial?: Partial<Draft>; repeat?: boolean }) {
+}: FlowProps & {
+  preset?: Preset;
+  initial?: Partial<Draft>;
+  repeat?: boolean;
+}) {
   const places = w.places;
   const [draft, setDraft] = useState<Draft>(() => ({
     ...blankDraft(today()),
@@ -394,7 +410,9 @@ export function MovementFlow({
   const [more, setMore] = useState(false);
   // A recurring is the same movement on a schedule, with a name of its own.
   const [repeating, setRepeating] = useState(repeat);
-  const [schedule, setSchedule] = useState<Schedule>(() => blankSchedule(today()));
+  const [schedule, setSchedule] = useState<Schedule>(() =>
+    blankSchedule(today()),
+  );
   const [name, setName] = useState('');
   const patch = (next: Partial<Draft>) =>
     setDraft((current) => ({ ...current, ...next }));
@@ -460,11 +478,7 @@ export function MovementFlow({
           'O tipo segue a origem e o destino'
         )}
       </p>
-      <AmountInput
-        value={raw}
-        onChange={setRaw}
-        focusOnMount={!start.amount}
-      />
+      <AmountInput value={raw} onChange={setRaw} focusOnMount={!start.amount} />
 
       <SidePicker
         w={w}
@@ -512,57 +526,57 @@ export function MovementFlow({
           <ScheduleFields value={schedule} onChange={setSchedule} />
         </div>
       ) : (
-      <div className="field">
-        <span className="field-label">Quando?</span>
-        <div className="chips">
-          {(
-            [
-              ['today', 'Hoje'],
-              ['yesterday', 'Ontem'],
-              ['other', 'Outro dia'],
-            ] as const
-          ).map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={dateMode === mode}
-              className="chip"
-              onClick={() => {
-                setDateMode(mode);
-                if (mode === 'today') patch({ occurredAt: today() });
-                if (mode === 'yesterday') patch({ occurredAt: yesterday() });
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="field">
+          <span className="field-label">Quando?</span>
+          <div className="chips">
+            {(
+              [
+                ['today', 'Hoje'],
+                ['yesterday', 'Ontem'],
+                ['other', 'Outro dia'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={dateMode === mode}
+                className="chip"
+                onClick={() => {
+                  setDateMode(mode);
+                  if (mode === 'today') patch({ occurredAt: today() });
+                  if (mode === 'yesterday') patch({ occurredAt: yesterday() });
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {dateMode === 'other' && (
+            <input
+              type="date"
+              className="input"
+              aria-label="Data do movimento"
+              required
+              max={today()}
+              value={draft.occurredAt}
+              onChange={(event) => patch({ occurredAt: event.target.value })}
+            />
+          )}
         </div>
-        {dateMode === 'other' && (
-          <input
-            type="date"
-            className="input"
-            aria-label="Data do movimento"
-            required
-            max={today()}
-            value={draft.occurredAt}
-            onChange={(event) => patch({ occurredAt: event.target.value })}
-          />
-        )}
-      </div>
       )}
 
       {more ? (
         <>
           {!repeating && (
-          <Field label="Nota">
-            <input
-              className="input"
-              maxLength={255}
-              placeholder="Ex.: Salário de outubro"
-              value={draft.description}
-              onChange={(event) => patch({ description: event.target.value })}
-            />
-          </Field>
+            <Field label="Nota">
+              <input
+                className="input"
+                maxLength={255}
+                placeholder="Ex.: Salário de outubro"
+                value={draft.description}
+                onChange={(event) => patch({ description: event.target.value })}
+              />
+            </Field>
           )}
           <Chips
             label="Categoria"
@@ -575,7 +589,11 @@ export function MovementFlow({
           />
         </>
       ) : (
-        <button type="button" className="text-btn" onClick={() => setMore(true)}>
+        <button
+          type="button"
+          className="text-btn"
+          onClick={() => setMore(true)}
+        >
           <Plus /> {repeating ? 'Categoria' : 'Nota e categoria'}
         </button>
       )}
@@ -631,7 +649,7 @@ export function NewAccount({ w, close }: FlowProps) {
             <button
               key={item.value}
               type="button"
-                            aria-pressed={type === item.value}
+              aria-pressed={type === item.value}
               className="tile choice"
               onClick={() => setType(item.value)}
             >
@@ -789,7 +807,11 @@ export function NewBucket({
       </div>
       {goal && (
         <div className="nested">
-          <AmountInput label="Quero juntar" value={goalRaw} onChange={setGoalRaw} />
+          <AmountInput
+            label="Quero juntar"
+            value={goalRaw}
+            onChange={setGoalRaw}
+          />
           <Field label="Até quando (opcional)">
             <input
               type="date"
@@ -813,7 +835,11 @@ export function NewBucket({
             (goal && !parseAmount(goalRaw))
           }
         >
-          {w.busy ? 'A criar…' : accountId ? 'Criar finalidade' : 'Escolhe a conta'}
+          {w.busy
+            ? 'A criar…'
+            : accountId
+              ? 'Criar finalidade'
+              : 'Escolhe a conta'}
         </button>
       </Footer>
     </form>
@@ -843,7 +869,12 @@ export function NewGoal({
           onChange={setBucket}
         />
       )}
-      <AmountInput label="Quero juntar" value={raw} onChange={setRaw} focusOnMount={Boolean(bucketId)} />
+      <AmountInput
+        label="Quero juntar"
+        value={raw}
+        onChange={setRaw}
+        focusOnMount={Boolean(bucketId)}
+      />
       <Field label="Até quando (opcional)">
         <input
           type="date"
@@ -912,11 +943,12 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
   return (
     <div className="flow">
       <div className="detail-hero">
-        <Money value={latest ? Number(latest.value) : balance} className="detail-figure" />
+        <Money
+          value={latest ? Number(latest.value) : balance}
+          className="detail-figure"
+        />
         <p>
-          {latest
-            ? `Valor a ${day(latest.valuedAt)}`
-            : 'Saldo registado'}
+          {latest ? `Valor a ${day(latest.valuedAt)}` : 'Saldo registado'}
           {latest && (
             <em className={gain < 0 ? 'out' : 'in'}>
               {' '}
@@ -1113,7 +1145,9 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
                       ? 'reversed'
                       : undefined
                 }
-                onOpen={() => open({ kind: 'transaction', id: item.transactionId })}
+                onOpen={() =>
+                  open({ kind: 'transaction', id: item.transactionId })
+                }
               />
             ))}
           </div>
@@ -1130,7 +1164,10 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               if (name.trim() && name.trim() !== account.name)
                 body.name = name.trim();
               if (type) body.type = type;
-              if (!Object.keys(body).length || (await w.updateAccount(account.id, body)))
+              if (
+                !Object.keys(body).length ||
+                (await w.updateAccount(account.id, body))
+              )
                 setEditing(false);
             }}
           >
@@ -1147,14 +1184,21 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               label="Tipo"
               options={[
                 { id: '', label: 'Manter' },
-                ...ACCOUNT_TYPES.map((item) => ({ id: item.value, label: item.label })),
+                ...ACCOUNT_TYPES.map((item) => ({
+                  id: item.value,
+                  label: item.label,
+                })),
               ]}
               value={type}
               onChange={(next) => setType(next as AccountType | '')}
             />
             {w.error && <Alert>{w.error}</Alert>}
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setEditing(false)}
+              >
                 Cancelar
               </button>
               <button type="submit" className="btn primary" disabled={w.busy}>
@@ -1163,7 +1207,11 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             </div>
           </form>
         ) : (
-          <button type="button" className="btn ghost wide" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            className="btn ghost wide"
+            onClick={() => setEditing(true)}
+          >
             <Pencil /> Editar nome ou tipo
           </button>
         )}
@@ -1173,7 +1221,12 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
 }
 
 /* ================================================================== Purpose */
-export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) {
+export function BucketSheet({
+  w,
+  open,
+  close,
+  id,
+}: FlowProps & { id: string }) {
   useNeed(w, 'recurring');
   const bucket = w.buckets.find((item) => item.id === id);
   const [editing, setEditing] = useState(false);
@@ -1186,7 +1239,8 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
   const [goalRaw, setGoalRaw] = useState('');
   const [goalDate, setGoalDate] = useState('');
   const [confirming, setConfirming] = useState(false);
-  if (!bucket) return <p className="footnote">Esta finalidade já não existe.</p>;
+  if (!bucket)
+    return <p className="footnote">Esta finalidade já não existe.</p>;
   const account = w.data.accounts.find((item) => item.id === bucket.accountId);
   const color = bucketColor(w, bucket.id);
   const goals = bucket.goals;
@@ -1205,7 +1259,11 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
         </Ring>
         <div>
           <Money value={balance} className="detail-figure" />
-          <p>{line.target ? `de ${money(line.target)} · ${line.text}` : 'Sem objetivo definido'}</p>
+          <p>
+            {line.target
+              ? `de ${money(line.target)} · ${line.text}`
+              : 'Sem objetivo definido'}
+          </p>
         </div>
       </div>
       <div className="action-row">
@@ -1277,11 +1335,18 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
                       // An emptied date field removes the date (sent as null).
                       if (goalDate !== (goal.goalObjective ?? ''))
                         body.goalObjective = goalDate || null;
-                      if (!Object.keys(body).length || (await w.updateGoal(goal.id, body)))
+                      if (
+                        !Object.keys(body).length ||
+                        (await w.updateGoal(goal.id, body))
+                      )
                         setEditingGoal('');
                     }}
                   >
-                    <AmountInput label="Montante" value={goalRaw} onChange={setGoalRaw} />
+                    <AmountInput
+                      label="Montante"
+                      value={goalRaw}
+                      onChange={setGoalRaw}
+                    />
                     <Field label="Até quando">
                       <input
                         type="date"
@@ -1291,10 +1356,18 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
                       />
                     </Field>
                     <div className="btn-row">
-                      <button type="button" className="btn ghost" onClick={() => setEditingGoal('')}>
+                      <button
+                        type="button"
+                        className="btn ghost"
+                        onClick={() => setEditingGoal('')}
+                      >
                         Cancelar
                       </button>
-                      <button type="submit" className="btn primary" disabled={w.busy}>
+                      <button
+                        type="submit"
+                        className="btn primary"
+                        disabled={w.busy}
+                      >
                         Guardar
                       </button>
                     </div>
@@ -1305,13 +1378,20 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
                   <span className="goal-item-text">
                     <b>{money(goal.goalAmount)}</b>
                     <small>
-                      {goal.goalObjective ? `até ${monthYear(goal.goalObjective)}` : 'sem data'}
+                      {goal.goalObjective
+                        ? `até ${monthYear(goal.goalObjective)}`
+                        : 'sem data'}
                       {progress.reached
                         ? ' · alcançado'
                         : ` · ${progress.done.toFixed(0)}% · faltam ${money(progress.left)}`}
                     </small>
-                    <span className="goal-track" style={{ ['--c' as string]: color }}>
-                      <span style={{ width: `${Math.min(100, progress.done)}%` }} />
+                    <span
+                      className="goal-track"
+                      style={{ ['--c' as string]: color }}
+                    >
+                      <span
+                        style={{ width: `${Math.min(100, progress.done)}%` }}
+                      />
                     </span>
                   </span>
                   <button
@@ -1319,7 +1399,9 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
                     className="icon-btn"
                     aria-label="Editar objetivo"
                     onClick={() => {
-                      setGoalRaw(Number(goal.goalAmount).toFixed(2).replace('.', ','));
+                      setGoalRaw(
+                        Number(goal.goalAmount).toFixed(2).replace('.', ','),
+                      );
                       setGoalDate(goal.goalObjective ?? '');
                       setEditingGoal(goal.id);
                     }}
@@ -1365,11 +1447,19 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
             onSubmit={async (event) => {
               event.preventDefault();
               const body: BucketUpdate = {};
-              if (name.trim() && name.trim() !== bucket.name) body.name = name.trim();
-              const amount = parseAmount(raw) || (raw.trim().match(/^0+([.,]0*)?$/) ? '0.00' : '');
-              if (amount && Number(amount) !== balance) body.currentAmount = amount;
-              if (moveTo && moveTo !== bucket.accountId) body.accountId = moveTo;
-              if (!Object.keys(body).length || (await w.updateBucket(bucket.id, body)))
+              if (name.trim() && name.trim() !== bucket.name)
+                body.name = name.trim();
+              const amount =
+                parseAmount(raw) ||
+                (raw.trim().match(/^0+([.,]0*)?$/) ? '0.00' : '');
+              if (amount && Number(amount) !== balance)
+                body.currentAmount = amount;
+              if (moveTo && moveTo !== bucket.accountId)
+                body.accountId = moveTo;
+              if (
+                !Object.keys(body).length ||
+                (await w.updateBucket(bucket.id, body))
+              )
                 setEditing(false);
             }}
           >
@@ -1385,16 +1475,21 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
             <AmountInput label="Valor alocado" value={raw} onChange={setRaw} />
             <p className="field-hint">
               Corrigir o valor não cria um movimento nem mexe no saldo da conta:
-              só muda quanto fica por alocar{account ? ` em ${account.name}` : ''}.
+              só muda quanto fica por alocar
+              {account ? ` em ${account.name}` : ''}.
             </p>
             {w.data.accounts.length > 1 &&
               (holdsMoney ? (
                 <div className="field">
                   <span className="field-label">Conta</span>
                   <p className="field-hint">
-                    Está em {account?.name ?? '…'}. Só uma finalidade vazia
-                    muda de conta: tira-lhe primeiro os {money(balance)}.{' '}
-                    <button type="button" className="text-btn inline" onClick={takeOut}>
+                    Está em {account?.name ?? '…'}. Só uma finalidade vazia muda
+                    de conta: tira-lhe primeiro os {money(balance)}.{' '}
+                    <button
+                      type="button"
+                      className="text-btn inline"
+                      onClick={takeOut}
+                    >
                       Mover o dinheiro
                     </button>
                   </p>
@@ -1410,7 +1505,11 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
               ))}
             {w.error && <Alert>{w.error}</Alert>}
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setEditing(false)}
+              >
                 Cancelar
               </button>
               <button type="submit" className="btn primary" disabled={w.busy}>
@@ -1419,7 +1518,11 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
             </div>
           </form>
         ) : (
-          <button type="button" className="btn ghost wide" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            className="btn ghost wide"
+            onClick={() => setEditing(true)}
+          >
             <Pencil /> Editar nome, valor ou conta
           </button>
         )}
@@ -1433,7 +1536,11 @@ export function BucketSheet({ w, open, close, id }: FlowProps & { id: string }) 
               os objetivos vão com ela. Não dá para desfazer.
             </p>
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setConfirming(false)}
+              >
                 Cancelar
               </button>
               <button
@@ -1485,7 +1592,9 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
         <span className="tx-icon big" aria-hidden="true">
           <MovementIcon item={item} accountOf={w.summary.accountOf} />
         </span>
-        <p className="detail-title">{movementTitle(item, w.summary.accountOf)}</p>
+        <p className="detail-title">
+          {movementTitle(item, w.summary.accountOf)}
+        </p>
         <p className="detail-figure tx-figure">
           {item.type === 'INCOME' ? '+' : item.type === 'EXPENSE' ? '−' : ''}
           {money(value)}
@@ -1523,7 +1632,11 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
           </p>
           {w.error && <Alert>{w.error}</Alert>}
           <div className="btn-row">
-            <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setConfirming(false)}
+            >
               Cancelar
             </button>
             <button
@@ -1539,7 +1652,11 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
           </div>
         </div>
       ) : (
-        <button type="button" className="btn ghost danger wide" onClick={() => setConfirming(true)}>
+        <button
+          type="button"
+          className="btn ghost danger wide"
+          onClick={() => setConfirming(true)}
+        >
           <Undo2 /> Reverter movimento
         </button>
       )}
@@ -1557,7 +1674,9 @@ export function DueSheet({ w, open, close, id }: FlowProps & { id: string }) {
   if (!group)
     return (
       <div className="flow">
-        <p className="footnote">Já não há nada por confirmar neste recorrente.</p>
+        <p className="footnote">
+          Já não há nada por confirmar neste recorrente.
+        </p>
         <button type="button" className="btn ghost wide" onClick={close}>
           Fechar
         </button>
@@ -1597,8 +1716,10 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
       const body: ConfirmBody = {};
       if (amount && Number(amount) !== Number(first.transactionAmount))
         body.transactionAmount = amount;
-      const occurredAt = when === 'today' ? today() : when === 'other' ? date : '';
-      if (occurredAt && occurredAt !== first.dueOn) body.occurredAt = occurredAt;
+      const occurredAt =
+        when === 'today' ? today() : when === 'other' ? date : '';
+      if (occurredAt && occurredAt !== first.dueOn)
+        body.occurredAt = occurredAt;
       ok = await w.confirmDue(id, body);
     } else ok = await w.skipDue(id);
     setWorking('');
@@ -1608,7 +1729,10 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
 
   return (
     <div className="flow">
-      <div className="detail-hero center due-hero" data-type={first.type.toLowerCase()}>
+      <div
+        className="detail-hero center due-hero"
+        data-type={first.type.toLowerCase()}
+      >
         <DateTile date={first.dueOn} effect={effect} big />
         <p>
           Era para {dueToday ? 'hoje' : shortDay(first.dueOn)}
@@ -1617,8 +1741,8 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
       </div>
       <AmountInput label="Montante" value={raw} onChange={setRaw} />
       <p className="field-hint">
-        Se desta vez foi diferente, como numa conta da luz, muda o valor só
-        para esta ocorrência.
+        Se desta vez foi diferente, como numa conta da luz, muda o valor só para
+        esta ocorrência.
       </p>
       <div className="field">
         <span className="field-label">Data do movimento</span>
@@ -1695,9 +1819,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
             disabled={w.busy || !amount || (when === 'other' && !date)}
             onClick={() => void act('confirm')}
           >
-            {working === 'confirm'
-              ? 'A confirmar…'
-              : 'Confirmar'}
+            {working === 'confirm' ? 'A confirmar…' : 'Confirmar'}
           </button>
         </div>
       </Footer>
@@ -1706,7 +1828,12 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
 }
 
 /* ================================================================== Recurring */
-export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string }) {
+export function RecurringSheet({
+  w,
+  open,
+  close,
+  id,
+}: FlowProps & { id: string }) {
   useNeed(w, 'recurring');
   const item = w.recurring.find((entry) => entry.id === id);
   const [editing, setEditing] = useState(false);
@@ -1740,18 +1867,19 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
     const edit = { name: name.trim(), from, to, amount, category, schedule };
     const { body, rescheduled } = recurringPatch(item, edit);
     const todo =
-      missing(
-        { ...blankDraft(''), from, to, amount },
-        w.places,
-        { later: true },
-      ) || (!edit.name ? 'Dá um nome ao recorrente' : '');
+      missing({ ...blankDraft(''), from, to, amount }, w.places, {
+        later: true,
+      }) || (!edit.name ? 'Dá um nome ao recorrente' : '');
     return (
       <form
         className="flow"
         onSubmit={async (event) => {
           event.preventDefault();
           if (todo) return;
-          if (!Object.keys(body).length || (await w.updateRecurring(item.id, body)))
+          if (
+            !Object.keys(body).length ||
+            (await w.updateRecurring(item.id, body))
+          )
             setEditing(false);
         }}
       >
@@ -1786,7 +1914,10 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
         />
         <Chips
           label="Categoria"
-          options={CATEGORIES.map((entry) => ({ id: entry.value, label: entry.label }))}
+          options={CATEGORIES.map((entry) => ({
+            id: entry.value,
+            label: entry.label,
+          }))}
           value={category}
           onChange={setCategory}
         />
@@ -1803,10 +1934,18 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
         )}
         {w.error && <Alert>{w.error}</Alert>}
         <div className="btn-row">
-          <button type="button" className="btn ghost" onClick={() => setEditing(false)}>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setEditing(false)}
+          >
             Cancelar
           </button>
-          <button type="submit" className="btn primary" disabled={w.busy || Boolean(todo)}>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={w.busy || Boolean(todo)}
+          >
             {w.busy ? 'A guardar…' : todo || 'Guardar'}
           </button>
         </div>
@@ -1816,7 +1955,10 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
 
   return (
     <div className="flow">
-      <div className="detail-hero center due-hero" data-type={item.type.toLowerCase()}>
+      <div
+        className="detail-hero center due-hero"
+        data-type={item.type.toLowerCase()}
+      >
         <DateTile date={item.nextOn} effect={effect} big />
         <p className="detail-figure tx-figure">
           {signOf(item.type)}
@@ -1824,7 +1966,9 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
         </p>
         <p>
           {scheduleText(scheduleOf(item))}
-          {item.nextOn ? ` · próxima a ${shortDay(item.nextOn)}` : ' · terminado'}
+          {item.nextOn
+            ? ` · próxima a ${shortDay(item.nextOn)}`
+            : ' · terminado'}
         </p>
       </div>
 
@@ -1891,7 +2035,11 @@ export function RecurringSheet({ w, open, close, id }: FlowProps & { id: string 
             </p>
             {w.error && <Alert>{w.error}</Alert>}
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setDeleting(false)}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setDeleting(false)}
+              >
                 Cancelar
               </button>
               <button
@@ -1937,9 +2085,7 @@ export function SettingsSheet({
     <div className="flow">
       {w.me && (
         <div className="profile-card">
-          <span className="avatar big">
-            {initial(w.me.name ?? w.me.email)}
-          </span>
+          <span className="avatar big">{initial(w.me.name ?? w.me.email)}</span>
           <span>
             <b>{w.me.name ?? 'Sessão iniciada'}</b>
             <small>{w.me.email}</small>

@@ -272,7 +272,9 @@ export function BucketRow({
         </Ring>
         <span className="card-row-text">
           <b>{bucket.name}</b>
-          <small className={line.all.length && line.done >= 100 ? 'in' : undefined}>
+          <small
+            className={line.all.length && line.done >= 100 ? 'in' : undefined}
+          >
             {note ? `${note} · ` : ''}
             {line.text}
           </small>
@@ -312,7 +314,9 @@ export function GoalStages({
             <span className="stage-text">
               <b>{money(goal.goalAmount)}</b>
               <small>
-                {goal.goalObjective ? monthYear(goal.goalObjective) : 'sem data'}
+                {goal.goalObjective
+                  ? monthYear(goal.goalObjective)
+                  : 'sem data'}
               </small>
             </span>
             <span className="goal-track" aria-hidden="true">
@@ -342,7 +346,10 @@ export function GoalCard({
   const balance = Number(bucket.currentAmount);
   const line = goalLine(bucket.goals, balance);
   // The track runs to the largest goal; each goal is a mark along it.
-  const top = Math.max(0, ...bucket.goals.map((goal) => Number(goal.goalAmount)));
+  const top = Math.max(
+    0,
+    ...bucket.goals.map((goal) => Number(goal.goalAmount)),
+  );
   return (
     <button
       type="button"

@@ -13,7 +13,8 @@ try {
   /* No storage: nothing was kept either. */
 }
 
-const local = (url: URL) => url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+const local = (url: URL) =>
+  url.hostname === 'localhost' || url.hostname === '127.0.0.1';
 const parse = (text: string) => {
   try {
     return new URL(text);
@@ -35,7 +36,9 @@ export function normalizeServerUrl(input: string): string {
   if (!text || !url || !url.hostname || !/^https?:$/.test(url.protocol))
     throw new Error('Endereço do servidor inválido.');
   if (url.protocol === 'http:' && !local(url))
-    throw new Error('O endereço tem de usar https (http só é aceite para localhost).');
+    throw new Error(
+      'O endereço tem de usar https (http só é aceite para localhost).',
+    );
   return `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '')}`;
 }
 
@@ -57,7 +60,8 @@ export function serverUrl(): string {
     const old = localStorage.getItem(LEGACY);
     if (old) {
       const migrated = checked(old);
-      if (migrated && !localStorage.getItem(STORED)) localStorage.setItem(STORED, migrated);
+      if (migrated && !localStorage.getItem(STORED))
+        localStorage.setItem(STORED, migrated);
       localStorage.removeItem(LEGACY);
     }
     return localStorage.getItem(STORED) || defaultUrl();
@@ -94,22 +98,35 @@ export async function setServerUrl(url: string): Promise<boolean> {
 const NO_LOGIN =
   'Este servidor não tem o login da app configurado: falta definir OIDC_PUBLIC_CLIENT_ID no wealth-service.';
 
-export async function loadClientConfig(server = serverUrl()): Promise<ClientConfig> {
+export async function loadClientConfig(
+  server = serverUrl(),
+): Promise<ClientConfig> {
   if (!server) throw new Error('Indica primeiro o endereço do servidor.');
   if (clientConfig?.server === server) return clientConfig.config;
 
   let response: Response;
   try {
-    response = await fetch(`${server}/client-config`, { headers: { Accept: 'application/json' } });
+    response = await fetch(`${server}/client-config`, {
+      headers: { Accept: 'application/json' },
+    });
   } catch {
     throw new Error(cannotReachServer(server));
   }
   // Older servers guard every path, so they ask for a token here instead of a 404.
-  if (response.status === 401 || response.status === 404) throw new Error(NO_LOGIN);
+  if (response.status === 401 || response.status === 404)
+    throw new Error(NO_LOGIN);
   if (!response.ok)
-    throw new Error(`O servidor respondeu ${response.status} ao pedir a configuração de login.`);
-  const body = (await response.json().catch(() => null)) as Partial<ClientConfig> | null;
-  if (typeof body?.issuer !== 'string' || typeof body.clientId !== 'string' || !body.clientId)
+    throw new Error(
+      `O servidor respondeu ${response.status} ao pedir a configuração de login.`,
+    );
+  const body = (await response
+    .json()
+    .catch(() => null)) as Partial<ClientConfig> | null;
+  if (
+    typeof body?.issuer !== 'string' ||
+    typeof body.clientId !== 'string' ||
+    !body.clientId
+  )
     throw new Error('O servidor devolveu uma configuração de login inválida.');
   const config = { issuer: checkIssuer(body.issuer), clientId: body.clientId };
   // An answer that arrives after the address changed belongs to no one.

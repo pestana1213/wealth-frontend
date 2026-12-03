@@ -45,7 +45,9 @@ export type Side =
 export function parseSide(key: string): Side | null {
   if (key === OUTSIDE) return { kind: 'outside' };
   const match = /^(account|bucket):(.+)$/.exec(key);
-  return match ? { kind: match[1] as 'account' | 'bucket', id: match[2] } : null;
+  return match
+    ? { kind: match[1] as 'account' | 'bucket', id: match[2] }
+    : null;
 }
 
 export type Draft = {
@@ -104,7 +106,9 @@ const findAccount = (places: Places, id: string) =>
 // The account a side's money is in: its own, or its bucket's.
 function accountOf(side: Side | null, places: Places): string | undefined {
   if (!side || side.kind === 'outside') return undefined;
-  return side.kind === 'account' ? side.id : findBucket(places, side.id)?.accountId;
+  return side.kind === 'account'
+    ? side.id
+    : findBucket(places, side.id)?.accountId;
 }
 
 function classify(
@@ -143,7 +147,9 @@ export function historyEffect(
   if (item.type === 'INCOME') return 'INCOME';
   if (item.type === 'EXPENSE') return 'EXPENSE';
   const side = (end: Transaction['source']): Side | null =>
-    end ? { kind: end.type === 'BUCKET' ? 'bucket' : 'account', id: end.id } : null;
+    end
+      ? { kind: end.type === 'BUCKET' ? 'bucket' : 'account', id: end.id }
+      : null;
   const home = (end: Transaction['source']) =>
     !end ? undefined : end.type === 'ACCOUNT' ? end.id : bucketAccount(end.id);
   return (
