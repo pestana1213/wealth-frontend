@@ -42,7 +42,11 @@ describe('setServerUrl', () => {
     await setServerUrl('https://one.example');
     await Preferences.set({
       key: 'wealth:session',
-      value: JSON.stringify({ accessToken: 'a', expiresAt: Date.now() + 1e6 }),
+      value: JSON.stringify({
+        server: 'https://one.example',
+        accessToken: 'a',
+        expiresAt: Date.now() + 1e6,
+      }),
     });
     await setServerUrl('https://one.example');
     expect(await readSession()).not.toBeNull();

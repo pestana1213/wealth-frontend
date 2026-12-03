@@ -56,8 +56,20 @@ const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
 const calls = (url: string) => fetchMock.mock.calls.filter(([input]) => input === url);
 const bodyOf = (call: Parameters<typeof fetchMock>) => new URLSearchParams(call[1]?.body as string);
 
+// Sessions belong to SERVER unless the test says otherwise.
 const saveSession = (session: object) =>
-  Preferences.set({ key: 'wealth:session', value: JSON.stringify(session) });
+  Preferences.set({
+    key: 'wealth:session',
+    value: JSON.stringify({ server: SERVER, issuer: ISSUER, ...session }),
+  });
+const storedSession = async () => (await Preferences.get({ key: 'wealth:session' })).value;
+// What another tab does when it changes the server: shared storage only, so
+// this tab's memory (epoch, caches) knows nothing of it.
+async function otherTabSwitchesTo(server: string) {
+  await Preferences.remove({ key: 'wealth:session' });
+  localStorage.removeItem('wealth:client-config');
+  localStorage.setItem('wealth:server', server);
+}
 
 // The URL the identity provider would send the browser back to.
 async function callbackFor(state?: string) {
@@ -105,7 +117,13 @@ describe('login', () => {
   it('finishLoginIgnoresTheSameUrlTwice', async () => {
     const url = await callbackFor();
     const session = await finishLogin(url);
-    expect(session).toMatchObject({ accessToken: 'new', refreshToken: 'r2', name: 'Ana' });
+    expect(session).toMatchObject({
+      accessToken: 'new',
+      refreshToken: 'r2',
+      name: 'Ana',
+      server: SERVER,
+      issuer: ISSUER,
+    });
     expect(await finishLogin(url)).toBeNull();
     expect(calls(TOKEN)).toHaveLength(1);
     const body = bodyOf(calls(TOKEN)[0]);
@@ -125,6 +143,22 @@ describe('login', () => {
     answer(json({ access_token: 'old', refresh_token: 'r', expires_in: 300 }));
     expect(await finishing).toBeNull();
     expect(await readSession()).toBeNull();
+  });
+
+  it('finishLoginIgnoresALoginStartedForAnotherServer', async () => {
+    const url = await callbackFor();
+    await otherTabSwitchesTo(OTHER_SERVER);
+    expect(await finishLogin(url)).toBeNull();
+    expect(fetchMock.mock.calls.filter(([input]) => input.endsWith('/token'))).toHaveLength(0);
+    expect(await storedSession()).toBeNull();
+  });
+
+  it('startLoginGivesUpWhenTheServerChangesMeanwhile', async () => {
+    const starting = startLogin();
+    localStorage.setItem('wealth:server', OTHER_SERVER);
+    await expect(starting).rejects.toThrow(/servidor/);
+    expect(navigate).not.toHaveBeenCalled();
+    expect((await Preferences.get({ key: 'wealth:login-pending' })).value).toBeNull();
   });
 
   it('resetDiscoveryFetchesTheNewIssuer', async () => {
@@ -204,6 +238,48 @@ describe('accessToken', () => {
     answer(json({ access_token: 'stale', refresh_token: 'r-stale', expires_in: 300 }));
     await expect(before).rejects.toBeInstanceOf(SignedOut);
     expect(await readSession()).toBeNull();
+  });
+});
+
+describe('another tab changes the server', () => {
+  const expired = { accessToken: 'old', refreshToken: 'r1', expiresAt: Date.now() - 1000 };
+
+  it('aSessionForAnotherServerIsNoSession', async () => {
+    await saveSession({ accessToken: 'a', expiresAt: Date.now() + 600_000 });
+    localStorage.setItem('wealth:server', OTHER_SERVER);
+    expect(await readSession()).toBeNull();
+    await expect(accessToken()).rejects.toBeInstanceOf(SignedOut);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('aTokenIsOnlyGivenForTheServerAsked', async () => {
+    await saveSession({ accessToken: 'a', expiresAt: Date.now() + 600_000 });
+    await expect(accessToken(OTHER_SERVER)).rejects.toBeInstanceOf(SignedOut);
+    expect(await accessToken(SERVER)).toBe('a');
+  });
+
+  it('aRefreshInFlightIsNotStoredForTheNewServer', async () => {
+    await saveSession(expired);
+    let answer!: (response: Response) => void;
+    token = () => new Promise((resolve) => (answer = resolve));
+    const before = accessToken();
+    await vi.waitFor(() => expect(calls(TOKEN)).toHaveLength(1));
+    await otherTabSwitchesTo(OTHER_SERVER);
+    answer(json({ access_token: 'stale', refresh_token: 'r-stale', expires_in: 300 }));
+    await expect(before).rejects.toBeInstanceOf(SignedOut);
+    expect(await storedSession()).toBeNull();
+    await expect(accessToken()).rejects.toBeInstanceOf(SignedOut);
+  });
+
+  it('theRefreshGoesToTheNewServersIssuer', async () => {
+    await startLogin();
+    await otherTabSwitchesTo(OTHER_SERVER);
+    await saveSession({ ...expired, server: OTHER_SERVER, issuer: OTHER_ISSUER, refreshToken: 'rB' });
+    expect(await accessToken()).toBe('new');
+    expect(calls(TOKEN)).toHaveLength(0);
+    const other = calls(endpointsOf(OTHER_ISSUER).token_endpoint);
+    expect(other).toHaveLength(1);
+    expect(bodyOf(other[0]).get('refresh_token')).toBe('rB');
   });
 });
 

@@ -88,11 +88,11 @@ export async function request<T>(
   const headers: Record<string, string> = body
     ? { 'Content-Type': 'application/json' }
     : {};
-  // Read before the token: the address only changes after the session is
-  // cleared, so a token read from here on belongs to this server (or is none).
+  // The token asked for is this server's, and goes nowhere else even if the
+  // address changes meanwhile (here or in another tab).
   const server = serverUrl();
   try {
-    headers.Authorization = `Bearer ${await accessToken()}`;
+    headers.Authorization = `Bearer ${await accessToken(server)}`;
   } catch (error) {
     if (error instanceof SignedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw error;

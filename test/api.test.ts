@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, request } from '@/lib/api';
 
 const server = vi.hoisted(() => ({ url: 'https://w.example' }));
-const token = vi.hoisted(() => ({ get: async () => 't' }));
+const token = vi.hoisted(() => ({ get: vi.fn(async (_server?: string) => 't') }));
 vi.mock('@/lib/server', () => ({ serverUrl: () => server.url }));
 vi.mock('@/lib/auth', () => ({
-  accessToken: () => token.get(),
+  accessToken: (server?: string) => token.get(server),
   forgetSession: async () => undefined,
   SignedOut: class SignedOut extends Error {},
 }));
@@ -14,7 +14,7 @@ const fetchMock = vi.fn();
 beforeEach(() => vi.stubGlobal('fetch', fetchMock));
 afterEach(() => {
   server.url = 'https://w.example';
-  token.get = async () => 't';
+  token.get = vi.fn(async (_server?: string) => 't');
   fetchMock.mockReset();
   vi.unstubAllGlobals();
 });
@@ -32,11 +32,12 @@ describe('request', () => {
   });
   it('sendsTheTokenToTheServerItWasReadFor', async () => {
     fetchMock.mockResolvedValue(reply(200, {}));
-    token.get = async () => {
+    token.get = vi.fn(async (_server?: string) => {
       server.url = 'https://other.example';
       return 't';
-    };
+    });
     await request('/dashboard');
+    expect(token.get).toHaveBeenCalledWith('https://w.example');
     expect(fetchMock.mock.calls[0][0]).toBe('https://w.example/dashboard');
   });
   it('explainsAnUnreachableServer', async () => {

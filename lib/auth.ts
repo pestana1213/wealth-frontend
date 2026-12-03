@@ -3,7 +3,7 @@ import { registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { navigate } from '@/lib/navigate';
 import { isNative } from '@/lib/platform';
-import { loadClientConfig } from '@/lib/server';
+import { loadClientConfig, serverUrl } from '@/lib/server';
 
 /* Login, the same on the web and on Android: an OIDC authorization code with
    PKCE against the public client the server publishes at /client-config.
@@ -15,7 +15,12 @@ import { loadClientConfig } from '@/lib/server';
 
    The client is public, so the app carries no secret. Tokens live in
    Preferences: the app's private storage on Android, where backups are off in
-   the manifest so they never leave the phone; localStorage on the web. */
+   the manifest so they never leave the phone; localStorage on the web.
+
+   On the web that storage is shared by every tab, and another tab may change
+   the server at any time. So the session, the login in progress and the
+   identity provider lookup each name their server, and are worthless for any
+   other: a token is only ever handed out for the server it was issued for. */
 
 // The app id doubles as the URL scheme: only this app can claim it.
 const SCHEME = 'com.joaonogueira.wealth';
@@ -37,6 +42,9 @@ const scope = () => (isNative() ? 'openid profile email offline_access' : 'openi
 const loggedOutUri = () => (isNative() ? NATIVE_LOGGED_OUT : `${window.location.origin}/`);
 
 export type Session = {
+  // The wealth-service this session was opened for, and its identity provider.
+  server: string;
+  issuer: string;
   // wealth-service's id for this user, learnt when registering after login.
   userId?: string;
   accessToken: string;
@@ -46,7 +54,17 @@ export type Session = {
   name?: string;
   email?: string;
 };
-type Pending = { state: string; verifier: string };
+// One login attempt, with everything the exchange needs: the code goes back to
+// the identity provider it came from, whatever the address says by then.
+type Pending = {
+  state: string;
+  verifier: string;
+  server: string;
+  issuer: string;
+  clientId: string;
+  tokenEndpoint: string;
+  userinfoEndpoint: string;
+};
 type Endpoints = {
   authorization_endpoint: string;
   token_endpoint: string;
@@ -54,7 +72,7 @@ type Endpoints = {
   end_session_endpoint?: string;
   revocation_endpoint?: string;
 };
-type Provider = { clientId: string; endpoints: Endpoints };
+type Provider = { server: string; issuer: string; clientId: string; endpoints: Endpoints };
 type Tokens = {
   access_token: string;
   refresh_token?: string;
@@ -95,19 +113,25 @@ const writeJson = (key: string, value: unknown) =>
 // belongs to a session that is gone.
 let epoch = 0;
 // One refresh at a time: with rotation, two parallel refreshes spend the same
-// token twice and the second one signs the user out.
-let renewing: Promise<Session> | undefined;
+// token twice and the second one signs the user out. Only a caller holding the
+// same refresh token may join it.
+let renewing: { refreshToken: string; session: Promise<Session> } | undefined;
 function newEpoch() {
   epoch += 1;
   renewing = undefined;
 }
 
-export const readSession = () => readJson<Session>(STORED_SESSION);
+// The stored session, if it belongs to `server`: one opened for another
+// server is none at all.
+export async function readSession(server = serverUrl()): Promise<Session | null> {
+  const session = await readJson<Session>(STORED_SESSION);
+  return session && session.server === server ? session : null;
+}
 const saveSession = (session: Session | null) => writeJson(STORED_SESSION, session);
 export async function rememberUser(userId: string) {
   // A refresh in flight is about to store rotated tokens: wait for it, or
   // they would be overwritten with the spent ones.
-  await renewing?.catch(() => undefined);
+  await renewing?.session.catch(() => undefined);
   const started = epoch;
   const session = await readSession();
   if (session && started === epoch) await saveSession({ ...session, userId });
@@ -120,30 +144,32 @@ export async function forgetSession() {
 export const forgetPending = () => writeJson(STORED_PENDING, null);
 
 /* ------------------------------------------------------------------ helpers */
-let discovery: Promise<Provider> | undefined;
+// The lookup for one server; another server (changed here or in another tab)
+// gets its own.
+let discovery: { server: string; lookup: Promise<Provider> } | undefined;
 // Forgets the cached lookup and anything in flight for the old session, e.g.
 // after the server (and its issuer) changed.
 export function resetDiscovery() {
   newEpoch();
   discovery = undefined;
 }
-function provider(): Promise<Provider> {
-  if (discovery) return discovery;
+function provider(server = serverUrl()): Promise<Provider> {
+  if (discovery?.server === server) return discovery.lookup;
   const lookup: Promise<Provider> = (async () => {
-    const { issuer, clientId } = await loadClientConfig();
+    const { issuer, clientId } = await loadClientConfig(server);
     const unreachable = () =>
       new Error('Não foi possível contactar o fornecedor de identidade. Confirma a ligação à rede.');
     const response = await fetch(`${issuer}/.well-known/openid-configuration`).catch(() => {
       throw unreachable();
     });
     if (!response.ok) throw unreachable();
-    return { clientId, endpoints: (await response.json()) as Endpoints };
+    return { server, issuer, clientId, endpoints: (await response.json()) as Endpoints };
   })().catch((error: unknown) => {
     // A failed lookup must not stick for the rest of the app's life.
-    if (discovery === lookup) discovery = undefined;
+    if (discovery?.lookup === lookup) discovery = undefined;
     throw error;
   });
-  discovery = lookup;
+  discovery = { server, lookup };
   return lookup;
 }
 
@@ -158,9 +184,12 @@ async function challengeOf(verifier: string) {
   return base64Url(new Uint8Array(digest));
 }
 
-async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
-  const { clientId, endpoints } = await provider();
-  const response = await fetch(endpoints.token_endpoint, {
+async function tokenRequest(
+  endpoint: string,
+  clientId: string,
+  body: Record<string, string>,
+): Promise<Tokens> {
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -190,22 +219,38 @@ class TokenError extends Error {
   }
 }
 
-const fromTokens = (tokens: Tokens, previous?: Session): Session => ({
+const fromTokens = (
+  tokens: Tokens,
+  previous: Pick<Session, 'server' | 'issuer'> & Partial<Session>,
+): Session => ({
   ...previous,
   accessToken: tokens.access_token,
   // The identity provider may rotate refresh tokens: the old one stops working once used.
-  refreshToken: tokens.refresh_token ?? previous?.refreshToken,
-  idToken: tokens.id_token ?? previous?.idToken,
+  refreshToken: tokens.refresh_token ?? previous.refreshToken,
+  idToken: tokens.id_token ?? previous.idToken,
   expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
 });
 
 /* ------------------------------------------------------------------ login */
+const moved = () => new Error('O endereço do servidor mudou entretanto. Tenta outra vez.');
+
 export async function startLogin() {
-  const { clientId, endpoints } = await provider();
+  const server = serverUrl();
+  const started = epoch;
+  const { issuer, clientId, endpoints } = await provider(server);
+  if (started !== epoch || serverUrl() !== server) throw moved();
   // Stored, not kept in memory: the web leaves the page, and Android may kill
   // the app while the browser is in front; the callback must still be
   // checked against this attempt.
-  const pending: Pending = { state: random(), verifier: random() };
+  const pending: Pending = {
+    state: random(),
+    verifier: random(),
+    server,
+    issuer,
+    clientId,
+    tokenEndpoint: endpoints.token_endpoint,
+    userinfoEndpoint: endpoints.userinfo_endpoint,
+  };
   await writeJson(STORED_PENDING, pending);
   const url = new URL(endpoints.authorization_endpoint);
   url.search = new URLSearchParams({
@@ -250,19 +295,23 @@ export async function finishLogin(url: string): Promise<Session | null> {
     );
   const code = params.get('code');
   if (!code) throw new Error('O fornecedor de identidade não devolveu um código de acesso.');
+  // Signed out, or another server (here or in another tab), since the login
+  // started: the code is for a session nobody wants now.
+  const current = () => started === epoch && serverUrl() === pending.server;
+  if (!current()) return null;
   const session = fromTokens(
-    await tokenRequest({
+    await tokenRequest(pending.tokenEndpoint, pending.clientId, {
       grant_type: 'authorization_code',
       code,
       redirect_uri: redirectUri(),
       code_verifier: pending.verifier,
     }),
+    { server: pending.server, issuer: pending.issuer },
   );
-  if (started !== epoch) return null;
+  if (!current()) return null;
   // The profile comes from the identity provider, over the same TLS channel as the tokens.
   try {
-    const { endpoints } = await provider();
-    const response = await fetch(endpoints.userinfo_endpoint, {
+    const response = await fetch(pending.userinfoEndpoint, {
       headers: { Authorization: `Bearer ${session.accessToken}` },
     });
     if (response.ok) {
@@ -277,8 +326,7 @@ export async function finishLogin(url: string): Promise<Session | null> {
   } catch {
     /* The name is cosmetic; the session is valid without it. */
   }
-  // Signed out, or another server, while the login was finishing.
-  if (started !== epoch) return null;
+  if (!current()) return null;
   // A new session: whatever was in flight for the previous one is dropped.
   newEpoch();
   await saveSession(session);
@@ -294,42 +342,60 @@ export class SignedOut extends Error {
 
 function renew(session: Session, refreshToken: string): Promise<Session> {
   const started = epoch;
-  const attempt: Promise<Session> = tokenRequest({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-  })
+  // Signed out, or another server (here or in another tab), meanwhile.
+  const current = () => started === epoch && serverUrl() === session.server;
+  const attempt: Promise<Session> = provider(session.server)
+    .then(({ issuer, clientId, endpoints }) => {
+      // The server now names another identity provider: this session's
+      // refresh token means nothing to it.
+      if (issuer !== session.issuer) throw new TokenError('issuer changed', true);
+      return tokenRequest(endpoints.token_endpoint, clientId, {
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      });
+    })
     .then(async (tokens) => {
-      // Signed out, or another server, while the request was out.
-      if (started !== epoch) throw new SignedOut();
-      const renewed = fromTokens(tokens, session);
+      if (!current()) throw new SignedOut();
+      const stored = await readSession(session.server);
+      // Signed out in another tab meanwhile.
+      if (!stored || !current()) throw new SignedOut();
+      // Renewed, or logged in again, in another tab: theirs is the newer one.
+      if (stored.refreshToken !== refreshToken) return stored;
+      const renewed = fromTokens(tokens, stored);
       await saveSession(renewed);
       return renewed;
     })
     .catch(async (error: unknown) => {
       if (error instanceof SignedOut) throw error;
       if (error instanceof TokenError && error.rejected) {
-        if (started === epoch) await forgetSession();
+        // Only the session that holds this refresh token is dead.
+        if (current() && (await readSession(session.server))?.refreshToken === refreshToken)
+          await forgetSession();
         throw new SignedOut();
       }
       throw new Error('Não foi possível renovar a sessão. Confirma a ligação à rede.');
     })
     .finally(() => {
-      if (renewing === attempt) renewing = undefined;
+      if (renewing?.session === attempt) renewing = undefined;
     });
   return attempt;
 }
 
-export async function accessToken(): Promise<string> {
+// A token for `server` (the current one unless said), never one issued for
+// another server.
+export async function accessToken(server = serverUrl()): Promise<string> {
   const started = epoch;
-  const session = await readSession();
+  const session = await readSession(server);
   if (!session || started !== epoch) throw new SignedOut();
   if (session.expiresAt - Date.now() > MARGIN) return session.accessToken;
-  if (!session.refreshToken) {
+  const { refreshToken } = session;
+  if (!refreshToken) {
     await forgetSession();
     throw new SignedOut();
   }
-  renewing ??= renew(session, session.refreshToken);
-  return (await renewing).accessToken;
+  if (renewing?.refreshToken !== refreshToken)
+    renewing = { refreshToken, session: renew(session, refreshToken) };
+  return (await renewing.session).accessToken;
 }
 
 /* ------------------------------------------------------------------ logout */
@@ -337,10 +403,11 @@ export async function accessToken(): Promise<string> {
 // otherwise the next login would walk straight back in without a prompt. The
 // web leaves for the provider's logout page, which sends it back to /.
 export async function logout() {
-  const session = await readSession();
+  const server = serverUrl();
+  const session = await readSession(server);
   await forgetSession();
   try {
-    const { clientId, endpoints } = await provider();
+    const { clientId, endpoints } = await provider(server);
     if (endpoints.revocation_endpoint && session?.refreshToken)
       await fetch(endpoints.revocation_endpoint, {
         method: 'POST',

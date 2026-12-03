@@ -65,8 +65,7 @@ const NO_LOGIN =
 
 // Read from the server once, then kept until the address changes. The copy
 // names its server, so it is never used for another one.
-export async function loadClientConfig(): Promise<ClientConfig> {
-  const server = serverUrl();
+export async function loadClientConfig(server = serverUrl()): Promise<ClientConfig> {
   if (!server) throw new Error('Indica primeiro o endereço do servidor.');
   const cached = (() => {
     try {
