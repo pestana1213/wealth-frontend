@@ -1,0 +1,99 @@
+{
+  "name": "buckets: the opening amount and a set amount change the allocation, not the account",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Fund",
+          "currentAmount": "150.00"
+        }
+      ]
+    },
+    {
+      "call": "dashboard",
+      "returns": {
+        "allocatedAmount": 150,
+        "availableAmount": -50,
+        "accounts": [
+          {
+            "currentAmount": 100,
+            "allocatedAmount": 150,
+            "availableAmount": -50
+          }
+        ]
+      }
+    },
+    { "call": "updateBucket", "args": ["@bucket:Fund", { "name": "  Fun  " }] },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Fund", { "currentAmount": "60.00" }]
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Fund", { "currentAmount": "-1.00" }],
+      "status": 400
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Fund", { "name": "   " }],
+      "status": 400
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Debt",
+          "currentAmount": "-5.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "  " }],
+      "status": 400
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        { "accountId": "0190a1b2-0000-7000-8000-000000000000", "name": "Lost" }
+      ],
+      "status": 404
+    },
+    { "call": "transactions", "args": [0], "returns": { "totalElements": 0 } }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 60,
+    "availableAmount": 40,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 60,
+        "availableAmount": 40,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Fund",
+            "name": "Fun",
+            "currentAmount": 60,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

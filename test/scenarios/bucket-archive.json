@@ -1,0 +1,82 @@
+{
+  "name": "buckets: archiving needs a zero balance, is a no-op the second time, and freezes the bucket",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Old",
+          "currentAmount": "10.00"
+        }
+      ]
+    },
+    { "call": "archiveBucket", "args": ["@bucket:Old"], "status": 409 },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Old", { "currentAmount": "0.00" }]
+    },
+    { "call": "archiveBucket", "args": ["@bucket:Old"] },
+    { "call": "archiveBucket", "args": ["@bucket:Old"] },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Old", { "name": "New" }],
+      "status": 409
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Old", { "currentAmount": "5.00" }],
+      "status": 409
+    },
+    {
+      "call": "createGoal",
+      "args": [{ "bucketId": "@bucket:Old", "goalAmount": "50.00" }],
+      "status": 409
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "toBucketId": "@bucket:Old", "transactionAmount": "1.00" }],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "toBucketId": "@bucket:Old",
+          "transactionAmount": "1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "archiveBucket",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 0,
+    "availableAmount": 100,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}
