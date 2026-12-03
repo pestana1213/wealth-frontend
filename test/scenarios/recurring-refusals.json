@@ -1,0 +1,237 @@
+{
+  "name": "recurring: a schedule or sides the ledger would refuse are refused up front",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Car" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Old" }]
+    },
+    { "call": "archiveBucket", "args": ["@bucket:Old"] },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Backwards",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-02-01",
+          "endsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Day 8",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "WEEKLY",
+          "day": 8,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Day 0",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 0,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Day 32",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 32,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Nowhere",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Loop",
+          "fromAccountId": "@account:Main",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Bucket loop",
+          "fromBucketId": "@bucket:Car",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Archived",
+          "toBucketId": "@bucket:Old",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Unknown",
+          "toAccountId": "0190a1b2-0000-7000-8000-000000000000",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Both",
+          "toAccountId": "@account:Main",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Free",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "0.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "  ",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    {
+      "call": "updateRecurring",
+      "args": ["0190a1b2-0000-7000-8000-000000000000", { "name": "Ghost" }],
+      "status": 404
+    },
+    {
+      "call": "deleteRecurring",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    { "call": "recurring", "returns": [] }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 0,
+    "availableAmount": 100,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

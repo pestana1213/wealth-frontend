@@ -1,0 +1,105 @@
+{
+  "name": "recurring: yearly takes its month from startsOn and clamps February",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "1000.00" }]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Insurance",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "300.00",
+          "category": "CAR",
+          "frequency": "YEARLY",
+          "day": 29,
+          "startsOn": "2023-02-10",
+          "endsOn": "2025-12-31"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "March end",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "YEARLY",
+          "day": 31,
+          "startsOn": "2099-03-15"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Next year",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "YEARLY",
+          "day": 1,
+          "startsOn": "2099-03-31"
+        }
+      ]
+    },
+    {
+      "call": "dueOccurrences",
+      "returns": [
+        {
+          "recurringId": "@recurring:Insurance",
+          "dueOn": "2023-02-28",
+          "category": "CAR"
+        },
+        { "recurringId": "@recurring:Insurance", "dueOn": "2024-02-29" },
+        { "recurringId": "@recurring:Insurance", "dueOn": "2025-02-28" }
+      ]
+    },
+    { "call": "confirmOccurrence", "args": ["@recurring:Insurance"] },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Insurance", "nextOn": "2024-02-29" },
+        { "id": "@recurring:March end", "nextOn": "2099-03-31" },
+        { "id": "@recurring:Next year", "nextOn": "2100-03-01" }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "occurredAt": "2023-02-28",
+            "category": "CAR",
+            "transactionAmount": 300,
+            "description": "Insurance"
+          }
+        ]
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 700,
+    "allocatedAmount": 0,
+    "availableAmount": 700,
+    "marketAmount": 700,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 700,
+        "allocatedAmount": 0,
+        "availableAmount": 700,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

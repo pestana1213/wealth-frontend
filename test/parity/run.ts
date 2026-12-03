@@ -33,7 +33,9 @@ export type Step = {
   as?: string;
   // The refusal the call must meet. Absent: the call must succeed.
   status?: 400 | 404 | 409;
-  // What the call must return, compared as a subset (toMatchObject).
+  // What the call must return, compared as a subset (toMatchObject): fields
+  // left out are not checked, but a list must have exactly the items given.
+  // To check only the first items of a list, give an object keyed "0", "1"….
   returns?: unknown;
 };
 
