@@ -36,8 +36,10 @@ See _Running against a self-hosted wealth-service_ and _Development_ in the
 
 - TypeScript in strict mode; no `any`.
 - Format with `npm run format` (oxfmt).
-- The interface is in Portuguese (Portugal); code, comments and docs are in
-  English.
+- The interface is in English and Portuguese (Portugal); code, comments and
+  docs are in English. Every user-visible string lives in `lib/i18n/en.ts`
+  and `lib/i18n/pt.ts`, read with `t()` at render time; the compiler keeps
+  the two catalogs key for key.
 - No inline `<script>` in `index.html` and no runtime request to a third-party
   origin (fonts are bundled): the Content-Security-Policy only allows this
   origin, the server and the identity provider.

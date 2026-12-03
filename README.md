@@ -2,7 +2,8 @@
 
 The web and Android client for
 [wealth-service](<link to wealth-service repository>): accounts, purposes
-(buckets) and savings goals in one place. The interface is in Portuguese.
+(buckets) and savings goals in one place. The interface is in English,
+with Portuguese available from a switch in Settings and on the sign-in screen.
 
 It is a React + TypeScript single-page app built with Vite. The same static
 build is served on the web as an installable PWA and packaged for Android with
