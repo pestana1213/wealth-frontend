@@ -1,21 +1,13 @@
 'use client';
 import { registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
-import { apiUrl } from '@/lib/platform';
 
 /* Login for the Android build, which has no server to hold a session.
 
-   Two ways in, both ending in the same OIDC authorization code with PKCE:
-
-   - The app's own form (signInWithPassword). wealth-service holds a login
-     client at the identity provider (a service user): it opens the
-     authorization request, checks the password through the Session API and
-     finalises the request, returning the callback URL with the code. The
-     code_verifier never leaves the phone, so only this app can redeem it.
-   - The browser (startLogin), for what the form does not cover: registering,
-     resetting a password, passkeys. It follows RFC 8252: the login page opens
-     in the system browser as a sheet over the app (a partial Custom Tab,
-     android/.../AuthSheetPlugin.java) and returns through the app's scheme.
+   The way in is the browser (startLogin): an OIDC authorization code with
+   PKCE. It follows RFC 8252: the login page opens in the system browser as a
+   sheet over the app (a partial Custom Tab, android/.../AuthSheetPlugin.java)
+   and returns through the app's scheme.
 
    The identity provider's application is a public "Native" one, so the APK
    carries no secret. Tokens live in the app's private storage; backups are
@@ -39,7 +31,7 @@ export type NativeSession = {
   // wealth-service's id for this user, learnt when registering after login.
   userId?: string;
   // A browser login leaves an identity provider cookie behind that logout must clear.
-  via?: 'form' | 'browser';
+  via?: 'browser';
   accessToken: string;
   refreshToken?: string;
   idToken?: string;
@@ -47,7 +39,7 @@ export type NativeSession = {
   name?: string;
   email?: string;
 };
-type Pending = { state: string; verifier: string; via: 'form' | 'browser' };
+type Pending = { state: string; verifier: string; via: 'browser' };
 type Endpoints = {
   authorization_endpoint: string;
   token_endpoint: string;
@@ -99,6 +91,10 @@ export async function rememberUser(userId: string) {
 
 /* ------------------------------------------------------------------ helpers */
 let discovery: Promise<Endpoints> | undefined;
+// Forgets the cached lookup, e.g. after the server (and its issuer) changed.
+export const resetDiscovery = () => {
+  discovery = undefined;
+};
 function endpoints(): Promise<Endpoints> {
   if (!discovery)
     discovery = fetch(`${ISSUER}/.well-known/openid-configuration`)
@@ -173,7 +169,7 @@ const fromTokens = (tokens: Tokens, previous?: NativeSession): NativeSession => 
 
 /* ------------------------------------------------------------------ login */
 // A fresh PKCE pair and state for one login attempt.
-async function prepare(via: 'form' | 'browser') {
+async function prepare(via: 'browser') {
   if (!nativeLoginConfigured())
     throw new Error(
       'Esta build não tem o login configurado (VITE_OIDC_CLIENT_ID).',
@@ -203,84 +199,6 @@ export async function startLogin() {
   }).toString();
   await openSheet(url.toString());
 }
-
-/* ------------------------------------------------------------------ form login
-   The contract with wealth-service (public endpoints, no bearer token):
-
-   POST /auth/login       { loginName, password, codeChallenge, state }
-   POST /auth/login/otp   { challenge, code }
-
-   200 { callbackUrl }              done: com.joaonogueira.wealth:/callback?code=…&state=…
-   200 { next: 'otp', challenge }   the account has an authenticator app
-   4xx problem+json (RFC 9457)      type urn:wealth:invalid-credentials ·
-                                    urn:wealth:invalid-code · urn:wealth:locked
-
-   Failures are read from the problem's type, not the status: a bare 401 is Spring
-   Security refusing an endpoint that does not exist yet, not a wrong password. */
-export type FormStep =
-  | { kind: 'done'; session: NativeSession }
-  | { kind: 'otp'; challenge: string };
-
-const formErrors: Record<string, string> = {
-  invalid_credentials: 'Email ou palavra-passe errados.',
-  invalid_code: 'Código errado ou expirado.',
-  locked:
-    'Conta bloqueada por demasiadas tentativas. Tenta mais tarde ou recupera a palavra-passe.',
-};
-
-async function formRequest(path: string, body: object): Promise<FormStep> {
-  let response: Response;
-  try {
-    response = await fetch(`${apiUrl()}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
-    });
-  } catch {
-    throw new Error(
-      'Não foi possível contactar o wealth-service. Confirma a ligação à rede.',
-    );
-  }
-  const result = (await response.json().catch(() => ({}))) as {
-    callbackUrl?: string;
-    next?: string;
-    challenge?: string;
-    error?: string;
-    type?: string;
-  };
-  if (!response.ok) {
-    // "urn:wealth:invalid-credentials" or a plain { error: "invalid_credentials" }.
-    const code = (result.type?.split(':').pop() ?? result.error ?? '').replace(/-/g, '_');
-    if (formErrors[code]) throw new Error(formErrors[code]);
-    if (response.status === 401 || response.status === 404)
-      throw new Error(
-        'O wealth-service ainda não tem o início de sessão da app. Por agora, entra pela opção de baixo.',
-      );
-    if (response.status === 429)
-      throw new Error('Demasiadas tentativas. Espera um pouco.');
-    throw new Error(`O início de sessão falhou (${response.status}).`);
-  }
-  if (result.next === 'otp' && result.challenge)
-    return { kind: 'otp', challenge: result.challenge };
-  const session = result.callbackUrl
-    ? await finishLogin(result.callbackUrl)
-    : null;
-  if (!session) throw new Error('O wealth-service devolveu uma resposta inesperada.');
-  return { kind: 'done', session };
-}
-
-export async function signInWithPassword(loginName: string, password: string) {
-  const { state, challenge } = await prepare('form');
-  return formRequest('/auth/login', {
-    loginName,
-    password,
-    codeChallenge: challenge,
-    state,
-  });
-}
-
-export const confirmCode = (challenge: string, code: string) =>
-  formRequest('/auth/login/otp', { challenge, code });
 
 export const isCallback = (url: string) => url.startsWith(CALLBACK);
 export const isLoggedOut = (url: string) => url.startsWith(LOGGED_OUT);
@@ -384,12 +302,12 @@ export async function accessToken(): Promise<string> {
 }
 
 export const forgetSession = () => saveSession(null);
+export const forgetPending = () => writeJson(STORED_PENDING, null);
 
 /* ------------------------------------------------------------------ logout */
 // Revokes the refresh token. After a browser login it also ends the identity
 // provider's session; otherwise the next browser login would walk straight
-// back in without a prompt. A form login leaves nothing in the browser to
-// clear.
+// back in without a prompt. 
 export async function logout() {
   const session = await readSession();
   await saveSession(null);

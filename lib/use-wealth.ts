@@ -1,14 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as NativeApp } from '@capacitor/app';
-import {
-  isApiError,
-  request,
-  signIn,
-  SIGNED_OUT_EVENT,
-  withRetry,
-  type ApiError,
-} from '@/lib/api';
+import { isApiError, SIGNED_OUT_EVENT, withRetry, type ApiError } from '@/lib/api';
+import { currentStore } from '@/lib/store';
 import { goalLine } from '@/lib/goals';
 import type { Movement, Places } from '@/lib/movement';
 import * as nativeAuth from '@/lib/native-auth';
@@ -16,7 +10,6 @@ import { explainRecurring } from '@/lib/recurring';
 import { isNative } from '@/lib/platform';
 import {
   emptyDashboard,
-  normalizeDashboard,
   type Account,
   type AccountType,
   type AccountUpdate,
@@ -36,13 +29,16 @@ import {
   type Valuation,
 } from '@/lib/types';
 
-const at = (path: string, id: string) => `${path}/${encodeURIComponent(id)}`;
-
 // One account's valuations on or after `from` (yyyy-MM-dd), newest first.
 export const valuationsSince = (accountId: string, from: string) =>
-  request<Valuation[]>(
-    `${at('/accounts', accountId)}/valuations?from=${encodeURIComponent(from)}`,
-  );
+  currentStore().valuations(accountId, from);
+
+// Sends the browser to the web login, which brings it back to the page it was
+// on. Replaced by the PKCE login in the next step.
+function signIn() {
+  const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  window.location.assign(`/api/auth/login?next=${encodeURIComponent(here)}`);
+}
 
 // Figures every screen reads, derived once from the dashboard. Buckets and goals
 // arrive nested in their account; the flat lists keep the parent's id.
@@ -106,6 +102,7 @@ export type Resource = 'history' | 'recurring' | 'valuations';
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
 export function useWealth() {
+  const store = useMemo(() => currentStore(), []);
   const [me, setMe] = useState<Me | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [data, setData] = useState<Dashboard>(emptyDashboard);
@@ -151,9 +148,7 @@ export function useWealth() {
     const valued = accounts.filter((item) => item.marketValue != null);
     setValuationsLoading(true);
     const results = await Promise.allSettled(
-      valued.map((item) =>
-        request<Valuation[]>(`${at('/accounts', item.id)}/valuations`),
-      ),
+      valued.map((item) => store.valuations(item.id)),
     );
     setValuations(
       Object.fromEntries(
@@ -176,7 +171,7 @@ export function useWealth() {
   async function loadHistory() {
     const generation = ++historyGeneration.current;
     try {
-      const first = await request<TransactionPage>('/transactions?page=0');
+      const first = await store.transactions(0);
       if (generation !== historyGeneration.current) return;
       setTransactions(first.content);
       takePage(first);
@@ -200,9 +195,7 @@ export function useWealth() {
     setHistoryLoading(true);
     setHistoryMoreError('');
     try {
-      const result = await request<TransactionPage>(
-        `/transactions?page=${page}`,
-      );
+      const result = await store.transactions(page);
       if (generation !== historyGeneration.current) return;
       setTransactions((current) => {
         const seen = new Set(current.map((item) => item.transactionId));
@@ -224,8 +217,8 @@ export function useWealth() {
   async function loadRecurring() {
     try {
       const [items, waiting] = await Promise.all([
-        request<Recurring[]>('/v1/recurring'),
-        request<DueOccurrence[]>('/v1/recurring/due'),
+        store.recurring(),
+        store.dueOccurrences(),
       ]);
       setRecurring(items ?? []);
       setDue(waiting ?? []);
@@ -283,9 +276,9 @@ export function useWealth() {
       wanted.current.set(resource, (wanted.current.get(resource) ?? 1) - 1);
     };
   }, []);
-  // wealth-service reads the user from the token, so no request names them.
+  // wealth-service reads the user from the token, so nothing names them.
   async function refresh() {
-    takeDashboard(normalizeDashboard(await request<Dashboard>('/dashboard')));
+    takeDashboard(await store.dashboard());
     await loadInUse();
   }
   function forget() {
@@ -308,7 +301,7 @@ export function useWealth() {
   // Android, after either way in. Registering is idempotent; it is what the
   // web callback does on the server.
   async function enter(session: nativeAuth.NativeSession) {
-    const user = await request<{ id: string }>('/users/me', undefined, 'POST');
+    const user = await store.register();
     await nativeAuth.rememberUser(user.id);
     setMe({ userId: user.id, name: session.name, email: session.email });
     await refresh();
@@ -378,9 +371,7 @@ export function useWealth() {
           name: session.name,
           email: session.email,
         });
-        const dashboard = normalizeDashboard(
-          await request<Dashboard>('/dashboard'),
-        );
+        const dashboard = await store.dashboard();
         if (!current) return;
         takeDashboard(dashboard);
         void loadInUse();
@@ -399,6 +390,7 @@ export function useWealth() {
       current = false;
     };
     // Runs once on mount: load the signed-in user.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -477,40 +469,7 @@ export function useWealth() {
     buckets: summary.buckets,
     goals: summary.goals,
     places: summary.places,
-    // Android: the app's own form. Resolves the second-factor challenge when
-    // the account asks for one, true once in, false on failure.
-    async signInWithPassword(loginName: string, password: string) {
-      setBusy(true);
-      setError('');
-      try {
-        const step = await nativeAuth.signInWithPassword(loginName, password);
-        if (step.kind === 'otp') return step.challenge;
-        await enter(step.session);
-        return true;
-      } catch (e) {
-        setError((e as Error).message);
-        return false;
-      } finally {
-        setBusy(false);
-      }
-    },
-    async confirmCode(challenge: string, code: string) {
-      setBusy(true);
-      setError('');
-      try {
-        const step = await nativeAuth.confirmCode(challenge, code);
-        if (step.kind === 'otp') return step.challenge;
-        await enter(step.session);
-        return true;
-      } catch (e) {
-        setError((e as Error).message);
-        return false;
-      } finally {
-        setBusy(false);
-      }
-    },
-    // Android: the identity provider's pages in a browser sheet, for registering,
-    // recovering a password or using a passkey.
+    // Android: the identity provider's pages in a browser sheet.
     async signIn() {
       setError('');
       try {
@@ -544,15 +503,13 @@ export function useWealth() {
     // movement: it is sent again before the person hears of it.
     record: (movement: Movement) =>
       run(
-        () => withRetry(() => request('/transactions', movement)),
+        () => withRetry(() => store.createTransaction(movement)),
         'Movimento registado',
       ),
     reverse: (id: string) =>
       run(
         () =>
-          withRetry(() =>
-            request(`${at('/transactions', id)}/reversal`, undefined, 'POST'),
-          ),
+          withRetry(() => store.reverseTransaction(id)),
         'Movimento revertido',
         (e) =>
           e.status === 409 && !e.problem.detail
@@ -562,26 +519,22 @@ export function useWealth() {
     createAccount: (name: string, type: AccountType, amount: string) =>
       run(
         () =>
-          request('/accounts', {
-            name,
-            type,
-            currentAmount: amount || '0',
-          }),
+          store.createAccount({ name, type, currentAmount: amount || '0' }),
         'Conta criada',
       ),
     updateAccount: (id: string, body: AccountUpdate) =>
       run(
-        () => request(at('/accounts', id), body, 'PATCH'),
+        () => store.updateAccount(id, body),
         'Conta atualizada',
       ),
     async recordValuation(accountId: string, value: string, valuedAt: string) {
       setBusy(true);
       setError('');
       try {
-        const valuation = await request<Valuation>(
-          `${at('/accounts', accountId)}/valuations`,
-          { value, valuedAt },
-        );
+        const valuation = await store.createValuation(accountId, {
+          value,
+          valuedAt,
+        });
         setValuations((current) => ({
           ...current,
           [accountId]: [...(current[accountId] || []), valuation],
@@ -605,13 +558,13 @@ export function useWealth() {
     ) =>
       run(
         async () => {
-          const bucket = await request<{ id: string }>('/buckets', {
+          const bucket = await store.createBucket({
             accountId,
             name,
             currentAmount: amount || '0',
           });
           if (goal?.amount && bucket?.id)
-            await request('/goals', {
+            await store.createGoal({
               bucketId: bucket.id,
               goalAmount: goal.amount,
               goalObjective: goal.date || null,
@@ -631,11 +584,11 @@ export function useWealth() {
         async () => {
           if (accountId) {
             moving = true;
-            await request(at('/buckets', id), { accountId }, 'PATCH');
+            await store.updateBucket(id, { accountId });
             moving = false;
           }
           if (Object.keys(rest).length)
-            await request(at('/buckets', id), rest, 'PATCH');
+            await store.updateBucket(id, rest);
         },
         accountId ? 'Finalidade mudada de conta' : 'Finalidade atualizada',
         (e) => {
@@ -650,13 +603,13 @@ export function useWealth() {
     },
     archiveBucket: (id: string) =>
       run(
-        () => request(at('/buckets', id), undefined, 'DELETE'),
+        () => store.archiveBucket(id),
         'Finalidade arquivada',
       ),
     createGoal: (bucketId: string, amount: string, date: string) =>
       run(
         () =>
-          request('/goals', {
+          store.createGoal({
             bucketId,
             goalAmount: amount,
             goalObjective: date || null,
@@ -665,19 +618,19 @@ export function useWealth() {
       ),
     updateGoal: (id: string, body: GoalUpdate) =>
       run(
-        () => request(at('/goals', id), body, 'PATCH'),
+        () => store.updateGoal(id, body),
         'Objetivo atualizado',
       ),
     createRecurring: (body: RecurringInput) =>
-      runRecurring(() => request('/v1/recurring', body), 'Recorrente criado'),
+      runRecurring(() => store.createRecurring(body), 'Recorrente criado'),
     updateRecurring: (id: string, body: RecurringUpdate) =>
       runRecurring(
-        () => request(at('/v1/recurring', id), body, 'PATCH'),
+        () => store.updateRecurring(id, body),
         'Recorrente atualizado',
       ),
     deleteRecurring: (id: string) =>
       runRecurring(
-        () => request(at('/v1/recurring', id), undefined, 'DELETE'),
+        () => store.deleteRecurring(id),
         'Recorrente apagado',
       ),
     // Both act on the recurring's oldest waiting occurrence. Only "busy;
@@ -686,23 +639,17 @@ export function useWealth() {
     confirmDue: (id: string, body: ConfirmBody = {}) =>
       runRecurring(
         () =>
-          withRetry(() =>
-            request(
-              `${at('/v1/recurring', id)}/confirm`,
-              Object.keys(body).length ? body : undefined,
-              'POST',
-            ),
-          ),
+          withRetry(() => store.confirmOccurrence(id, body)),
         'Movimento registado',
       ),
     skipDue: (id: string) =>
       runRecurring(
-        () => request(`${at('/v1/recurring', id)}/skip`, undefined, 'POST'),
+        () => store.skipOccurrence(id),
         'Ocorrência saltada',
       ),
     deleteGoal: (id: string) =>
       run(
-        () => request(at('/goals', id), undefined, 'DELETE'),
+        () => store.deleteGoal(id),
         'Objetivo removido',
       ),
   };

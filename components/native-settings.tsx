@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { Alert, Switch } from '@/components/kit';
 import {
   allowNotifications,
@@ -11,7 +12,8 @@ import {
   syncReminders,
   type Reminders,
 } from '@/lib/notifications';
-import { apiUrl, pushAvailable, setApiUrl } from '@/lib/platform';
+import { pushAvailable } from '@/lib/platform';
+import { serverUrl, setServerUrl } from '@/lib/server';
 import type { Wealth } from '@/lib/use-wealth';
 
 const REMINDERS: { key: keyof Reminders; label: string; hint: string }[] = [
@@ -29,7 +31,7 @@ const REMINDERS: { key: keyof Reminders; label: string; hint: string }[] = [
 
 // Only in the Android app: server address, reminders and push.
 export function NativeSettings({ w }: { w: Wealth }) {
-  const [server, setServer] = useState(apiUrl);
+  const [server, setServer] = useState(serverUrl);
   const [reminders, setReminders] = useState(readReminders);
   const [token, setToken] = useState(storedPushToken);
   const [status, setStatus] = useState('');
@@ -113,16 +115,26 @@ export function NativeSettings({ w }: { w: Wealth }) {
           className="inline-form-row"
           onSubmit={(event) => {
             event.preventDefault();
-            setApiUrl(server);
-            setServer(apiUrl());
-            setStatus('Endereço guardado.');
-            if (w.data.userId) void w.reload();
+            setProblem('');
+            setStatus('');
+            const changed = server.trim() !== serverUrl();
+            setServerUrl(server)
+              .then(() => {
+                setServer(serverUrl());
+                setStatus(
+                  changed
+                    ? 'Endereço guardado. Entra outra vez neste servidor.'
+                    : 'Endereço guardado.',
+                );
+                if (changed) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+                else if (w.data.userId) void w.reload();
+              })
+              .catch((e: Error) => setProblem(e.message));
           }}
         >
           <input
             className="input"
             aria-label="Endereço do wealth-service"
-            type="url"
             inputMode="url"
             required
             value={server}

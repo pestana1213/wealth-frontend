@@ -1,0 +1,107 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createHttpStore } from '@/lib/store/http';
+
+function setup(answer?: unknown) {
+  const send = vi.fn(async () => answer);
+  return { send, store: createHttpStore(send as never) };
+}
+const movement = { transactionAmount: '5.00' } as never;
+
+describe('HttpStore', () => {
+  it('register', async () => {
+    const { send, store } = setup({ id: 'u' });
+    expect(await store.register()).toEqual({ id: 'u' });
+    expect(send).toHaveBeenCalledWith('/users/me', undefined, 'POST');
+  });
+  it('transactions', async () => {
+    const { send, store } = setup();
+    await store.transactions(2);
+    expect(send).toHaveBeenCalledWith('/transactions?page=2', undefined, 'GET');
+  });
+  it('createTransaction', async () => {
+    const { send, store } = setup();
+    await store.createTransaction(movement);
+    expect(send).toHaveBeenCalledWith('/transactions', movement, 'POST');
+  });
+  it('reverseTransaction', async () => {
+    const { send, store } = setup();
+    await store.reverseTransaction('a/b');
+    expect(send).toHaveBeenCalledWith('/transactions/a%2Fb/reversal', undefined, 'POST');
+  });
+  it('createAccount', async () => {
+    const { send, store } = setup();
+    const input = { name: 'N', type: 'CHECKING', currentAmount: '1' } as never;
+    await store.createAccount(input);
+    expect(send).toHaveBeenCalledWith('/accounts', input, 'POST');
+  });
+  it('updateAccount', async () => {
+    const { send, store } = setup();
+    await store.updateAccount('a', { name: 'x' } as never);
+    expect(send).toHaveBeenCalledWith('/accounts/a', { name: 'x' }, 'PATCH');
+  });
+  it('valuations with and without from', async () => {
+    const { send, store } = setup([]);
+    await store.valuations('acc', '2026-01-01');
+    expect(send).toHaveBeenLastCalledWith('/accounts/acc/valuations?from=2026-01-01', undefined, 'GET');
+    await store.valuations('acc');
+    expect(send).toHaveBeenLastCalledWith('/accounts/acc/valuations', undefined, 'GET');
+  });
+  it('createValuation', async () => {
+    const { send, store } = setup({});
+    await store.createValuation('acc', { value: '1', valuedAt: '2026-01-01' });
+    expect(send).toHaveBeenCalledWith('/accounts/acc/valuations', { value: '1', valuedAt: '2026-01-01' }, 'POST');
+  });
+  it('buckets', async () => {
+    const { send, store } = setup({ id: 'b' });
+    const input = { accountId: 'a', name: 'n', currentAmount: '0' };
+    await store.createBucket(input);
+    expect(send).toHaveBeenLastCalledWith('/buckets', input, 'POST');
+    await store.updateBucket('b', { name: 'x' } as never);
+    expect(send).toHaveBeenLastCalledWith('/buckets/b', { name: 'x' }, 'PATCH');
+    await store.archiveBucket('b');
+    expect(send).toHaveBeenLastCalledWith('/buckets/b', undefined, 'DELETE');
+  });
+  it('goals', async () => {
+    const { send, store } = setup();
+    const input = { bucketId: 'b', goalAmount: '9', goalObjective: null };
+    await store.createGoal(input);
+    expect(send).toHaveBeenLastCalledWith('/goals', input, 'POST');
+    await store.updateGoal('g', { goalAmount: '1' } as never);
+    expect(send).toHaveBeenLastCalledWith('/goals/g', { goalAmount: '1' }, 'PATCH');
+    await store.deleteGoal('g');
+    expect(send).toHaveBeenLastCalledWith('/goals/g', undefined, 'DELETE');
+  });
+  it('recurring', async () => {
+    const { send, store } = setup([]);
+    await store.recurring();
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring', undefined, 'GET');
+    await store.dueOccurrences();
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/due', undefined, 'GET');
+    await store.createRecurring({ a: 1 } as never);
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring', { a: 1 }, 'POST');
+    await store.updateRecurring('r', { a: 2 } as never);
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r', { a: 2 }, 'PATCH');
+    await store.deleteRecurring('r');
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r', undefined, 'DELETE');
+  });
+  it('occurrences', async () => {
+    const { send, store } = setup();
+    await store.confirmOccurrence('r', {});
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', undefined, 'POST');
+    await store.confirmOccurrence('r');
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', undefined, 'POST');
+    await store.confirmOccurrence('r', { occurredAt: '2026-12-01' });
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/confirm', { occurredAt: '2026-12-01' }, 'POST');
+    await store.skipOccurrence('r');
+    expect(send).toHaveBeenLastCalledWith('/v1/recurring/r/skip', undefined, 'POST');
+  });
+  it('dashboard is normalized', async () => {
+    const { send, store } = setup({
+      accounts: [{ id: 'a', currentAmount: 10, buckets: [{ id: 'b', currentAmount: 4 }] }],
+    });
+    const dashboard = await store.dashboard();
+    expect(send).toHaveBeenCalledWith('/dashboard', undefined, 'GET');
+    expect(dashboard.accounts[0].availableAmount).toBe(6);
+    expect(dashboard.accounts[0].buckets[0].goals).toEqual([]);
+  });
+});

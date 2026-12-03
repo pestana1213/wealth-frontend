@@ -1,5 +1,5 @@
 import { accessToken, forgetSession, SignedOut } from '@/lib/native-auth';
-import { apiUrl, isNative } from '@/lib/platform';
+import { serverUrl } from '@/lib/server';
 
 // Said when the server gives no detail of its own.
 const messages: Record<number, string> = {
@@ -76,63 +76,41 @@ async function problemOf(response: Response): Promise<Problem> {
   }
 }
 
-// The web build goes through the same-origin proxy; the Android app has no
-// server, so it calls wealth-service directly (CapacitorHttp avoids CORS).
-const endpoint = (path: string) =>
-  isNative() ? `${apiUrl()}${path}` : `/api/wealth${path}`;
-
-// Fired on Android when wealth-service refuses the token: the app shows the
-// login again instead of an error on every screen.
+// Fired when wealth-service refuses the token: the app shows the login again
+// instead of an error on every screen.
 export const SIGNED_OUT_EVENT = 'wealth:signed-out';
-
-// Sends the browser to the login, which brings it back to the page it was on.
-export function signIn() {
-  const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  window.location.assign(`/api/auth/login?next=${encodeURIComponent(here)}`);
-}
 
 export async function request<T>(
   path: string,
   body?: object,
   method = body ? 'POST' : 'GET',
 ): Promise<T> {
-  // The web proxy attaches the token from the session cookie; the Android
-  // build has no proxy, so it sends its own.
   const headers: Record<string, string> = body
     ? { 'Content-Type': 'application/json' }
     : {};
-  if (isNative()) {
-    try {
-      headers.Authorization = `Bearer ${await accessToken()}`;
-    } catch (error) {
-      if (error instanceof SignedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-      throw error;
-    }
+  try {
+    headers.Authorization = `Bearer ${await accessToken()}`;
+  } catch (error) {
+    if (error instanceof SignedOut) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    throw error;
   }
   let response: Response;
   try {
     response = await fetch(
-      endpoint(path),
+      `${serverUrl()}${path}`,
       body ? { method, headers, body: JSON.stringify(body) } : { method, headers },
     );
   } catch {
     throw new Error(
-      isNative()
-        ? `Não foi possível contactar ${apiUrl()}. Confirma o endereço nas definições.`
-        : messages[502],
+      `Não foi possível contactar ${serverUrl()}. Confirma o endereço e que o servidor aceita esta origem (CORS_ALLOWED_ORIGINS).`,
     );
   }
-  // No session, or one that expired beyond rescue. On the web the browser is
-  // sent to the login and comes back to the page it was on; on Android the
-  // stored tokens are dropped and the app shows its own login.
-  if (response.status === 401 && typeof window !== 'undefined') {
-    if (isNative()) {
-      await forgetSession();
-      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-      throw new SignedOut();
-    }
-    signIn();
-    throw new Error('A redirecionar para o início de sessão…');
+  // No session, or one that expired beyond rescue: the stored tokens are
+  // dropped and the app shows its login.
+  if (response.status === 401) {
+    await forgetSession();
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    throw new SignedOut();
   }
   if (!response.ok) throw new ApiError(response.status, await problemOf(response));
   // 204 No Content has no body to parse: archiving and deleting return nothing.

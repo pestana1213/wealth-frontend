@@ -2546,33 +2546,6 @@ input[type='date'].input {
   margin-top: 12px;
   color: var(--ink-2);
 }
-.login-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.password {
-  position: relative;
-  display: block;
-}
-.password .input {
-  padding-right: 52px;
-}
-.password .icon-btn {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-}
-.code-input {
-  height: 60px;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.4em;
-  text-align: center;
-}
 .login-more {
   align-self: center;
   text-align: center;
