@@ -23,7 +23,9 @@ Only the latest commit on `main` is supported.
 - On the web, the session (access token, refresh token and ID token) is kept
   in the browser's `localStorage` for this origin. The web asks for no
   `offline_access`: its refresh token lives only as long as the identity
-  provider's session. Anything that can run script on this origin could read
+  provider's session. Providers that issue a refresh token only with
+  `offline_access` give the web none, so there a web session ends when its
+  access token expires and the person signs in again. Anything that can run script on this origin could read
   the tokens, which is why the Content-Security-Policy below allows no inline
   or third-party script.
 - On Android, the session is kept in the app's private storage, with backups
@@ -31,7 +33,8 @@ Only the latest commit on `main` is supported.
 - A session is bound to the server it was opened for: changing the server
   address signs out first, so a token is never sent to another server.
 - Signing out revokes the refresh token and ends the identity provider's
-  session.
+  session. If the server has meanwhile moved to another identity provider,
+  nothing is sent to the new one: the session is only dropped locally.
 - The server address and the identity provider must use `https`; `http` is
   accepted only for `localhost` and `127.0.0.1`.
 

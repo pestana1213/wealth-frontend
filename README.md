@@ -25,7 +25,8 @@ Capacitor.
      every request to the API.
    - A public OpenID Connect client that uses PKCE, set in
      `OIDC_PUBLIC_CLIENT_ID`. The server publishes it, with its issuer, at
-     `GET /client-config`, and the app reads it from there. The local Keycloak
+     `GET /client-config`, and the app reads it from there each time it starts,
+     so a change there shows after a reload. The local Keycloak
      in the service's `compose.yaml` already has one, `wealth-web`, with a
      user `dev` / `dev`. With another provider, create the client with:
      - redirect URIs `<app origin>/callback` (web) and
@@ -77,7 +78,9 @@ docker run --rm -p 3000:8080 \
 it to the origins the app talks to, separated by spaces: your wealth-service
 and your identity provider (the origin of its issuer). It becomes the
 `connect-src` of the Content-Security-Policy, so the browser blocks requests to
-any other origin. For the local setup of the service's Quickstart:
+any other origin. Never put `*` (or a bare `https:`) in it: that would let a
+script injected into the page send the tokens anywhere. For the local setup of
+the service's Quickstart:
 
 ```bash
 docker run --rm -p 3000:8080 \
