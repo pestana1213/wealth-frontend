@@ -1,0 +1,170 @@
+{
+  "name": "ledger: a bucket cannot go below zero, and a malformed movement changes nothing",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    { "call": "createAccount", "args": [{ "name": "Other" }] },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Car",
+          "currentAmount": "20.00"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "fromBucketId": "@bucket:Car", "transactionAmount": "30.00" }],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Car",
+          "toAccountId": "@account:Other",
+          "transactionAmount": "25.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Car",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "20.01"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "transactionAmount": "1.00" }],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "fromBucketId": "@bucket:Car",
+          "transactionAmount": "1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "occurredAt": "@today+1"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "toAccountId": "@account:Main", "transactionAmount": "0.00" }],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        { "toAccountId": "@account:Main", "transactionAmount": "1.001" }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "FOOD"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "0190a1b2-0000-7000-8000-000000000000",
+          "transactionAmount": "1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toBucketId": "0190a1b2-0000-7000-8000-000000000000",
+          "transactionAmount": "1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": { "content": [], "totalElements": 0 }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 20,
+    "availableAmount": 80,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 20,
+        "availableAmount": 80,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 20,
+            "goals": []
+          }
+        ]
+      },
+      {
+        "id": "@account:Other",
+        "name": "Other",
+        "currentAmount": 0,
+        "allocatedAmount": 0,
+        "availableAmount": 0,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

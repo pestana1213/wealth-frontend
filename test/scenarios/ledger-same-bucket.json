@@ -1,0 +1,62 @@
+{
+  "name": "ledger: a bucket to itself is refused as the same origin and destination",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Car",
+          "currentAmount": "50.00"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Car",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "10.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": { "content": [], "totalElements": 0, "totalPages": 0 }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 50,
+    "availableAmount": 50,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 50,
+        "availableAmount": 50,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 50,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

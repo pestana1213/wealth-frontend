@@ -1,0 +1,96 @@
+{
+  "name": "ledger: an expense lowers its account, below zero if need be, and its bucket",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "50.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Food",
+          "currentAmount": "30.00"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "80.00",
+          "occurredAt": "@today-1"
+        }
+      ],
+      "as": "Rent"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        { "fromBucketId": "@bucket:Food", "transactionAmount": "10.00" }
+      ],
+      "as": "Lunch"
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Lunch",
+            "source": {
+              "id": "@bucket:Food",
+              "name": "Food",
+              "type": "BUCKET"
+            },
+            "destination": null,
+            "transactionAmount": 10,
+            "type": "EXPENSE",
+            "occurredAt": "@today"
+          },
+          {
+            "transactionId": "@transaction:Rent",
+            "source": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "destination": null,
+            "transactionAmount": 80,
+            "type": "EXPENSE",
+            "occurredAt": "@today-1"
+          }
+        ]
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": -40,
+    "allocatedAmount": 20,
+    "availableAmount": -60,
+    "marketAmount": -40,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": -40,
+        "allocatedAmount": 20,
+        "availableAmount": -60,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Food",
+            "name": "Food",
+            "currentAmount": 20,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}
