@@ -1,3 +1,4 @@
+import { locale, t } from '@/lib/i18n';
 import type { Transaction } from '@/lib/types';
 
 /**
@@ -22,13 +23,13 @@ export function dayLabel(iso: string): string {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const days = Math.round((now.getTime() - date.getTime()) / 86400000);
-  if (days === 0) return 'Hoje';
-  if (days === 1) return 'Ontem';
+  if (days === 0) return t().history.today;
+  if (days === 1) return t().history.yesterday;
   if (days > 1 && days < 7) {
-    const weekday = date.toLocaleDateString('pt-PT', { weekday: 'long' });
+    const weekday = date.toLocaleDateString(locale(), { weekday: 'long' });
     return weekday.charAt(0).toUpperCase() + weekday.slice(1);
   }
-  return date.toLocaleDateString('pt-PT', {
+  return date.toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
