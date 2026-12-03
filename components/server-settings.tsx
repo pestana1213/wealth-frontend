@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { Alert } from '@/components/kit';
+import { t } from '@/lib/i18n';
 import { serverUrl, setServerUrl } from '@/lib/server';
 import type { Wealth } from '@/lib/use-wealth';
 
@@ -14,7 +15,7 @@ export function ServerSettings({ w }: { w: Wealth }) {
 
   return (
     <section className="block">
-      <h3>Servidor</h3>
+      <h3>{t().settings.server}</h3>
       <form
         className="inline-form-row"
         onSubmit={(event) => {
@@ -26,8 +27,8 @@ export function ServerSettings({ w }: { w: Wealth }) {
               setServer(serverUrl());
               setStatus(
                 changed
-                  ? 'Endereço guardado. Entra outra vez neste servidor.'
-                  : 'Endereço guardado.',
+                  ? t().settings.addressSavedSignIn
+                  : t().settings.addressSaved,
               );
               if (changed) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
               else if (w.data.userId) void w.reload();
@@ -37,12 +38,10 @@ export function ServerSettings({ w }: { w: Wealth }) {
       >
         <ServerInput value={server} onChange={setServer} />
         <button type="submit" className="btn ghost">
-          Guardar
+          {t().common.save}
         </button>
       </form>
-      <small className="field-hint">
-        Tem de ser HTTPS: cada pedido leva o teu token de sessão.
-      </small>
+      <small className="field-hint">{t().settings.httpsHint}</small>
       {status && <small className="field-hint in">{status}</small>}
       {problem && <Alert>{problem}</Alert>}
     </section>
@@ -59,7 +58,7 @@ export function ServerInput({
   return (
     <input
       className="input"
-      aria-label="Endereço do wealth-service"
+      aria-label={t().settings.serverAddress}
       inputMode="url"
       autoCapitalize="none"
       autoCorrect="off"

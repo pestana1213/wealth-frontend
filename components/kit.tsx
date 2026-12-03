@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { moneyParts } from '@/lib/format';
+import { amountForInput, moneyParts } from '@/lib/format';
+import { t } from '@/lib/i18n';
 
 /* ------------------------------------------------------------------ Sheet
    A bottom sheet on a native <dialog>: the browser gives focus trapping, the
@@ -111,7 +112,7 @@ export function Sheet({
             <button
               type="button"
               className="icon-btn"
-              aria-label="Fechar"
+              aria-label={t().common.close}
               disabled={locked}
               onClick={close}
               onPointerDown={(event) => event.stopPropagation()}
@@ -281,7 +282,7 @@ export function AmountInput({
   value,
   onChange,
   focusOnMount,
-  label = 'Montante',
+  label = t().common.amount,
   name,
 }: {
   value: string;
@@ -306,7 +307,7 @@ export function AmountInput({
           name={name}
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder={amountForInput(0)}
           value={value}
           onChange={(event) =>
             onChange(event.target.value.replace(/[^\d.,\s]/g, ''))
@@ -403,7 +404,7 @@ export function Empty({
 // Rows standing in for a list that is on its way.
 export function SkeletonList({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="card list" aria-busy="true" aria-label="A carregar">
+    <div className="card list" aria-busy="true" aria-label={t().common.loading}>
       {Array.from({ length: rows }, (_, index) => (
         <div key={index} className="skeleton row" />
       ))}

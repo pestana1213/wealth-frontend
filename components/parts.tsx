@@ -52,7 +52,7 @@ export const noteOf = (item: Transaction) =>
   item.reversalOf ? '' : (item.description ?? '');
 
 export function movementTitle(item: Transaction, accountOf: AccountOf) {
-  if (item.reversalOf) return 'Reversão';
+  if (item.reversalOf) return t().parts.reversal;
   if (item.description) return item.description;
   const category = categoryLabel(item.category);
   if (item.type === 'EXPENSE' && category !== t().categories.OTHER)
@@ -62,7 +62,7 @@ export function movementTitle(item: Transaction, accountOf: AccountOf) {
 
 export function movementRoute(item: Transaction) {
   const ends = [item.source?.name, item.destination?.name].filter(Boolean);
-  return ends.length ? ends.join(' → ') : 'Sem origem ou destino';
+  return ends.length ? ends.join(' → ') : t().common.noRoute;
 }
 
 export function TxRow({
@@ -90,7 +90,7 @@ export function TxRow({
       <span className="tx-text">
         <b>{movementTitle(item, accountOf)}</b>
         <small>
-          {status === 'reversed' ? 'Revertido · ' : ''}
+          {status === 'reversed' ? t().parts.reversed : ''}
           {movementRoute(item)}
         </small>
       </span>
@@ -194,7 +194,7 @@ export function AccountRow({
           {investing ? (
             <em className={gain < 0 ? 'out' : 'in'}>{signed(gain)}</em>
           ) : (
-            `${share.toFixed(0)}% do total`
+            t().parts.ofTotal(share.toFixed(0))
           )}
         </small>
       </span>
@@ -229,19 +229,18 @@ export function AccountSplit({
       )}
       <dl>
         <div>
-          <dt>Alocado</dt>
+          <dt>{t().parts.allocated}</dt>
           <dd>{money(account.allocatedAmount)}</dd>
         </div>
         <div className={short ? 'short' : undefined}>
-          <dt>{short ? 'Alocado a mais' : 'Por alocar'}</dt>
+          <dt>{short ? t().parts.overAllocated : t().parts.unallocated}</dt>
           <dd>{money(short ? -free : free)}</dd>
         </div>
       </dl>
       {short && (
         <p className="warn-note">
           <AlertTriangle aria-hidden="true" />
-          As finalidades desta conta somam mais {money(-free)} do que o saldo.
-          Retira de uma finalidade ou regista o dinheiro em falta.
+          {t().parts.accountShort(money(-free))}
         </p>
       )}
     </div>
@@ -283,7 +282,9 @@ export function BucketRow({
         </span>
         <span className="card-row-amount">
           <Money value={balance} />
-          {line.target > 0 && <small>de {money(line.target)}</small>}
+          {line.target > 0 && (
+            <small>{t().bucketSheet.of(money(line.target))}</small>
+          )}
         </span>
         <ChevronRight className="chev" />
       </button>
@@ -318,7 +319,7 @@ export function GoalStages({
               <small>
                 {goal.goalObjective
                   ? monthYear(goal.goalObjective)
-                  : 'sem data'}
+                  : t().common.noDate}
               </small>
             </span>
             <span className="goal-track" aria-hidden="true">
@@ -366,7 +367,7 @@ export function GoalCard({
       <Money value={balance} />
       <small>
         {account ? `${account} · ` : ''}
-        {line.target ? line.text : 'Sem objetivo'}
+        {line.target ? line.text : t().goals.noGoal}
       </small>
       <span className="goal-track milestones" aria-hidden="true">
         <span style={{ width: `${Math.min(100, percent(balance, top))}%` }} />
@@ -384,7 +385,7 @@ export function GoalCard({
 
 export const UNALLOCATED_SEGMENT = (amount: number): Segment => ({
   id: 'por-alocar',
-  name: 'Por alocar',
+  name: t().parts.unallocated,
   amount: Math.max(0, amount),
   color: OVERFLOW,
   hatched: true,

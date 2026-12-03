@@ -53,6 +53,7 @@ import {
   signOf,
 } from '@/components/recurring';
 import {
+  amountForInput,
   day,
   initial,
   money,
@@ -95,7 +96,7 @@ import {
   type DueGroup,
   type Schedule,
 } from '@/lib/recurring';
-import { t } from '@/lib/i18n';
+import { locale, t } from '@/lib/i18n';
 import { isNative } from '@/lib/platform';
 import type { Theme } from '@/lib/theme';
 import {
@@ -135,24 +136,7 @@ type FlowProps = { w: Wealth; open: Open; close: () => void };
 
 // Entry points into the movement form. They only point it somewhere: the type
 // of what is saved follows from the sides chosen.
-const PRESET_INFO: Record<Preset, { title: string; hint: string }> = {
-  INCOME: {
-    title: 'Entrada',
-    hint: 'Dinheiro novo: salário, reembolso, juros.',
-  },
-  EXPENSE: {
-    title: 'Saída',
-    hint: 'Dinheiro que gastaste ou saiu.',
-  },
-  TRANSFER: {
-    title: 'Transferir',
-    hint: 'Entre contas, ou para uma finalidade noutra conta.',
-  },
-  ALLOCATE: {
-    title: 'Alocar',
-    hint: 'Dar um destino ao dinheiro, sem sair da conta.',
-  },
-};
+const PRESETS: Preset[] = ['INCOME', 'EXPENSE', 'TRANSFER', 'ALLOCATE'];
 const PRESET_EFFECT = {
   INCOME: 'INCOME',
   EXPENSE: 'EXPENSE',
@@ -188,56 +172,51 @@ export function sheetTitle(
   title: string;
   subtitle?: string;
 } {
+  const say = t().sheets;
   switch (state.kind) {
     case 'quick':
-      return { title: 'O que queres fazer?' };
+      return { title: say.quick };
     case 'movement':
       return state.repeat
-        ? { title: 'Novo recorrente', subtitle: 'Um movimento que se repete.' }
-        : { title: 'Registar movimento' };
+        ? { title: t().common.newRecurring, subtitle: say.newRecurringHint }
+        : { title: t().common.recordTransaction };
     case 'recurring':
       return {
         title:
           w.recurring.find((item) => item.id === state.id)?.name ??
-          'Recorrente',
-        subtitle: 'Recorrente',
+          say.recurring,
+        subtitle: say.recurringSubtitle,
       };
     case 'due':
       return {
         title:
           w.due.find((item) => item.recurringId === state.id)?.name ??
-          'Recorrente',
-        subtitle: 'Por confirmar',
+          say.recurring,
+        subtitle: say.due,
       };
     case 'account':
       return {
-        title: accountName(w, state.id) || 'Conta',
-        subtitle: 'Conta',
+        title: accountName(w, state.id) || say.account,
+        subtitle: say.account,
       };
     case 'bucket': {
       const bucket = w.buckets.find((item) => item.id === state.id);
       const account = bucket ? accountName(w, bucket.accountId) : '';
       return {
-        title: bucket?.name ?? 'Finalidade',
-        subtitle: account ? `Finalidade em ${account}` : 'Finalidade',
+        title: bucket?.name ?? say.bucket,
+        subtitle: account ? t().common.bucketIn(account) : say.bucket,
       };
     }
     case 'transaction':
-      return { title: 'Movimento' };
+      return { title: say.transaction };
     case 'new-account':
-      return {
-        title: 'Nova conta',
-        subtitle: 'Um sítio onde tens dinheiro.',
-      };
+      return { title: say.newAccount, subtitle: say.newAccountHint };
     case 'new-bucket':
-      return {
-        title: 'Nova finalidade',
-        subtitle: 'Um destino para parte do dinheiro de uma conta.',
-      };
+      return { title: say.newBucket, subtitle: say.newBucketHint };
     case 'new-goal':
-      return { title: 'Novo objetivo', subtitle: 'Quanto queres juntar.' };
+      return { title: say.newGoal, subtitle: say.newGoalHint };
     case 'settings':
-      return { title: 'Definições' };
+      return { title: say.settings };
   }
 }
 
@@ -267,8 +246,8 @@ export function QuickAdd({ w, open }: FlowProps) {
   return (
     <div className="quick-sheet">
       <div className="tiles">
-        {(Object.keys(PRESET_INFO) as Preset[]).map((preset) => {
-          const info = PRESET_INFO[preset];
+        {PRESETS.map((preset) => {
+          const info = t().presets[preset];
           const blocked = blocker(preset, w.places);
           return (
             <button
@@ -287,31 +266,31 @@ export function QuickAdd({ w, open }: FlowProps) {
           );
         })}
       </div>
-      <p className="sheet-section-label">Criar</p>
+      <p className="sheet-section-label">{t().quickAdd.create}</p>
       <div className="create-list">
         <button type="button" onClick={() => open({ kind: 'new-account' })}>
-          <Landmark /> Conta
+          <Landmark /> {t().quickAdd.account}
         </button>
         <button
           type="button"
           disabled={!w.data.accounts.length}
           onClick={() => open({ kind: 'new-bucket' })}
         >
-          <PieChart /> Finalidade
+          <PieChart /> {t().quickAdd.bucket}
         </button>
         <button
           type="button"
           disabled={!w.buckets.length}
           onClick={() => open({ kind: 'new-goal' })}
         >
-          <Target /> Objetivo
+          <Target /> {t().quickAdd.goal}
         </button>
         <button
           type="button"
           disabled={!w.data.accounts.length}
           onClick={() => open({ kind: 'movement', repeat: true })}
         >
-          <Repeat /> Recorrente
+          <Repeat /> {t().quickAdd.recurring}
         </button>
       </div>
     </div>
@@ -351,7 +330,7 @@ function SidePicker({
       <div className="chips">
         {chip({
           id: OUTSIDE,
-          label: 'Fora',
+          label: t().common.outside,
           sub: outside,
           color: OVERFLOW,
           hatched: true,
@@ -404,7 +383,7 @@ export function MovementFlow({
     ...start,
   }));
   const [raw, setRaw] = useState(
-    start.amount ? start.amount.replace('.', ',') : '',
+    start.amount ? amountForInput(start.amount) : '',
   );
   const [dateMode, setDateMode] = useState<'today' | 'yesterday' | 'other'>(
     'today',
@@ -423,7 +402,7 @@ export function MovementFlow({
   const effect = effectOf(full, places);
   const todo =
     missing(full, places, { later: repeating }) ||
-    (repeating && !name.trim() ? 'Dá um nome ao recorrente' : '');
+    (repeating && !name.trim() ? t().common.nameRecurring : '');
   const sentence = outline(full, places);
   const needsAccount =
     !places.accounts.length ||
@@ -459,7 +438,8 @@ export function MovementFlow({
               open({ kind: needsAccount ? 'new-account' : 'new-bucket' })
             }
           >
-            <Plus /> {needsAccount ? 'Adicionar conta' : 'Criar finalidade'}
+            <Plus />{' '}
+            {needsAccount ? t().common.addAccount : t().common.createBucket}
           </button>
         </div>
       </div>
@@ -477,15 +457,15 @@ export function MovementFlow({
             <EffectIcon effect={effect} /> {t().effects[effect]}
           </>
         ) : (
-          'O tipo segue a origem e o destino'
+          t().movementForm.typeFollows
         )}
       </p>
       <AmountInput value={raw} onChange={setRaw} focusOnMount={!start.amount} />
 
       <SidePicker
         w={w}
-        label="De"
-        outside="Dinheiro novo"
+        label={t().common.from}
+        outside={t().common.newMoney}
         value={draft.from}
         exclude=""
         onChange={(from) =>
@@ -494,8 +474,8 @@ export function MovementFlow({
       />
       <SidePicker
         w={w}
-        label="Para"
-        outside="Gasto"
+        label={t().common.to}
+        outside={t().common.spent}
         value={draft.to}
         exclude={draft.from}
         onChange={(to) => patch({ to })}
@@ -503,8 +483,8 @@ export function MovementFlow({
 
       <div className="toggle-row">
         <span>
-          <b id="movement-repeat">Repetir</b>
-          <small>Renda, salário, subscrições.</small>
+          <b id="movement-repeat">{t().movementForm.repeat}</b>
+          <small>{t().movementForm.repeatHint}</small>
         </span>
         <Switch
           labelledBy="movement-repeat"
@@ -515,12 +495,12 @@ export function MovementFlow({
 
       {repeating ? (
         <div className="nested">
-          <Field label="Nome">
+          <Field label={t().common.name}>
             <input
               className="input"
               required
               maxLength={255}
-              placeholder="Ex.: Renda, Salário, Netflix"
+              placeholder={t().movementForm.namePlaceholder}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -529,13 +509,13 @@ export function MovementFlow({
         </div>
       ) : (
         <div className="field">
-          <span className="field-label">Quando?</span>
+          <span className="field-label">{t().movementForm.when}</span>
           <div className="chips">
             {(
               [
-                ['today', 'Hoje'],
-                ['yesterday', 'Ontem'],
-                ['other', 'Outro dia'],
+                ['today', t().common.today],
+                ['yesterday', t().common.yesterday],
+                ['other', t().common.otherDay],
               ] as const
             ).map(([mode, label]) => (
               <button
@@ -557,7 +537,7 @@ export function MovementFlow({
             <input
               type="date"
               className="input"
-              aria-label="Data do movimento"
+              aria-label={t().common.transactionDate}
               required
               max={today()}
               value={draft.occurredAt}
@@ -570,18 +550,18 @@ export function MovementFlow({
       {more ? (
         <>
           {!repeating && (
-            <Field label="Nota">
+            <Field label={t().common.note}>
               <input
                 className="input"
                 maxLength={255}
-                placeholder="Ex.: Salário de outubro"
+                placeholder={t().movementForm.notePlaceholder}
                 value={draft.description}
                 onChange={(event) => patch({ description: event.target.value })}
               />
             </Field>
           )}
           <Chips
-            label="Categoria"
+            label={t().common.category}
             options={categoryChips()}
             value={draft.category}
             onChange={(category) => patch({ category })}
@@ -593,15 +573,19 @@ export function MovementFlow({
           className="text-btn"
           onClick={() => setMore(true)}
         >
-          <Plus /> {repeating ? 'Categoria' : 'Nota e categoria'}
+          <Plus />{' '}
+          {repeating ? t().common.category : t().movementForm.noteAndCategory}
         </button>
       )}
 
-      <p className="preview">
+      <p className="preview" data-label={t().movementForm.whatHappens}>
         {repeating && effect
-          ? `${scheduleText(schedule)}, a partir de ${shortDay(schedule.startsOn)}${
-              schedule.endsOn ? ` até ${shortDay(schedule.endsOn)}` : ''
-            }: ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`
+          ? t().movementForm.repeatPreview(
+              scheduleText(schedule),
+              shortDay(schedule.startsOn),
+              schedule.endsOn ? shortDay(schedule.endsOn) : '',
+              `${sentence.charAt(0).toLowerCase()}${sentence.slice(1)}`,
+            )
           : sentence}
       </p>
       {w.error && <Alert>{w.error}</Alert>}
@@ -612,8 +596,9 @@ export function MovementFlow({
           disabled={w.busy || Boolean(todo)}
         >
           {w.busy
-            ? 'A guardar…'
-            : todo || (repeating ? 'Criar recorrente' : 'Guardar')}
+            ? t().common.saving
+            : todo ||
+              (repeating ? t().common.createRecurring : t().common.save)}
         </button>
       </Footer>
     </form>
@@ -631,18 +616,18 @@ export function NewAccount({ w, close }: FlowProps) {
   }
   return (
     <form className="flow" onSubmit={submit}>
-      <Field label="Nome">
+      <Field label={t().common.name}>
         <input
           className="input"
           required
           maxLength={255}
-          placeholder="Ex.: Banco, Corretora, Mealheiro"
+          placeholder={t().newAccount.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
       <div className="field">
-        <span className="field-label">Tipo</span>
+        <span className="field-label">{t().common.type}</span>
         <div className="tiles two">
           {ACCOUNT_TYPES.map((value) => (
             <button
@@ -661,10 +646,12 @@ export function NewAccount({ w, close }: FlowProps) {
           ))}
         </div>
       </div>
-      <AmountInput label="Quanto tem hoje?" value={raw} onChange={setRaw} />
-      <p className="field-hint">
-        É dinheiro que já tens: não conta como entrada. Podes deixar a zero.
-      </p>
+      <AmountInput
+        label={t().newAccount.howMuch}
+        value={raw}
+        onChange={setRaw}
+      />
+      <p className="field-hint">{t().newAccount.alreadyYours}</p>
       {w.error && <Alert>{w.error}</Alert>}
       <Footer>
         <button
@@ -672,7 +659,7 @@ export function NewAccount({ w, close }: FlowProps) {
           className="btn primary wide"
           disabled={w.busy || !name.trim()}
         >
-          {w.busy ? 'A criar…' : 'Criar conta'}
+          {w.busy ? t().common.creating : t().newAccount.create}
         </button>
       </Footer>
     </form>
@@ -680,8 +667,6 @@ export function NewAccount({ w, close }: FlowProps) {
 }
 
 /* ================================================================== New purpose */
-const SUGGESTIONS = ['Emergência', 'Casa', 'Férias', 'Carro', 'Reforma'];
-
 export function NewBucket({
   w,
   open,
@@ -718,51 +703,50 @@ export function NewBucket({
     return (
       <div className="flow">
         <div className="blocked">
-          <p>
-            Uma finalidade é parte do dinheiro de uma conta. Adiciona primeiro
-            uma conta.
-          </p>
+          <p>{t().newBucket.needsAccount}</p>
           <button
             type="button"
             className="btn primary"
             onClick={() => open({ kind: 'new-account' })}
           >
-            <Plus /> Adicionar conta
+            <Plus /> {t().common.addAccount}
           </button>
         </div>
       </div>
     );
   return (
     <form className="flow" onSubmit={submit}>
-      <Field label="Nome">
+      <Field label={t().common.name}>
         <input
           className="input"
           required
           maxLength={255}
-          placeholder="Ex.: Emergência"
+          placeholder={t().newBucket.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
       <div className="chips suggestions">
-        {SUGGESTIONS.filter((item) => !taken.has(item)).map((item) => (
-          <button
-            key={item}
-            type="button"
-            className="chip small"
-            aria-pressed={name === item}
-            onClick={() => setName(item)}
-          >
-            {item}
-          </button>
-        ))}
+        {t()
+          .newBucket.suggestions.filter((item) => !taken.has(item))
+          .map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="chip small"
+              aria-pressed={name === item}
+              onClick={() => setName(item)}
+            >
+              {item}
+            </button>
+          ))}
       </div>
       <Chips
-        label="Em que conta está o dinheiro?"
+        label={t().newBucket.whichAccount}
         options={accounts.map((item, index) => ({
           id: item.id,
           label: item.name,
-          sub: `${money(item.availableAmount)} por alocar`,
+          sub: t().common.toAllocate(money(item.availableAmount)),
           color: placeColor(index),
         }))}
         value={accountId}
@@ -770,23 +754,26 @@ export function NewBucket({
       />
       {account && (
         <>
-          <AmountInput label="Quanto já tem?" value={raw} onChange={setRaw} />
+          <AmountInput
+            label={t().newBucket.howMuch}
+            value={raw}
+            onChange={setRaw}
+          />
           {over > 0 ? (
             <p className="field-hint warn">
-              <AlertTriangle aria-hidden="true" /> Fica alocado a mais{' '}
-              {money(over)} em {account.name}: as finalidades vão somar mais do
-              que o saldo. É permitido, mas fica assinalado.
+              <AlertTriangle aria-hidden="true" />{' '}
+              {t().newBucket.overAllocates(money(over), account.name)}
             </p>
           ) : (
             <p className="field-hint">
-              Sai do que está por alocar em {account.name} ({money(free)}).{' '}
+              {t().newBucket.comesFrom(account.name, money(free))}{' '}
               {free > 0 && (
                 <button
                   type="button"
                   className="text-btn inline"
-                  onClick={() => setRaw(free.toFixed(2).replace('.', ','))}
+                  onClick={() => setRaw(amountForInput(free))}
                 >
-                  Usar tudo
+                  {t().newBucket.useAll}
                 </button>
               )}
             </p>
@@ -795,8 +782,8 @@ export function NewBucket({
       )}
       <div className="toggle-row">
         <span>
-          <b id="bucket-goal-toggle">Definir um objetivo</b>
-          <small>Acompanha quanto falta e até quando.</small>
+          <b id="bucket-goal-toggle">{t().newBucket.setGoal}</b>
+          <small>{t().newBucket.setGoalHint}</small>
         </span>
         <Switch
           labelledBy="bucket-goal-toggle"
@@ -807,11 +794,11 @@ export function NewBucket({
       {goal && (
         <div className="nested">
           <AmountInput
-            label="Quero juntar"
+            label={t().common.wantToSave}
             value={goalRaw}
             onChange={setGoalRaw}
           />
-          <Field label="Até quando (opcional)">
+          <Field label={t().common.byWhenOptional}>
             <input
               type="date"
               className="input"
@@ -835,10 +822,10 @@ export function NewBucket({
           }
         >
           {w.busy
-            ? 'A criar…'
+            ? t().common.creating
             : accountId
-              ? 'Criar finalidade'
-              : 'Escolhe a conta'}
+              ? t().common.createBucket
+              : t().newBucket.chooseAccount}
         </button>
       </Footer>
     </form>
@@ -862,19 +849,19 @@ export function NewGoal({
     <form className="flow" onSubmit={submit}>
       {!bucketId && (
         <Chips
-          label="Para que finalidade?"
+          label={t().newGoal.whichBucket}
           options={bucketChips(w)}
           value={bucket}
           onChange={setBucket}
         />
       )}
       <AmountInput
-        label="Quero juntar"
+        label={t().common.wantToSave}
         value={raw}
         onChange={setRaw}
         focusOnMount={Boolean(bucketId)}
       />
-      <Field label="Até quando (opcional)">
+      <Field label={t().common.byWhenOptional}>
         <input
           type="date"
           className="input"
@@ -883,10 +870,7 @@ export function NewGoal({
           onChange={(event) => setDate(event.target.value)}
         />
       </Field>
-      <p className="field-hint">
-        O progresso conta o saldo da finalidade. Para o aumentares, aloca-lhe
-        dinheiro.
-      </p>
+      <p className="field-hint">{t().newGoal.hint}</p>
       {w.error && <Alert>{w.error}</Alert>}
       <Footer>
         <button
@@ -894,7 +878,7 @@ export function NewGoal({
           className="btn primary wide"
           disabled={w.busy || !bucket || !parseAmount(raw)}
         >
-          {w.busy ? 'A guardar…' : 'Criar objetivo'}
+          {w.busy ? t().common.saving : t().newGoal.create}
         </button>
       </Footer>
     </form>
@@ -911,7 +895,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
   const [raw, setRaw] = useState('');
   const [date, setDate] = useState(today());
   const [tracking, setTracking] = useState(false);
-  if (!account) return <p className="footnote">Esta conta já não existe.</p>;
+  if (!account) return <p className="footnote">{t().accountSheet.gone}</p>;
   const valuations = w.valuations[account.id] || [];
   const sorted = [...valuations].sort((a, b) =>
     b.valuedAt.localeCompare(a.valuedAt),
@@ -947,13 +931,15 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
           className="detail-figure"
         />
         <p>
-          {latest ? `Valor a ${day(latest.valuedAt)}` : 'Saldo registado'}
+          {latest
+            ? t().accountSheet.valueOn(day(latest.valuedAt))
+            : t().accountSheet.recordedBalance}
           {latest && (
             <em className={gain < 0 ? 'out' : 'in'}>
               {' '}
               {signed(gain)}
               {invested
-                ? ` (${Math.abs(percent(gain, invested)).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}%)`
+                ? ` (${Math.abs(percent(gain, invested)).toLocaleString(locale(), { maximumFractionDigits: 1 })}%)`
                 : ''}
             </em>
           )}
@@ -969,7 +955,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             })
           }
         >
-          <ArrowDownLeft /> Entrada
+          <ArrowDownLeft /> {t().presets.INCOME.title}
         </button>
         <button
           type="button"
@@ -980,7 +966,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             })
           }
         >
-          <ArrowUpRight /> Saída
+          <ArrowUpRight /> {t().presets.EXPENSE.title}
         </button>
         <button
           type="button"
@@ -992,19 +978,19 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             })
           }
         >
-          <ArrowLeftRight /> Transferir
+          <ArrowLeftRight /> {t().presets.TRANSFER.title}
         </button>
       </div>
 
       <section className="block">
         <div className="block-head">
-          <h3>Finalidades</h3>
+          <h3>{t().tabs.finalidades}</h3>
           <button
             type="button"
             className="text-btn"
             onClick={() => open({ kind: 'new-bucket', accountId: account.id })}
           >
-            <Plus /> Nova
+            <Plus /> {t().accountSheet.newBucket}
           </button>
         </div>
         {account.buckets.length ? (
@@ -1035,9 +1021,9 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               <PieChart />
             </span>
             <span>
-              <b>Dar um destino a parte deste dinheiro</b>
+              <b>{t().accountSheet.givePurpose}</b>
               <small>
-                Os {money(account.currentAmount)} estão todos por alocar.
+                {t().accountSheet.allUnallocated(money(account.currentAmount))}
               </small>
             </span>
           </button>
@@ -1046,7 +1032,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
 
       {investing || tracking ? (
         <section className="block">
-          <h3>Valor de mercado</h3>
+          <h3>{t().accountSheet.marketValue}</h3>
           {w.valuationsLoading && !valuations.length ? (
             <div className="skeleton chart" />
           ) : (
@@ -1058,7 +1044,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
           )}
           <form className="inline-form" onSubmit={record}>
             <AmountInput
-              label="Quanto vale hoje?"
+              label={t().accountSheet.worthToday}
               value={raw}
               onChange={setRaw}
               focusOnMount={tracking}
@@ -1067,7 +1053,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               <input
                 type="date"
                 className="input"
-                aria-label="Data do valor"
+                aria-label={t().accountSheet.valueDate}
                 required
                 max={today()}
                 value={date}
@@ -1078,16 +1064,14 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
                 className="btn primary"
                 disabled={w.busy || !raw.trim()}
               >
-                Registar
+                {t().accountSheet.record}
               </button>
             </div>
-            <small className="field-hint">
-              Registar um valor não altera o saldo nem cria um movimento.
-            </small>
+            <small className="field-hint">{t().accountSheet.recordHint}</small>
           </form>
           {sorted.length > 0 && (
             <details className="disclosure">
-              <summary>Todos os valores ({sorted.length})</summary>
+              <summary>{t().accountSheet.allValues(sorted.length)}</summary>
               <ul className="kv-list">
                 {sorted.map((item) => {
                   const known = item.invested != null;
@@ -1120,8 +1104,8 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             <TrendingUp />
           </span>
           <span>
-            <b>Acompanhar valor de mercado</b>
-            <small>Para contas que sobem e descem, como fundos ou ações.</small>
+            <b>{t().accountSheet.trackMarket}</b>
+            <small>{t().accountSheet.trackMarketHint}</small>
           </span>
         </button>
       )}
@@ -1130,7 +1114,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
 
       {movements.length > 0 && (
         <section className="block">
-          <h3>Últimos movimentos</h3>
+          <h3>{t().common.recentTransactions}</h3>
           <div className="card list flat">
             {movements.map((item) => (
               <TxRow
@@ -1170,7 +1154,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
                 setEditing(false);
             }}
           >
-            <Field label="Nome">
+            <Field label={t().common.name}>
               <input
                 className="input"
                 required
@@ -1180,9 +1164,9 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               />
             </Field>
             <Chips
-              label="Tipo"
+              label={t().common.type}
               options={[
-                { id: '', label: 'Manter' },
+                { id: '', label: t().accountSheet.keep },
                 ...ACCOUNT_TYPES.map((value) => ({
                   id: value,
                   label: t().accountTypes[value].label,
@@ -1198,10 +1182,10 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
                 className="btn ghost"
                 onClick={() => setEditing(false)}
               >
-                Cancelar
+                {t().common.cancel}
               </button>
               <button type="submit" className="btn primary" disabled={w.busy}>
-                Guardar
+                {t().common.save}
               </button>
             </div>
           </form>
@@ -1211,7 +1195,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
             className="btn ghost wide"
             onClick={() => setEditing(true)}
           >
-            <Pencil /> Editar nome ou tipo
+            <Pencil /> {t().accountSheet.edit}
           </button>
         )}
       </section>
@@ -1231,15 +1215,14 @@ export function BucketSheet({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(bucket?.name ?? '');
   const [raw, setRaw] = useState(
-    bucket ? Number(bucket.currentAmount).toFixed(2).replace('.', ',') : '',
+    bucket ? amountForInput(bucket.currentAmount) : '',
   );
   const [moveTo, setMoveTo] = useState(bucket?.accountId ?? '');
   const [editingGoal, setEditingGoal] = useState('');
   const [goalRaw, setGoalRaw] = useState('');
   const [goalDate, setGoalDate] = useState('');
   const [confirming, setConfirming] = useState(false);
-  if (!bucket)
-    return <p className="footnote">Esta finalidade já não existe.</p>;
+  if (!bucket) return <p className="footnote">{t().bucketSheet.gone}</p>;
   const account = w.data.accounts.find((item) => item.id === bucket.accountId);
   const color = bucketColor(w, bucket.id);
   const goals = bucket.goals;
@@ -1260,8 +1243,8 @@ export function BucketSheet({
           <Money value={balance} className="detail-figure" />
           <p>
             {line.target
-              ? `de ${money(line.target)} · ${line.text}`
-              : 'Sem objetivo definido'}
+              ? `${t().bucketSheet.of(money(line.target))} · ${line.text}`
+              : t().bucketSheet.noGoalSet}
           </p>
         </div>
       </div>
@@ -1281,10 +1264,10 @@ export function BucketSheet({
             })
           }
         >
-          <Plus /> Alocar aqui
+          <Plus /> {t().bucketSheet.allocateHere}
         </button>
         <button type="button" disabled={!holdsMoney} onClick={takeOut}>
-          <ArrowLeftRight /> Mover
+          <ArrowLeftRight /> {t().bucketSheet.move}
         </button>
         <button
           type="button"
@@ -1296,25 +1279,25 @@ export function BucketSheet({
             })
           }
         >
-          <ArrowUpRight /> Gastar
+          <ArrowUpRight /> {t().bucketSheet.spend}
         </button>
       </div>
       {account && free < 0 && (
         <p className="field-hint warn">
-          <AlertTriangle aria-hidden="true" /> As finalidades de {account.name}{' '}
-          somam mais {money(-free)} do que o saldo da conta.
+          <AlertTriangle aria-hidden="true" />{' '}
+          {t().bucketSheet.accountExceeded(account.name, money(-free))}
         </p>
       )}
 
       <section className="block">
         <div className="block-head">
-          <h3>Objetivos</h3>
+          <h3>{t().bucketSheet.goals}</h3>
           <button
             type="button"
             className="text-btn"
             onClick={() => open({ kind: 'new-goal', bucketId: bucket.id })}
           >
-            <Plus /> Novo
+            <Plus /> {t().bucketSheet.newGoal}
           </button>
         </div>
         {goals.length ? (
@@ -1342,11 +1325,11 @@ export function BucketSheet({
                     }}
                   >
                     <AmountInput
-                      label="Montante"
+                      label={t().common.amount}
                       value={goalRaw}
                       onChange={setGoalRaw}
                     />
-                    <Field label="Até quando">
+                    <Field label={t().bucketSheet.byWhen}>
                       <input
                         type="date"
                         className="input"
@@ -1360,14 +1343,14 @@ export function BucketSheet({
                         className="btn ghost"
                         onClick={() => setEditingGoal('')}
                       >
-                        Cancelar
+                        {t().common.cancel}
                       </button>
                       <button
                         type="submit"
                         className="btn primary"
                         disabled={w.busy}
                       >
-                        Guardar
+                        {t().common.save}
                       </button>
                     </div>
                   </form>
@@ -1378,11 +1361,14 @@ export function BucketSheet({
                     <b>{money(goal.goalAmount)}</b>
                     <small>
                       {goal.goalObjective
-                        ? `até ${monthYear(goal.goalObjective)}`
-                        : 'sem data'}
+                        ? t().bucketSheet.until(monthYear(goal.goalObjective))
+                        : t().common.noDate}
                       {progress.reached
-                        ? ' · alcançado'
-                        : ` · ${progress.done.toFixed(0)}% · faltam ${money(progress.left)}`}
+                        ? t().bucketSheet.reached
+                        : t().bucketSheet.progress(
+                            progress.done.toFixed(0),
+                            money(progress.left),
+                          )}
                     </small>
                     <span
                       className="goal-track"
@@ -1396,11 +1382,9 @@ export function BucketSheet({
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label="Editar objetivo"
+                    aria-label={t().bucketSheet.editGoal}
                     onClick={() => {
-                      setGoalRaw(
-                        Number(goal.goalAmount).toFixed(2).replace('.', ','),
-                      );
+                      setGoalRaw(amountForInput(goal.goalAmount));
                       setGoalDate(goal.goalObjective ?? '');
                       setEditingGoal(goal.id);
                     }}
@@ -1410,7 +1394,7 @@ export function BucketSheet({
                   <button
                     type="button"
                     className="icon-btn danger"
-                    aria-label="Remover objetivo"
+                    aria-label={t().bucketSheet.removeGoal}
                     disabled={w.busy}
                     onClick={() => void w.deleteGoal(goal.id)}
                   >
@@ -1430,8 +1414,8 @@ export function BucketSheet({
               <Target />
             </span>
             <span>
-              <b>Definir objetivo</b>
-              <small>Quanto queres juntar aqui, e até quando.</small>
+              <b>{t().bucketSheet.setGoal}</b>
+              <small>{t().bucketSheet.setGoalHint}</small>
             </span>
           </button>
         )}
@@ -1462,7 +1446,7 @@ export function BucketSheet({
                 setEditing(false);
             }}
           >
-            <Field label="Nome">
+            <Field label={t().common.name}>
               <input
                 className="input"
                 required
@@ -1471,32 +1455,36 @@ export function BucketSheet({
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <AmountInput label="Valor alocado" value={raw} onChange={setRaw} />
+            <AmountInput
+              label={t().bucketSheet.allocated}
+              value={raw}
+              onChange={setRaw}
+            />
             <p className="field-hint">
-              Corrigir o valor não cria um movimento nem mexe no saldo da conta:
-              só muda quanto fica por alocar
-              {account ? ` em ${account.name}` : ''}.
+              {t().bucketSheet.correcting(account?.name ?? '')}
             </p>
             {w.data.accounts.length > 1 &&
               (holdsMoney ? (
                 <div className="field">
-                  <span className="field-label">Conta</span>
+                  <span className="field-label">{t().common.account}</span>
                   <p className="field-hint">
-                    Está em {account?.name ?? '…'}. Só uma finalidade vazia muda
-                    de conta: tira-lhe primeiro os {money(balance)}.{' '}
+                    {t().bucketSheet.onlyEmptyMoves(
+                      account?.name ?? '…',
+                      money(balance),
+                    )}{' '}
                     <button
                       type="button"
                       className="text-btn inline"
                       onClick={takeOut}
                     >
-                      Mover o dinheiro
+                      {t().bucketSheet.moveMoney}
                     </button>
                   </p>
                 </div>
               ) : (
                 <Chips
-                  label="Conta"
-                  hint="A finalidade está vazia, por isso pode mudar de conta."
+                  label={t().common.account}
+                  hint={t().bucketSheet.emptyCanMove}
                   options={accountChips(w.data.accounts)}
                   value={moveTo}
                   onChange={setMoveTo}
@@ -1509,10 +1497,10 @@ export function BucketSheet({
                 className="btn ghost"
                 onClick={() => setEditing(false)}
               >
-                Cancelar
+                {t().common.cancel}
               </button>
               <button type="submit" className="btn primary" disabled={w.busy}>
-                Guardar
+                {t().common.save}
               </button>
             </div>
           </form>
@@ -1522,7 +1510,7 @@ export function BucketSheet({
             className="btn ghost wide"
             onClick={() => setEditing(true)}
           >
-            <Pencil /> Editar nome, valor ou conta
+            <Pencil /> {t().bucketSheet.edit}
           </button>
         )}
       </section>
@@ -1530,17 +1518,14 @@ export function BucketSheet({
       <section className="block danger-zone">
         {confirming ? (
           <>
-            <p className="field-hint">
-              Sai do mapa e deixa de aceitar movimentos. O histórico mantém-se;
-              os objetivos vão com ela. Não dá para desfazer.
-            </p>
+            <p className="field-hint">{t().bucketSheet.archiveWarning}</p>
             <div className="btn-row">
               <button
                 type="button"
                 className="btn ghost"
                 onClick={() => setConfirming(false)}
               >
-                Cancelar
+                {t().common.cancel}
               </button>
               <button
                 type="button"
@@ -1550,7 +1535,7 @@ export function BucketSheet({
                   if (await w.archiveBucket(bucket.id)) close();
                 }}
               >
-                <Archive /> Arquivar
+                <Archive /> {t().bucketSheet.archive}
               </button>
             </div>
           </>
@@ -1562,11 +1547,11 @@ export function BucketSheet({
               disabled={holdsMoney}
               onClick={() => setConfirming(true)}
             >
-              <Archive /> Arquivar finalidade
+              <Archive /> {t().bucketSheet.archiveBucket}
             </button>
             {holdsMoney && (
               <p className="field-hint center">
-                Tira os {money(balance)} desta finalidade antes de arquivar.
+                {t().bucketSheet.emptyFirst(money(balance))}
               </p>
             )}
           </>
@@ -1582,7 +1567,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
   const [confirming, setConfirming] = useState(false);
   const item = w.transactions.find((entry) => entry.transactionId === id);
   if (!item && !w.loaded.history) return <SkeletonList rows={2} />;
-  if (!item) return <p className="footnote">Este movimento já não existe.</p>;
+  if (!item) return <p className="footnote">{t().transactionSheet.gone}</p>;
   const reversed = reversedIds(w.transactions).has(item.transactionId);
   const value = Number(item.transactionAmount) || 0;
   return (
@@ -1601,34 +1586,31 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
       </div>
       <dl className="facts">
         <div>
-          <dt>Data</dt>
+          <dt>{t().common.date}</dt>
           <dd>{day(item.occurredAt)}</dd>
         </div>
         <div>
-          <dt>Percurso</dt>
+          <dt>{t().common.route}</dt>
           <dd>{movementRoute(item)}</dd>
         </div>
         <div>
-          <dt>Categoria</dt>
+          <dt>{t().common.category}</dt>
           <dd>{categoryLabel(item.category)}</dd>
         </div>
         {noteOf(item) && (
           <div>
-            <dt>Nota</dt>
+            <dt>{t().common.note}</dt>
             <dd>{noteOf(item)}</dd>
           </div>
         )}
       </dl>
       {item.reversalOf ? (
-        <p className="footnote">Este movimento anula um anterior.</p>
+        <p className="footnote">{t().transactionSheet.undoesEarlier}</p>
       ) : reversed ? (
-        <p className="footnote">Já foi revertido.</p>
+        <p className="footnote">{t().transactionSheet.alreadyReversed}</p>
       ) : confirming ? (
         <div className="block danger-zone">
-          <p className="field-hint">
-            Regista o movimento contrário: os saldos voltam ao que eram. Os dois
-            ficam no histórico.
-          </p>
+          <p className="field-hint">{t().transactionSheet.reverseWarning}</p>
           {w.error && <Alert>{w.error}</Alert>}
           <div className="btn-row">
             <button
@@ -1636,7 +1618,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
               className="btn ghost"
               onClick={() => setConfirming(false)}
             >
-              Cancelar
+              {t().common.cancel}
             </button>
             <button
               type="button"
@@ -1646,7 +1628,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
                 if (await w.reverse(item.transactionId)) close();
               }}
             >
-              <Undo2 /> Reverter
+              <Undo2 /> {t().transactionSheet.reverse}
             </button>
           </div>
         </div>
@@ -1656,7 +1638,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
           className="btn ghost danger wide"
           onClick={() => setConfirming(true)}
         >
-          <Undo2 /> Reverter movimento
+          <Undo2 /> {t().transactionSheet.reverseTransaction}
         </button>
       )}
     </div>
@@ -1673,11 +1655,9 @@ export function DueSheet({ w, open, close, id }: FlowProps & { id: string }) {
   if (!group)
     return (
       <div className="flow">
-        <p className="footnote">
-          Já não há nada por confirmar neste recorrente.
-        </p>
+        <p className="footnote">{t().due.nothingLeft}</p>
         <button type="button" className="btn ghost wide" onClick={close}>
-          Fechar
+          {t().common.close}
         </button>
       </div>
     );
@@ -1697,9 +1677,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
   const { first, count } = group;
   const id = first.recurringId;
   const item = w.recurring.find((entry) => entry.id === id);
-  const [raw, setRaw] = useState(
-    Number(first.transactionAmount).toFixed(2).replace('.', ','),
-  );
+  const [raw, setRaw] = useState(amountForInput(first.transactionAmount));
   const [when, setWhen] = useState<'due' | 'today' | 'other'>('due');
   const [date, setDate] = useState(first.dueOn);
   const [working, setWorking] = useState<'' | 'confirm' | 'skip'>('');
@@ -1734,17 +1712,16 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
       >
         <DateTile date={first.dueOn} effect={effect} big />
         <p>
-          Era para {dueToday ? 'hoje' : shortDay(first.dueOn)}
+          {t().due.wasDue(
+            dueToday ? t().recurring.today : shortDay(first.dueOn),
+          )}
           {route && ` · ${route}`}
         </p>
       </div>
-      <AmountInput label="Montante" value={raw} onChange={setRaw} />
-      <p className="field-hint">
-        Se desta vez foi diferente, como numa conta da luz, muda o valor só para
-        esta ocorrência.
-      </p>
+      <AmountInput label={t().common.amount} value={raw} onChange={setRaw} />
+      <p className="field-hint">{t().due.amountHint}</p>
       <div className="field">
-        <span className="field-label">Data do movimento</span>
+        <span className="field-label">{t().common.transactionDate}</span>
         <div className="chips">
           <button
             type="button"
@@ -1752,7 +1729,9 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
             aria-pressed={when === 'due'}
             onClick={() => setWhen('due')}
           >
-            {dueToday ? 'Hoje' : `No dia previsto (${shortDay(first.dueOn)})`}
+            {dueToday
+              ? t().common.today
+              : t().due.onDueDay(shortDay(first.dueOn))}
           </button>
           {!dueToday && (
             <button
@@ -1761,7 +1740,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
               aria-pressed={when === 'today'}
               onClick={() => setWhen('today')}
             >
-              Hoje
+              {t().common.today}
             </button>
           )}
           <button
@@ -1770,14 +1749,14 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
             aria-pressed={when === 'other'}
             onClick={() => setWhen('other')}
           >
-            Outro dia
+            {t().common.otherDay}
           </button>
         </div>
         {when === 'other' && (
           <input
             type="date"
             className="input"
-            aria-label="Data do movimento"
+            aria-label={t().common.transactionDate}
             required
             max={today()}
             value={date}
@@ -1786,11 +1765,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
         )}
       </div>
       {count > 1 && (
-        <p className="field-hint">
-          {count === 2
-            ? 'Depois desta fica mais uma por confirmar.'
-            : `Depois desta ficam mais ${count - 1} por confirmar, uma de cada vez, da mais antiga para a mais recente.`}
-        </p>
+        <p className="field-hint">{t().due.moreAfter(count - 1)}</p>
       )}
       {item && (
         <button
@@ -1810,7 +1785,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
             disabled={w.busy}
             onClick={() => void act('skip')}
           >
-            {working === 'skip' ? 'A saltar…' : 'Saltar'}
+            {working === 'skip' ? t().common.skipping : t().common.skip}
           </button>
           <button
             type="button"
@@ -1818,7 +1793,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
             disabled={w.busy || !amount || (when === 'other' && !date)}
             onClick={() => void act('confirm')}
           >
-            {working === 'confirm' ? 'A confirmar…' : 'Confirmar'}
+            {working === 'confirm' ? t().common.confirming : t().common.confirm}
           </button>
         </div>
       </Footer>
@@ -1844,7 +1819,7 @@ export function RecurringSheet({
   const [category, setCategory] = useState('OTHER');
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   if (!item && !w.loaded.recurring) return <SkeletonList rows={2} />;
-  if (!item) return <p className="footnote">Este recorrente já não existe.</p>;
+  if (!item) return <p className="footnote">{t().recurringSheet.gone}</p>;
   const effect = recurringEffect(item, w.places);
   const route = routeOf(item, w.places);
   const waiting = w.due.filter((entry) => entry.recurringId === item.id);
@@ -1852,7 +1827,7 @@ export function RecurringSheet({
 
   function startEditing() {
     setName(item!.name);
-    setRaw(Number(item!.transactionAmount).toFixed(2).replace('.', ','));
+    setRaw(amountForInput(item!.transactionAmount));
     setFrom(fromKey(item!));
     setTo(toKey(item!));
     setCategory(item!.category);
@@ -1868,7 +1843,7 @@ export function RecurringSheet({
     const todo =
       missing({ ...blankDraft(''), from, to, amount }, w.places, {
         later: true,
-      }) || (!edit.name ? 'Dá um nome ao recorrente' : '');
+      }) || (!edit.name ? t().common.nameRecurring : '');
     return (
       <form
         className="flow"
@@ -1882,7 +1857,7 @@ export function RecurringSheet({
             setEditing(false);
         }}
       >
-        <Field label="Nome">
+        <Field label={t().common.name}>
           <input
             className="input"
             required
@@ -1891,11 +1866,11 @@ export function RecurringSheet({
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
-        <AmountInput label="Montante" value={raw} onChange={setRaw} />
+        <AmountInput label={t().common.amount} value={raw} onChange={setRaw} />
         <SidePicker
           w={w}
-          label="De"
-          outside="Dinheiro novo"
+          label={t().common.from}
+          outside={t().common.newMoney}
           value={from}
           exclude=""
           onChange={(next) => {
@@ -1905,14 +1880,14 @@ export function RecurringSheet({
         />
         <SidePicker
           w={w}
-          label="Para"
-          outside="Gasto"
+          label={t().common.to}
+          outside={t().common.spent}
           value={to}
           exclude={from}
           onChange={setTo}
         />
         <Chips
-          label="Categoria"
+          label={t().common.category}
           options={categoryChips()}
           value={category}
           onChange={setCategory}
@@ -1921,11 +1896,7 @@ export function RecurringSheet({
         {rescheduled && waiting.length > 0 && (
           <p className="field-hint warn">
             <AlertTriangle aria-hidden="true" />
-            Mudar a agenda recomeça-a a partir de hoje e descarta{' '}
-            {waiting.length === 1
-              ? 'a ocorrência por confirmar'
-              : `as ${waiting.length} ocorrências por confirmar`}
-            .
+            {t().recurringSheet.rescheduleWarning(waiting.length)}
           </p>
         )}
         {w.error && <Alert>{w.error}</Alert>}
@@ -1935,14 +1906,14 @@ export function RecurringSheet({
             className="btn ghost"
             onClick={() => setEditing(false)}
           >
-            Cancelar
+            {t().common.cancel}
           </button>
           <button
             type="submit"
             className="btn primary"
             disabled={w.busy || Boolean(todo)}
           >
-            {w.busy ? 'A guardar…' : todo || 'Guardar'}
+            {w.busy ? t().common.saving : todo || t().common.save}
           </button>
         </div>
       </form>
@@ -1963,8 +1934,8 @@ export function RecurringSheet({
         <p>
           {scheduleText(scheduleOf(item))}
           {item.nextOn
-            ? ` · próxima a ${shortDay(item.nextOn)}`
-            : ' · terminado'}
+            ? t().recurringSheet.nextOn(shortDay(item.nextOn))
+            : t().recurringSheet.ended}
         </p>
       </div>
 
@@ -1980,55 +1951,59 @@ export function RecurringSheet({
           <span>
             <b>
               {waiting.length === 1
-                ? '1 ocorrência por confirmar'
-                : `${waiting.length} ocorrências por confirmar`}
+                ? t().recurringSheet.pending(1)
+                : t().recurringSheet.pending(waiting.length)}
             </b>
-            <small>A mais antiga é de {shortDay(waiting[0].dueOn)}.</small>
+            <small>
+              {t().recurringSheet.oldestFrom(shortDay(waiting[0].dueOn))}
+            </small>
           </span>
         </button>
       )}
       {item.mode === 'AUTO' && (
         <p className="warn-note">
           <AlertTriangle aria-hidden="true" />
-          É automático, mas o registo automático ainda não está ativo no
-          servidor: por agora, nada é registado sozinho.
+          {t().recurringSheet.autoNotActive}
         </p>
       )}
 
       <dl className="facts">
         <div>
-          <dt>Percurso</dt>
-          <dd>{route || 'Sem origem ou destino'}</dd>
+          <dt>{t().common.route}</dt>
+          <dd>{route || t().common.noRoute}</dd>
         </div>
         <div>
-          <dt>Categoria</dt>
+          <dt>{t().common.category}</dt>
           <dd>{categoryLabel(item.category)}</dd>
         </div>
         <div>
-          <dt>{started ? 'Começou' : 'Começa'}</dt>
+          <dt>
+            {started ? t().recurringSheet.started : t().recurringSheet.starts}
+          </dt>
           <dd>{shortDay(item.startsOn)}</dd>
         </div>
         <div>
-          <dt>Termina</dt>
-          <dd>{item.endsOn ? shortDay(item.endsOn) : 'Nunca'}</dd>
+          <dt>{t().recurringSheet.ends}</dt>
+          <dd>{item.endsOn ? shortDay(item.endsOn) : t().common.never}</dd>
         </div>
         <div>
-          <dt>Registo</dt>
-          <dd>{item.mode === 'AUTO' ? 'Automático' : 'Confirmo eu'}</dd>
+          <dt>{t().recurringSheet.recording}</dt>
+          <dd>
+            {item.mode === 'AUTO'
+              ? t().schedule.autoMode
+              : t().schedule.confirmMode}
+          </dd>
         </div>
       </dl>
 
       <button type="button" className="btn ghost wide" onClick={startEditing}>
-        <Pencil /> Editar recorrente
+        <Pencil /> {t().recurringSheet.edit}
       </button>
 
       <section className="block danger-zone">
         {deleting ? (
           <>
-            <p className="field-hint">
-              Deixa de se repetir e sai da lista. Os movimentos que já registou
-              ficam no histórico.
-            </p>
+            <p className="field-hint">{t().recurringSheet.deleteWarning}</p>
             {w.error && <Alert>{w.error}</Alert>}
             <div className="btn-row">
               <button
@@ -2036,7 +2011,7 @@ export function RecurringSheet({
                 className="btn ghost"
                 onClick={() => setDeleting(false)}
               >
-                Cancelar
+                {t().common.cancel}
               </button>
               <button
                 type="button"
@@ -2046,7 +2021,7 @@ export function RecurringSheet({
                   if (await w.deleteRecurring(item.id)) close();
                 }}
               >
-                <Trash2 /> Apagar
+                <Trash2 /> {t().recurringSheet.delete}
               </button>
             </div>
           </>
@@ -2056,7 +2031,7 @@ export function RecurringSheet({
             className="btn ghost danger wide"
             onClick={() => setDeleting(true)}
           >
-            <Trash2 /> Apagar recorrente
+            <Trash2 /> {t().recurringSheet.deleteRecurring}
           </button>
         )}
       </section>
@@ -2083,24 +2058,24 @@ export function SettingsSheet({
         <div className="profile-card">
           <span className="avatar big">{initial(w.me.name ?? w.me.email)}</span>
           <span>
-            <b>{w.me.name ?? 'Sessão iniciada'}</b>
+            <b>{w.me.name ?? t().settings.signedIn}</b>
             <small>{w.me.email}</small>
           </span>
         </div>
       )}
       {w.me && (
         <section className="block">
-          <h3>Sessão</h3>
+          <h3>{t().settings.session}</h3>
           {leaving ? (
             <div className="confirm">
-              <p>Terminar sessão neste dispositivo?</p>
+              <p>{t().settings.signOutHere}</p>
               <div className="btn-row">
                 <button
                   type="button"
                   className="btn ghost"
                   onClick={() => setLeaving(false)}
                 >
-                  Cancelar
+                  {t().common.cancel}
                 </button>
                 <button
                   type="button"
@@ -2110,7 +2085,7 @@ export function SettingsSheet({
                     void w.disconnect();
                   }}
                 >
-                  <LogOut /> Sair
+                  <LogOut /> {t().settings.signOut}
                 </button>
               </div>
             </div>
@@ -2124,35 +2099,35 @@ export function SettingsSheet({
                 <LogOut />
               </span>
               <span className="menu-text">
-                Terminar sessão
-                <small>Sai da tua conta. Tens de voltar a entrar.</small>
+                {t().welcome.signOut}
+                <small>{t().settings.signOutHint}</small>
               </span>
             </button>
           )}
         </section>
       )}
       <section className="block">
-        <h3>Aparência</h3>
+        <h3>{t().settings.appearance}</h3>
         <Segmented
-          label="Tema"
+          label={t().settings.theme}
           options={[
-            { value: 'system', label: 'Sistema' },
-            { value: 'light', label: 'Claro' },
-            { value: 'dark', label: 'Escuro' },
+            { value: 'system', label: t().settings.system },
+            { value: 'light', label: t().settings.light },
+            { value: 'dark', label: t().settings.dark },
           ]}
           value={theme}
           onChange={setTheme}
         />
       </section>
       <section className="block">
-        <h3>Ajuda</h3>
+        <h3>{t().settings.help}</h3>
         <button type="button" className="menu-item" onClick={onIntro}>
           <span className="menu-icon">
             <PieChart />
           </span>
           <span className="menu-text">
-            Ver a introdução outra vez
-            <small>Como funcionam contas, finalidades e movimentos.</small>
+            {t().settings.introAgain}
+            <small>{t().settings.introHint}</small>
           </span>
         </button>
       </section>

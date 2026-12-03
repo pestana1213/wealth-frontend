@@ -12,6 +12,8 @@ import {
 } from 'recharts';
 import { ChartContainer, type ChartConfig } from '@/components/ui/chart';
 import { Segmented } from '@/components/kit';
+import { compact, money } from '@/lib/format';
+import { locale, t } from '@/lib/i18n';
 import type { Valuation } from '@/lib/types';
 import { valuationsSince } from '@/lib/use-wealth';
 
@@ -27,36 +29,27 @@ const REFERENCE = 'var(--chart-reference)';
 // Invested is a baseline, so it stays neutral ink and dashed rather than
 // taking a second hue; the legend and end labels carry its identity.
 const BASELINE = 'var(--ink-2)';
-const RANGES: { value: string; label: string }[] = [
+// Built at render, in the language of the moment.
+const ranges = (say = t().chart): { value: string; label: string }[] => [
   { value: '3', label: '3M' },
   { value: '6', label: '6M' },
-  { value: '12', label: '1A' },
-  { value: 'all', label: 'Tudo' },
+  { value: '12', label: say.year },
+  { value: 'all', label: say.all },
 ];
-const config = {
-  value: { label: 'Valor de mercado', color: SERIES },
-  invested: { label: 'Investido', color: BASELINE },
-} satisfies ChartConfig;
+const chartConfig = (say = t().chart) =>
+  ({
+    value: { label: say.marketValue, color: SERIES },
+    invested: { label: say.invested, color: BASELINE },
+  }) satisfies ChartConfig;
 
-const money = (value: number) =>
-  new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(
-    value,
-  );
-const compact = (value: number) =>
-  new Intl.NumberFormat('pt-PT', {
-    style: 'currency',
-    currency: 'EUR',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value);
 const time = (value: string) => new Date(`${value}T12:00:00`).getTime();
 const shortDay = (value: number) =>
-  new Date(value).toLocaleDateString('pt-PT', {
+  new Date(value).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'short',
   });
 const longDay = (value: number) =>
-  new Date(value).toLocaleDateString('pt-PT', {
+  new Date(value).toLocaleDateString(locale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -79,13 +72,13 @@ function ChartTip({
       <small>{longDay(point.at)}</small>
       <dl>
         <dt>
-          <i className="key value" /> Valor
+          <i className="key value" /> {t().chart.value}
         </dt>
         <dd>{money(point.value)}</dd>
         {point.invested !== null && (
           <>
             <dt>
-              <i className="key invested" /> Investido
+              <i className="key invested" /> {t().chart.invested}
             </dt>
             <dd>{money(point.invested)}</dd>
           </>
@@ -95,7 +88,7 @@ function ChartTip({
         <span className={gap >= 0 ? 'in' : 'out'}>
           {gap >= 0 ? '+' : '−'} {money(Math.abs(gap))}
           {point.invested
-            ? ` (${Math.abs((gap / point.invested) * 100).toLocaleString('pt-PT', { maximumFractionDigits: 1 })}%)`
+            ? ` (${Math.abs((gap / point.invested) * 100).toLocaleString(locale(), { maximumFractionDigits: 1 })}%)`
             : ''}
         </span>
       )}
@@ -140,7 +133,7 @@ export function ValuationChart({
   balance,
 }: {
   accountId: string;
-  // The whole series, already loaded: "Tudo" draws it as is.
+  // The whole series, already loaded: "All" draws it as is.
   valuations: Valuation[];
   balance: number;
 }) {
@@ -201,18 +194,18 @@ export function ValuationChart({
         <figcaption>
           <span className="chart-legend">
             <span>
-              <i className="key value" /> Valor de mercado
+              <i className="key value" /> {t().chart.marketValue}
             </span>
             {tracked && (
               <span>
-                <i className="key invested" /> Investido
+                <i className="key invested" /> {t().chart.invested}
               </span>
             )}
           </span>
         </figcaption>
         <Segmented
-          label="Período"
-          options={RANGES}
+          label={t().chart.period}
+          options={ranges()}
           value={range}
           onChange={choose}
         />
@@ -221,12 +214,10 @@ export function ValuationChart({
         <div className="skeleton chart" />
       ) : visible.length < 2 ? (
         <p className="chart-empty">
-          {valuations.length < 2
-            ? 'Regista pelo menos dois valores para veres a evolução.'
-            : 'Sem valores suficientes neste período. Escolhe um período maior.'}
+          {valuations.length < 2 ? t().chart.needTwo : t().chart.notEnough}
         </p>
       ) : (
-        <ChartContainer config={config} className="chart-frame">
+        <ChartContainer config={chartConfig()} className="chart-frame">
           <ComposedChart
             data={visible}
             margin={{ top: 12, right: 64, bottom: 0, left: 4 }}
@@ -269,7 +260,7 @@ export function ValuationChart({
                 stroke={BASELINE}
                 strokeDasharray="5 4"
                 label={{
-                  value: 'Saldo registado',
+                  value: t().chart.recordedBalance,
                   position: 'insideBottomLeft',
                   fill: 'var(--ink-2)',
                   fontSize: 11,
@@ -297,7 +288,7 @@ export function ValuationChart({
                 stroke: 'var(--surface)',
                 strokeWidth: 2,
               }}
-              label={endLabel(last, 'Valor', valueOnTop)}
+              label={endLabel(last, t().chart.value, valueOnTop)}
               animationDuration={700}
             />
             {tracked && (
@@ -315,7 +306,7 @@ export function ValuationChart({
                   strokeWidth: 2,
                 }}
                 connectNulls
-                label={endLabel(last, 'Investido', !valueOnTop)}
+                label={endLabel(last, t().chart.invested, !valueOnTop)}
                 animationDuration={700}
               />
             )}

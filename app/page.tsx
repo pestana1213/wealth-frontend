@@ -37,16 +37,18 @@ import {
 import { ServiceWorker } from '@/components/service-worker';
 import { Welcome } from '@/components/welcome';
 import { initial } from '@/lib/format';
+import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
 import { isNative } from '@/lib/platform';
 import { useTheme } from '@/lib/theme';
 import { useWealth, type Wealth } from '@/lib/use-wealth';
 
-const TABS: { id: Tab; label: string; icon: typeof HomeIcon }[] = [
-  { id: 'inicio', label: 'Início', icon: HomeIcon },
-  { id: 'contas', label: 'Contas', icon: Landmark },
-  { id: 'finalidades', label: 'Finalidades', icon: PieChart },
-  { id: 'historico', label: 'Histórico', icon: ReceiptText },
+// Labels come from t() when the dock renders, in the language of the moment.
+const TABS: { id: Tab; icon: typeof HomeIcon }[] = [
+  { id: 'inicio', icon: HomeIcon },
+  { id: 'contas', icon: Landmark },
+  { id: 'finalidades', icon: PieChart },
+  { id: 'historico', icon: ReceiptText },
 ];
 // The hash names the tab and, after a slash, a view inside it, as in
 // #historico/recorrentes.
@@ -165,6 +167,8 @@ function useModelContext(w: Wealth) {
 export default function Page() {
   const w = useWealth();
   const [theme, setTheme] = useTheme();
+  // Subscribed here, at the root, so a new language renders the whole tree.
+  const [language] = useLanguage();
   const [tab, setTab] = useState<Tab>('inicio');
   const [view, setView] = useState('');
   const [sheet, setSheet] = useState<SheetState | null>(null);
@@ -233,13 +237,14 @@ export default function Page() {
     };
   }, []);
 
-  // Goal reminders follow the data: dates and amounts change on every refresh.
+  // Reminders follow the data, whose dates and amounts change on every
+  // refresh, and the language they are written in.
   useEffect(() => {
     if (!w.data.userId) return;
     syncReminders(readReminders(), w.buckets).catch(() => {
       /* Reminders are best effort; the app works without them. */
     });
-  }, [w.data.userId, w.buckets]);
+  }, [w.data.userId, w.buckets, language]);
 
   useModelContext(w);
   const { pull, spinning } = usePullToRefresh(connected, () => w.reload());
@@ -290,7 +295,7 @@ export default function Page() {
 
       {!connected ? (
         w.restoring ? (
-          <div className="splash" aria-label="A carregar">
+          <div className="splash" aria-label={t().common.loading}>
             <span className="brand-mark" />
           </div>
         ) : (
@@ -300,7 +305,7 @@ export default function Page() {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Definições"
+                aria-label={t().shell.settings}
                 onClick={() => open({ kind: 'settings' })}
               >
                 <Settings2 />
@@ -327,22 +332,22 @@ export default function Page() {
             <button
               type="button"
               className="who"
-              aria-label="Perfil e definições"
+              aria-label={t().shell.profileAndSettings}
               onClick={() => open({ kind: 'settings' })}
             >
               <span className="avatar">
                 {initial(w.me?.name ?? w.me?.email)}
               </span>
               <span>
-                <small>Olá,</small>
-                <b>{firstName || 'bem-vindo'}</b>
+                <small>{t().shell.hello}</small>
+                <b>{firstName || t().shell.welcome}</b>
               </span>
             </button>
             <span className="topbar-actions">
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Atualizar"
+                aria-label={t().shell.refresh}
                 disabled={w.busy}
                 onClick={() => void w.reload()}
               >
@@ -351,7 +356,7 @@ export default function Page() {
               <button
                 type="button"
                 className="icon-btn"
-                aria-label="Definições e sessão"
+                aria-label={t().shell.settingsAndSession}
                 onClick={() => open({ kind: 'settings' })}
               >
                 <Settings2 />
@@ -373,14 +378,14 @@ export default function Page() {
               <HistoryScreen w={w} open={open} go={go} view={view} />
             )}
           </main>
-          <nav className="dock" aria-label="Navegação">
+          <nav className="dock" aria-label={t().shell.navigation}>
             {TABS.slice(0, 2).map((item) => (
               <DockTab key={item.id} item={item} tab={tab} go={go} />
             ))}
             <button
               type="button"
               className="dock-plus"
-              aria-label="Registar ou criar"
+              aria-label={t().shell.recordOrCreate}
               onClick={() => open({ kind: 'quick' })}
             >
               <Plus />
@@ -430,7 +435,7 @@ function DockTab({
       onClick={() => go(item.id)}
     >
       <item.icon />
-      <span>{item.label}</span>
+      <span>{t().tabs[item.id]}</span>
     </button>
   );
 }

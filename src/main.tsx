@@ -9,6 +9,7 @@ import '@fontsource-variable/instrument-sans';
 import '@/app/globals.css';
 import Page from '@/app/page';
 import { finishLogin, LOGIN_ERROR } from '@/lib/auth';
+import { t } from '@/lib/i18n';
 import { replace } from '@/lib/navigate';
 
 const root = createRoot(document.getElementById('root')!);
@@ -19,7 +20,7 @@ if (location.pathname === '/callback') {
   // screen. Either way the callback URL leaves the history.
   root.render(
     <div className="app">
-      <div className="splash" aria-label="A entrar">
+      <div className="splash" aria-label={t().shell.signingIn}>
         <span className="brand-mark" />
       </div>
     </div>,
