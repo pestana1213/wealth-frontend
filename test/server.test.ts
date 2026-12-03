@@ -31,6 +31,38 @@ describe('normalizeServerUrl', () => {
   it('refuses what is not a URL', () => {
     expect(() => normalizeServerUrl('::')).toThrow();
   });
+  it('addsHttpForThisMachineWhenThereIsNoScheme', () => {
+    expect(normalizeServerUrl('localhost:8080')).toBe('http://localhost:8080');
+    expect(normalizeServerUrl('127.0.0.1:8080/')).toBe('http://127.0.0.1:8080');
+    expect(normalizeServerUrl('localhost')).toBe('http://localhost');
+    expect(normalizeServerUrl('https://localhost:8443')).toBe('https://localhost:8443');
+  });
+});
+
+describe('serverUrl', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('normalizesTheBuildDefault', () => {
+    vi.stubEnv('VITE_DEFAULT_SERVER_URL', ' w.example/ ');
+    expect(serverUrl()).toBe('https://w.example');
+    vi.stubEnv('VITE_DEFAULT_SERVER_URL', 'localhost:8080');
+    expect(serverUrl()).toBe('http://localhost:8080');
+  });
+  it('ignoresABuildDefaultThatFails', () => {
+    vi.stubEnv('VITE_DEFAULT_SERVER_URL', 'http://w.example');
+    expect(serverUrl()).toBe('');
+  });
+  it('normalizesTheMigratedAddress', () => {
+    localStorage.setItem('wealth:apiUrl', 'https://old.example/');
+    expect(serverUrl()).toBe('https://old.example');
+    expect(localStorage.getItem('wealth:server')).toBe('https://old.example');
+  });
+  it('dropsAMigratedAddressThatFails', () => {
+    localStorage.setItem('wealth:apiUrl', 'http://old.example');
+    expect(serverUrl()).toBe('');
+    expect(localStorage.getItem('wealth:apiUrl')).toBeNull();
+    expect(localStorage.getItem('wealth:server')).toBeNull();
+  });
 });
 
 describe('setServerUrl', () => {
@@ -79,7 +111,11 @@ describe('setServerUrl', () => {
 
 describe('loadClientConfig', () => {
   const fetchMock = vi.fn();
-  beforeEach(() => {
+  const answer = (issuer: string, clientId = 'wealth-web') =>
+    new Response(JSON.stringify({ issuer, clientId }), { status: 200 });
+  beforeEach(async () => {
+    // Switching servers drops the copy kept in memory by an earlier test.
+    await setServerUrl('https://reset.example');
     localStorage.setItem('wealth:server', 'https://w.example');
     vi.stubGlobal('fetch', fetchMock);
   });
@@ -126,6 +162,37 @@ describe('loadClientConfig', () => {
     await loadClientConfig();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][0]).toBe('https://other.example/client-config');
+  });
+  it('aReloadAsksTheServerAgain', async () => {
+    fetchMock.mockResolvedValueOnce(answer('https://id.example', 'wrong-client'));
+    expect(await loadClientConfig()).toMatchObject({ clientId: 'wrong-client' });
+    // The operator fixes OIDC_PUBLIC_CLIENT_ID; the person reloads the page.
+    expect(localStorage.getItem('wealth:client-config')).toBeNull();
+    vi.resetModules();
+    const reloaded = await import('@/lib/server');
+    fetchMock.mockResolvedValueOnce(answer('https://id.example', 'wealth-web'));
+    expect(await reloaded.loadClientConfig()).toMatchObject({ clientId: 'wealth-web' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it('dropsTheCopyAnEarlierVersionKept', async () => {
+    localStorage.setItem(
+      'wealth:client-config',
+      JSON.stringify({ server: 'https://w.example', issuer: 'https://old-id.example', clientId: 'old' }),
+    );
+    vi.resetModules();
+    const reloaded = await import('@/lib/server');
+    expect(localStorage.getItem('wealth:client-config')).toBeNull();
+    fetchMock.mockResolvedValueOnce(answer('https://id.example'));
+    expect(await reloaded.loadClientConfig()).toEqual({
+      issuer: 'https://id.example',
+      clientId: 'wealth-web',
+    });
+  });
+  it('explainsAnUnreachableServer', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(loadClientConfig()).rejects.toThrow(
+      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC inclui https:\/\/w\.example/,
+    );
   });
   it('refusesAnIssuerOverPlainHttp', async () => {
     fetchMock.mockResolvedValue(

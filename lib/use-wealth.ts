@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as NativeApp } from '@capacitor/app';
-import { isApiError, SIGNED_OUT_EVENT, withRetry, type ApiError } from '@/lib/api';
+import { isApiError, SIGNED_OUT_EVENT, TokenRefused, withRetry, type ApiError } from '@/lib/api';
 import { currentStore } from '@/lib/store';
 import { goalLine } from '@/lib/goals';
 import type { Movement, Places } from '@/lib/movement';
@@ -92,6 +92,9 @@ export const gainOf = (account: Account) =>
  * out of date, to be fetched when it is next needed.
  */
 export type Resource = 'history' | 'recurring' | 'valuations';
+
+export const TOKEN_REFUSED_AT_LOGIN =
+  'O servidor recusou o token do fornecedor de identidade. Confirma que os tokens do cliente público trazem a audiência definida em OIDC_AUDIENCE e o scope openid.';
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
 export function useWealth() {
@@ -294,24 +297,30 @@ export function useWealth() {
   // The first start after a login: registering is idempotent and brings the
   // id wealth-service knows this user by.
   async function enter(session: auth.Session) {
-    const user = await store.register();
+    const user = await store.register().catch((e: unknown) => {
+      // The token is minutes old: wealth-service refusing it means the two
+      // disagree, and signing in again would only loop.
+      throw e instanceof TokenRefused ? new Error(TOKEN_REFUSED_AT_LOGIN) : e;
+    });
     await auth.rememberUser(user.id);
     setMe({ userId: user.id, name: session.name, email: session.email });
     await refresh();
   }
   // Android: the browser login comes back through the app's URL scheme.
+  // Resolves false when the URL belonged to no login in progress.
   async function completeLogin(url: string) {
     setBusy(true);
     setError('');
     try {
       const session = await auth.finishLogin(url);
-      if (session) await enter(session);
+      if (!session) return false;
+      await enter(session);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
-      setRestoring(false);
     }
+    return true;
   }
 
   // Opens on the stored session; with none, the login screen shows. The web
@@ -322,7 +331,11 @@ export function useWealth() {
       if (isNative()) {
         const launch = await NativeApp.getLaunchUrl();
         if (!current) return;
-        if (launch?.url && auth.isCallback(launch.url)) return completeLogin(launch.url);
+        // A launch URL from a login that is long over (the app restarted
+        // from the recents list) is no reason to hide the stored session.
+        if (launch?.url && auth.isCallback(launch.url) && (await completeLogin(launch.url)))
+          return;
+        if (!current) return;
       }
       const session = await auth.readSession();
       if (!session || !current) return;

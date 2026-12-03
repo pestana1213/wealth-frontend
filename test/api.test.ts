@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request } from '@/lib/api';
+import { ApiError, request, SIGNED_OUT_EVENT, TokenRefused } from '@/lib/api';
+import { forgetSession, SignedOut } from '@/lib/auth';
 
 const server = vi.hoisted(() => ({ url: 'https://w.example' }));
 const token = vi.hoisted(() => ({ get: vi.fn(async (_server?: string) => 't') }));
 vi.mock('@/lib/server', () => ({ serverUrl: () => server.url }));
 vi.mock('@/lib/auth', () => ({
   accessToken: (server?: string) => token.get(server),
-  forgetSession: async () => undefined,
+  forgetSession: vi.fn(async () => undefined),
   SignedOut: class SignedOut extends Error {},
 }));
 
@@ -16,6 +17,7 @@ afterEach(() => {
   server.url = 'https://w.example';
   token.get = vi.fn(async (_server?: string) => 't');
   fetchMock.mockReset();
+  vi.mocked(forgetSession).mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -42,7 +44,20 @@ describe('request', () => {
   });
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(request('/dashboard')).rejects.toThrow(/https:\/\/w\.example.*CORS_ALLOWED_ORIGINS/);
+    await expect(request('/dashboard')).rejects.toThrow(
+      /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC inclui https:\/\/w\.example/,
+    );
+  });
+  it('signsOutWhenTheServerRefusesTheToken', async () => {
+    fetchMock.mockResolvedValue(reply(401));
+    const signedOut = vi.fn();
+    window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+    const error = await request('/dashboard').catch((e: unknown) => e);
+    window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
+    expect(error).toBeInstanceOf(TokenRefused);
+    expect(error).toBeInstanceOf(SignedOut);
+    expect(forgetSession).toHaveBeenCalledOnce();
+    expect(signedOut).toHaveBeenCalledOnce();
   });
   it('turns409RetryIntoRetryable', async () => {
     fetchMock.mockResolvedValue(reply(409, { detail: 'busy; retry' }));

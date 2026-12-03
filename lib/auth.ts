@@ -3,6 +3,7 @@ import { registerPlugin } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { navigate } from '@/lib/navigate';
 import { isNative } from '@/lib/platform';
+import { cannotReach } from '@/lib/reach';
 import { loadClientConfig, serverUrl } from '@/lib/server';
 
 /* Login, the same on the web and on Android: an OIDC authorization code with
@@ -157,12 +158,15 @@ function provider(server = serverUrl()): Promise<Provider> {
   if (discovery?.server === server) return discovery.lookup;
   const lookup: Promise<Provider> = (async () => {
     const { issuer, clientId } = await loadClientConfig(server);
-    const unreachable = () =>
-      new Error('Não foi possível contactar o fornecedor de identidade. Confirma a ligação à rede.');
+    const unreachable = (check: string) =>
+      new Error(cannotReach('o fornecedor de identidade', new URL(issuer).origin, check));
     const response = await fetch(`${issuer}/.well-known/openid-configuration`).catch(() => {
-      throw unreachable();
+      throw unreachable('Confirma a ligação à rede e que o fornecedor aceita esta origem.');
     });
-    if (!response.ok) throw unreachable();
+    if (!response.ok)
+      throw new Error(
+        `O fornecedor de identidade respondeu ${response.status} ao pedir a sua configuração.`,
+      );
     return { server, issuer, clientId, endpoints: (await response.json()) as Endpoints };
   })().catch((error: unknown) => {
     // A failed lookup must not stick for the rest of the app's life.
@@ -269,7 +273,6 @@ export function isCallback(url: string) {
   const callback = redirectUri();
   return url === callback || url.startsWith(`${callback}?`) || url.startsWith(`${callback}#`);
 }
-export const isLoggedOut = (url: string) => url.startsWith(NATIVE_LOGGED_OUT);
 
 // The same redirect can arrive twice, as the launch URL and as an event, when
 // Android restarted the app while the browser was in front.
@@ -407,7 +410,10 @@ export async function logout() {
   const session = await readSession(server);
   await forgetSession();
   try {
-    const { clientId, endpoints } = await provider(server);
+    const { issuer, clientId, endpoints } = await provider(server);
+    // The server now names another identity provider: this session's tokens
+    // were never its business, and it holds no session of ours to end.
+    if (session && issuer !== session.issuer) return;
     if (endpoints.revocation_endpoint && session?.refreshToken)
       await fetch(endpoints.revocation_endpoint, {
         method: 'POST',

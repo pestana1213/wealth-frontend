@@ -1,4 +1,5 @@
 import { accessToken, forgetSession, SignedOut } from '@/lib/auth';
+import { cannotReachServer } from '@/lib/reach';
 import { serverUrl } from '@/lib/server';
 
 // Said when the server gives no detail of its own.
@@ -80,6 +81,11 @@ async function problemOf(response: Response): Promise<Problem> {
 // instead of an error on every screen.
 export const SIGNED_OUT_EVENT = 'wealth:signed-out';
 
+// wealth-service itself answered 401: the identity provider gave a token, and
+// the server would not take it. Right after a login that is no expired
+// session but a mismatch between the two, which use-wealth.ts explains.
+export class TokenRefused extends SignedOut {}
+
 export async function request<T>(
   path: string,
   body?: object,
@@ -104,16 +110,14 @@ export async function request<T>(
       body ? { method, headers, body: JSON.stringify(body) } : { method, headers },
     );
   } catch {
-    throw new Error(
-      `Não foi possível contactar ${server}. Confirma o endereço e que o servidor aceita esta origem (CORS_ALLOWED_ORIGINS).`,
-    );
+    throw new Error(cannotReachServer(server));
   }
   // No session, or one that expired beyond rescue: the stored tokens are
   // dropped and the app shows its login.
   if (response.status === 401) {
     await forgetSession();
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-    throw new SignedOut();
+    throw new TokenRefused();
   }
   if (!response.ok) throw new ApiError(response.status, await problemOf(response));
   // 204 No Content has no body to parse: archiving and deleting return nothing.

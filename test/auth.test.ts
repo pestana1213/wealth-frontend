@@ -67,7 +67,6 @@ const storedSession = async () => (await Preferences.get({ key: 'wealth:session'
 // this tab's memory (epoch, caches) knows nothing of it.
 async function otherTabSwitchesTo(server: string) {
   await Preferences.remove({ key: 'wealth:session' });
-  localStorage.removeItem('wealth:client-config');
   localStorage.setItem('wealth:server', server);
 }
 
@@ -105,6 +104,29 @@ describe('login', () => {
     expect(url.searchParams.get('response_type')).toBe('code');
     expect(url.searchParams.get('scope')).toBe('openid profile email');
     expect(url.searchParams.get('state')).toBeTruthy();
+  });
+
+  it('theChallengeIsTheHashOfTheVerifierSentForTheCode', async () => {
+    const url = await callbackFor();
+    const challenge = new URL(vi.mocked(navigate).mock.calls[0][0]).searchParams.get(
+      'code_challenge',
+    );
+    await finishLogin(url);
+    const verifier = bodyOf(calls(TOKEN)[0]).get('code_verifier')!;
+    expect(verifier).toMatch(/^[\w-]{43,128}$/);
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    expect(challenge).toBe(Buffer.from(digest).toString('base64url'));
+  });
+
+  it('explainsAnUnreachableIdentityProvider', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/.well-known/openid-configuration')) throw new TypeError('Failed to fetch');
+        return fetchMock(url, init);
+      }),
+    );
+    await expect(startLogin()).rejects.toThrow(/CSP_CONNECT_SRC inclui http:\/\/localhost:8180/);
   });
 
   it('finishLoginIgnoresAForeignState', async () => {
@@ -303,6 +325,25 @@ describe('logout', () => {
     expect(`${url.origin}${url.pathname}`).toBe(endpointsOf(ISSUER).end_session_endpoint);
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe('http://localhost:3000/');
     expect(url.searchParams.get('id_token_hint')).toBe('id-token');
+  });
+
+  it('logoutSendsNothingToAnotherIdentityProvider', async () => {
+    // The server moved to another provider since this session was opened.
+    await saveSession({
+      issuer: 'http://localhost:8380/realms/old',
+      accessToken: 'a',
+      refreshToken: 'r1',
+      idToken: 'id-token',
+      expiresAt: Date.now() + 600_000,
+    });
+    await logout();
+    expect(await readSession()).toBeNull();
+    expect(calls(endpointsOf(ISSUER).revocation_endpoint)).toHaveLength(0);
+    expect(navigate).not.toHaveBeenCalled();
+    for (const [url, init] of fetchMock.mock.calls) {
+      expect(url).not.toContain('id-token');
+      expect((init?.body as string | undefined) ?? '').not.toContain('r1');
+    }
   });
 
   it('logoutWithoutARefreshTokenRevokesNothing', async () => {
