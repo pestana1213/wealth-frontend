@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- styles.xml points AppTheme at these three names. Graphite keeps the native
+     chrome, including the notification accent in capacitor.config.ts, in step
+     with the web palette. -->
+<resources>
+    <color name="colorPrimary">#16181C</color>
+    <color name="colorPrimaryDark">#0C0D0F</color>
+    <color name="colorAccent">#16181C</color>
+</resources>

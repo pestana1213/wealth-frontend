@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash background in the dark theme: the paper token, so the launch does
+     not flash porcelain white before the WebView paints. -->
+<resources>
+    <color name="ic_launcher_background">#0C0D0F</color>
+</resources>

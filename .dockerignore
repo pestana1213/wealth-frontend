@@ -1,0 +1,8 @@
+.git
+.github
+dist
+node_modules
+android
+npm-debug.log*
+.env*
+README.md

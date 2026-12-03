@@ -1,0 +1,382 @@
+'use client';
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Check,
+  ChevronRight,
+  Landmark,
+  PieChart,
+  TrendingUp,
+} from 'lucide-react';
+import { Money, Ring } from '@/components/kit';
+import { Sparkline } from '@/components/valuation-chart';
+import { monthYear, money, percent, signed } from '@/lib/format';
+import { goalLine, progressOf } from '@/lib/goals';
+import { EFFECT_LABEL, historyEffect, type Effect } from '@/lib/movement';
+import { OVERFLOW } from '@/lib/palette';
+import {
+  categoryLabel,
+  type Account,
+  type BucketView,
+  type GoalView,
+  type Transaction,
+  type Valuation,
+} from '@/lib/types';
+import { gainOf } from '@/lib/use-wealth';
+
+/* ------------------------------------------------------------------ Movements */
+// Finds the account a bucket is in, to tell an allocation from a transfer.
+export type AccountOf = (bucketId: string) => string | undefined;
+
+export function EffectIcon({ effect }: { effect: Effect }) {
+  if (effect === 'INCOME') return <ArrowDownLeft />;
+  if (effect === 'EXPENSE') return <ArrowUpRight />;
+  return effect === 'TRANSFER' ? <ArrowLeftRight /> : <PieChart />;
+}
+
+export function MovementIcon({
+  item,
+  accountOf,
+}: {
+  item: Transaction;
+  accountOf: AccountOf;
+}) {
+  return <EffectIcon effect={historyEffect(item, accountOf)} />;
+}
+
+// wealth-service writes "Reversal of <id>" on a reversal; that is not for people.
+export const noteOf = (item: Transaction) =>
+  item.reversalOf ? '' : (item.description ?? '');
+
+export function movementTitle(item: Transaction, accountOf: AccountOf) {
+  if (item.reversalOf) return 'Reversão';
+  if (item.description) return item.description;
+  if (item.type === 'EXPENSE' && categoryLabel(item.category) !== 'Outra')
+    return categoryLabel(item.category);
+  return EFFECT_LABEL[historyEffect(item, accountOf)];
+}
+
+export function movementRoute(item: Transaction) {
+  const ends = [item.source?.name, item.destination?.name].filter(Boolean);
+  return ends.length ? ends.join(' → ') : 'Sem origem ou destino';
+}
+
+export function TxRow({
+  item,
+  status,
+  accountOf,
+  onOpen,
+}: {
+  item: Transaction;
+  status?: 'reversal' | 'reversed';
+  accountOf: AccountOf;
+  onOpen: () => void;
+}) {
+  const value = Number(item.transactionAmount) || 0;
+  return (
+    <button
+      type="button"
+      className={`tx${status ? ' is-muted' : ''}`}
+      data-type={item.type.toLowerCase()}
+      onClick={onOpen}
+    >
+      <span className="tx-icon" aria-hidden="true">
+        <MovementIcon item={item} accountOf={accountOf} />
+      </span>
+      <span className="tx-text">
+        <b>{movementTitle(item, accountOf)}</b>
+        <small>
+          {status === 'reversed' ? 'Revertido · ' : ''}
+          {movementRoute(item)}
+        </small>
+      </span>
+      <span className="tx-amount">
+        {item.type === 'INCOME' ? '+' : item.type === 'EXPENSE' ? '−' : ''}
+        {money(value)}
+      </span>
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ Allocation bar
+   The same money split by purpose; what has no purpose is drawn as texture. */
+export type Segment = {
+  id: string;
+  name: string;
+  amount: number;
+  color: string;
+  hatched?: boolean;
+};
+export function AllocationBar({
+  segments,
+  onPick,
+}: {
+  segments: Segment[];
+  onPick?: (id: string) => void;
+}) {
+  const drawn = segments.filter((item) => item.amount > 0);
+  const total = drawn.reduce((sum, item) => sum + item.amount, 0);
+  if (!drawn.length) return <div className="bar bar-empty" />;
+  return (
+    <div className="bar">
+      {drawn.map((item, index) => {
+        const style = {
+          flexGrow: item.amount,
+          ['--c' as string]: item.color,
+          animationDelay: `${index * 60}ms`,
+        };
+        const className = item.hatched ? 'bar-seg hatched' : 'bar-seg';
+        return onPick && !item.hatched ? (
+          <button
+            key={item.id}
+            type="button"
+            className={className}
+            style={style}
+            aria-label={`${item.name}: ${money(item.amount)}, ${percent(item.amount, total).toFixed(0)}%`}
+            onClick={() => onPick(item.id)}
+          />
+        ) : (
+          <span key={item.id} className={className} style={style} />
+        );
+      })}
+    </div>
+  );
+}
+
+export function Legend({ segments }: { segments: Segment[] }) {
+  const drawn = segments.filter((item) => item.amount > 0);
+  const total = drawn.reduce((sum, item) => sum + item.amount, 0);
+  return (
+    <ul className="legend">
+      {drawn.map((item) => (
+        <li key={item.id}>
+          <i
+            className={item.hatched ? 'dot hatched' : 'dot'}
+            style={{ ['--c' as string]: item.color }}
+          />
+          {item.name}
+          <b>{percent(item.amount, total).toFixed(0)}%</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------------ Accounts */
+export function AccountRow({
+  account,
+  color,
+  share,
+  valuations,
+  onOpen,
+}: {
+  account: Account;
+  color: string;
+  share: number;
+  valuations: Valuation[];
+  onOpen: () => void;
+}) {
+  const investing = account.marketValue != null;
+  const gain = gainOf(account);
+  const Icon = investing ? TrendingUp : Landmark;
+  return (
+    <button type="button" className="card-row" onClick={onOpen}>
+      <span className="badge-icon" style={{ ['--c' as string]: color }}>
+        <Icon />
+      </span>
+      <span className="card-row-text">
+        <b>{account.name}</b>
+        <small>
+          {investing ? (
+            <em className={gain < 0 ? 'out' : 'in'}>{signed(gain)}</em>
+          ) : (
+            `${share.toFixed(0)}% do total`
+          )}
+        </small>
+      </span>
+      <Sparkline valuations={valuations} />
+      <span className="card-row-amount">
+        <Money value={Number(account.marketValue ?? account.currentAmount)} />
+      </span>
+      <ChevronRight className="chev" />
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ Account split
+   What an account's buckets claim and what is left free. A negative free amount
+   is allowed: the buckets promise more than the account holds. It is a warning,
+   drawn in the allocation colour, never as an error. */
+export function AccountSplit({
+  account,
+  segments,
+  onPick,
+}: {
+  account: Account;
+  segments: Segment[];
+  onPick?: (id: string) => void;
+}) {
+  const free = Number(account.availableAmount);
+  const short = free < 0;
+  return (
+    <div className="account-split">
+      {account.buckets.length > 0 && (
+        <AllocationBar segments={segments} onPick={onPick} />
+      )}
+      <dl>
+        <div>
+          <dt>Alocado</dt>
+          <dd>{money(account.allocatedAmount)}</dd>
+        </div>
+        <div className={short ? 'short' : undefined}>
+          <dt>{short ? 'Alocado a mais' : 'Por alocar'}</dt>
+          <dd>{money(short ? -free : free)}</dd>
+        </div>
+      </dl>
+      {short && (
+        <p className="warn-note">
+          <AlertTriangle aria-hidden="true" />
+          As finalidades desta conta somam mais {money(-free)} do que o saldo.
+          Retira de uma finalidade ou regista o dinheiro em falta.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ Purposes */
+export function BucketRow({
+  bucket,
+  color,
+  note,
+  stages = true,
+  onOpen,
+}: {
+  bucket: BucketView;
+  color: string;
+  // Shown before the goal, e.g. the account the bucket lives in.
+  note?: string;
+  // Lists every goal under the row when there is more than one.
+  stages?: boolean;
+  onOpen: () => void;
+}) {
+  const balance = Number(bucket.currentAmount);
+  const line = goalLine(bucket.goals, balance);
+  return (
+    <div className="bucket-item">
+      <button type="button" className="card-row" onClick={onOpen}>
+        <Ring value={line.target ? line.done : 0} color={color}>
+          {line.target ? `${Math.min(100, line.done).toFixed(0)}` : ''}
+        </Ring>
+        <span className="card-row-text">
+          <b>{bucket.name}</b>
+          <small className={line.all.length && line.done >= 100 ? 'in' : undefined}>
+            {note ? `${note} · ` : ''}
+            {line.text}
+          </small>
+        </span>
+        <span className="card-row-amount">
+          <Money value={balance} />
+          {line.target > 0 && <small>de {money(line.target)}</small>}
+        </span>
+        <ChevronRight className="chev" />
+      </button>
+      {stages && bucket.goals.length > 1 && (
+        <GoalStages goals={bucket.goals} balance={balance} color={color} />
+      )}
+    </div>
+  );
+}
+
+// Every goal of one bucket, each measured against the same balance.
+export function GoalStages({
+  goals,
+  balance,
+  color,
+}: {
+  goals: GoalView[];
+  balance: number;
+  color: string;
+}) {
+  return (
+    <ul className="goal-stages" style={{ ['--c' as string]: color }}>
+      {goals.map((goal) => {
+        const item = progressOf(goal, balance);
+        return (
+          <li key={goal.id} data-reached={item.reached ? '' : undefined}>
+            <span className="stage-mark" aria-hidden="true">
+              {item.reached && <Check />}
+            </span>
+            <span className="stage-text">
+              <b>{money(goal.goalAmount)}</b>
+              <small>
+                {goal.goalObjective ? monthYear(goal.goalObjective) : 'sem data'}
+              </small>
+            </span>
+            <span className="goal-track" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, item.done)}%` }} />
+            </span>
+            <small className="stage-share">
+              {Math.min(100, item.done).toFixed(0)}%
+            </small>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function GoalCard({
+  bucket,
+  account,
+  color,
+  onOpen,
+}: {
+  bucket: BucketView;
+  account?: string;
+  color: string;
+  onOpen: () => void;
+}) {
+  const balance = Number(bucket.currentAmount);
+  const line = goalLine(bucket.goals, balance);
+  // The track runs to the largest goal; each goal is a mark along it.
+  const top = Math.max(0, ...bucket.goals.map((goal) => Number(goal.goalAmount)));
+  return (
+    <button
+      type="button"
+      className="goal-card"
+      style={{ ['--c' as string]: color }}
+      onClick={onOpen}
+    >
+      <span className="goal-card-top">
+        <b>{bucket.name}</b>
+        <Ring value={line.target ? line.done : 0} color={color} size={36} />
+      </span>
+      <Money value={balance} />
+      <small>
+        {account ? `${account} · ` : ''}
+        {line.target ? line.text : 'Sem objetivo'}
+      </small>
+      <span className="goal-track milestones" aria-hidden="true">
+        <span style={{ width: `${Math.min(100, percent(balance, top))}%` }} />
+        {bucket.goals.length > 1 &&
+          bucket.goals.map((goal) => (
+            <i
+              key={goal.id}
+              style={{ left: `${percent(Number(goal.goalAmount), top)}%` }}
+            />
+          ))}
+      </span>
+    </button>
+  );
+}
+
+export const UNALLOCATED_SEGMENT = (amount: number): Segment => ({
+  id: 'por-alocar',
+  name: 'Por alocar',
+  amount: Math.max(0, amount),
+  color: OVERFLOW,
+  hatched: true,
+});

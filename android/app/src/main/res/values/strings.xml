@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">wealth</string>
+    <string name="title_activity_main">wealth</string>
+    <string name="package_name">com.joaonogueira.wealth</string>
+    <string name="custom_url_scheme">com.joaonogueira.wealth</string>
+</resources>
