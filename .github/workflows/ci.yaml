@@ -26,6 +26,58 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # The scenarios in test/scenarios against a real wealth-service: Postgres
+  # and Keycloak from its compose.yaml, and the service built from source
+  # (its image on GHCR is private).
+  parity:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out wealth-service
+        uses: actions/checkout@v4
+        with:
+          repository: pestana1213/wealth-service
+          path: wealth-service
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: wealth-service/pom.xml
+
+      - name: Start Postgres and Keycloak
+        working-directory: wealth-service
+        run: docker compose up -d --wait
+
+      - name: Build and start wealth-service
+        working-directory: wealth-service
+        run: |
+          ./mvnw -B -q package -DskipTests
+          nohup java -jar target/wealth-service-*.jar > service.log 2>&1 &
+
+      - name: Wait for Keycloak and the service
+        run: |
+          for url in http://localhost:8180/realms/wealth http://localhost:8080/actuator/health; do
+            timeout 180 sh -c "until curl -fs $url > /dev/null; do sleep 2; done"
+          done
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run test:parity
+
+      - name: Service log
+        if: failure()
+        run: cat wealth-service/service.log
+
   # On main, once the checks pass: publish the nginx image to the GitHub
   # Container Registry of whichever repository runs this.
   publish:

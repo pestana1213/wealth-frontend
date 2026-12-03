@@ -61,6 +61,13 @@ npm run dev        # http://localhost:3000
 | `npm run lint`      | oxlint                                                        |
 | `npm run build`     | Static build in `dist/`, with the service worker `dist/sw.js` |
 
+`npm run test:parity` runs the scenarios in `test/scenarios`, the rules
+local mode must follow, against a real wealth-service. Start Postgres
+and Keycloak with the service's `compose.yaml` (`docker compose up -d`) and the
+service itself (`./mvnw spring-boot:run`), then run it. Each scenario signs in
+as a new Keycloak user. `WEALTH_SERVICE_URL` (default `http://localhost:8080`)
+and `KEYCLOAK_URL` (default `http://localhost:8180`) point it elsewhere.
+
 Optional build-time settings live in `.env` (see `.env.example`):
 `VITE_DEFAULT_SERVER_URL` pre-fills the server address on first launch.
 
