@@ -1,7 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { normalizeServerUrl, serverUrl, setServerUrl } from '@/lib/server';
+import * as auth from '@/lib/native-auth';
 import { readSession } from '@/lib/native-auth';
 import { Preferences } from '@capacitor/preferences';
+
+vi.mock('@/lib/native-auth', async (original) => {
+  const actual = await original<typeof import('@/lib/native-auth')>();
+  return { ...actual, forgetSession: vi.fn(actual.forgetSession) };
+});
 
 beforeEach(async () => {
   localStorage.clear();
@@ -48,5 +54,21 @@ describe('setServerUrl', () => {
     expect(serverUrl()).toBe('https://old.example');
     expect(localStorage.getItem('wealth:apiUrl')).toBeNull();
     expect(serverUrl()).toBe('https://old.example');
+  });
+  it('clears the session before the address changes', async () => {
+    await setServerUrl('https://one.example');
+    let seen = '';
+    vi.mocked(auth.forgetSession).mockImplementationOnce(async () => {
+      seen = serverUrl();
+    });
+    await setServerUrl('https://two.example');
+    expect(seen).toBe('https://one.example');
+    expect(serverUrl()).toBe('https://two.example');
+  });
+  it('keeps the old address when the session cannot be cleared', async () => {
+    await setServerUrl('https://one.example');
+    vi.mocked(auth.forgetSession).mockRejectedValueOnce(new Error('boom'));
+    await expect(setServerUrl('https://two.example')).rejects.toThrow('boom');
+    expect(serverUrl()).toBe('https://one.example');
   });
 });

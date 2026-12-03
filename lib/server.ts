@@ -41,10 +41,13 @@ export function serverUrl(): string {
 export async function setServerUrl(url: string): Promise<void> {
   const next = normalizeServerUrl(url);
   const changed = next !== serverUrl();
+  if (changed) {
+    // Clear first: if that fails the address stays, and the old server's token
+    // can never be sent to the new one.
+    await forgetSession();
+    await forgetPending();
+    localStorage.removeItem(CLIENT_CONFIG);
+    resetDiscovery();
+  }
   localStorage.setItem(STORED, next);
-  if (!changed) return;
-  localStorage.removeItem(CLIENT_CONFIG);
-  await forgetSession();
-  await forgetPending();
-  resetDiscovery();
 }
