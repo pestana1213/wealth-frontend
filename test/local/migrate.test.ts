@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '@/lib/local/db';
 import { MIGRATIONS, migrate, type Migration } from '@/lib/local/migrate';
