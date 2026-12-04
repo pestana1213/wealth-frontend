@@ -21,15 +21,20 @@ export const languages = (Object.keys(LANGUAGES) as Language[]).map(
 
 const STORED_LANGUAGE = 'wealth:language';
 
-function stored(): Language {
+function stored(): Language | null {
   try {
-    return localStorage.getItem(STORED_LANGUAGE) === 'pt' ? 'pt' : 'en';
+    const value = localStorage.getItem(STORED_LANGUAGE);
+    return value === 'en' || value === 'pt' ? value : null;
   } catch {
-    return 'en';
+    return null;
   }
 }
 
-let current: Language = stored();
+// Until the person picks one, the app speaks the device's language.
+const device = (): Language =>
+  navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en';
+
+let current: Language = stored() ?? device();
 const listeners = new Set<() => void>();
 document.documentElement.lang = LANGUAGES[current].locale;
 
