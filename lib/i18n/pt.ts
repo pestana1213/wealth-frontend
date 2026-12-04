@@ -60,6 +60,42 @@ export const pt: Messages = {
       endsOn: 'Fim',
       mode: 'Modo',
     },
+    refused: {
+      amount: 'Indica um montante com duas casas decimais no máximo.',
+      amountPositive: 'O montante tem de ser maior do que zero.',
+      amountNotNegative: 'O montante não pode ser negativo.',
+      name: 'Indica um nome.',
+      tooLong: 'Usa no máximo 255 caracteres.',
+      date: 'Indica uma data válida.',
+      futureDate: 'A data não pode ser no futuro.',
+      category: 'Escolhe uma das categorias.',
+      accountType: 'Escolhe um tipo de conta.',
+      id: 'Essa referência não é válida.',
+      noSides: 'Um movimento precisa de uma origem ou de um destino.',
+      sameSides: 'A origem e o destino são o mesmo.',
+      accountOrBucket: 'Cada lado é uma conta ou uma finalidade, não ambas.',
+      accountNotFound: 'Conta não encontrada.',
+      bucketNotFound: 'Finalidade não encontrada.',
+      goalNotFound: 'Objetivo não encontrado.',
+      transactionNotFound: 'Movimento não encontrado.',
+      bucketBelowZero: 'Uma finalidade não pode ficar abaixo de zero.',
+      bucketElsewhere: 'A finalidade já não está nessa conta.',
+      reversalOfReversal:
+        'Uma reversão não pode ser revertida. Regista antes um movimento novo.',
+      alreadyReversed: 'Este movimento já foi revertido.',
+      reversalBucketArchived:
+        'Uma finalidade deste movimento está arquivada, por isso já não pode ser revertido.',
+      reversalBucketMoved:
+        'Uma finalidade deste movimento mudou de conta desde então, por isso já não pode ser revertido.',
+      bucketArchived: 'Esta finalidade está arquivada.',
+      archiveNotEmpty:
+        'A finalidade ainda tem dinheiro. Tira-o antes de a arquivar.',
+      moveNotEmpty:
+        'A finalidade ainda tem dinheiro. Tira-o antes de mudar a conta.',
+      valuationNotInvestment:
+        'Só se registam valores em contas de investimento.',
+      valuationExists: 'Já há um valor registado para esta data.',
+    },
   },
   notices: {
     saved: 'Guardado',

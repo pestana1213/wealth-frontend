@@ -69,6 +69,44 @@ export const en = {
       endsOn: 'End',
       mode: 'Mode',
     },
+    // Why data kept on this device refused a change: the same refusals, for
+    // the same reasons, as wealth-service.
+    refused: {
+      amount: 'Enter an amount with at most two decimals.',
+      amountPositive: 'The amount must be more than zero.',
+      amountNotNegative: 'The amount cannot be negative.',
+      name: 'Enter a name.',
+      tooLong: 'Keep it to 255 characters.',
+      date: 'Enter a valid date.',
+      futureDate: 'The date cannot be in the future.',
+      category: 'Pick one of the categories.',
+      accountType: 'Pick an account type.',
+      id: 'That reference is not valid.',
+      noSides: 'A transaction needs an origin or a destination.',
+      sameSides: 'The origin and the destination are the same.',
+      accountOrBucket: 'Each side is an account or a bucket, not both.',
+      accountNotFound: 'Account not found.',
+      bucketNotFound: 'Bucket not found.',
+      goalNotFound: 'Goal not found.',
+      transactionNotFound: 'Transaction not found.',
+      bucketBelowZero: 'A bucket cannot go below zero.',
+      bucketElsewhere: 'The bucket is no longer in that account.',
+      reversalOfReversal:
+        'A reversal cannot be reversed. Record a new transaction instead.',
+      alreadyReversed: 'This transaction was already reversed.',
+      reversalBucketArchived:
+        'A bucket in this transaction is archived, so it can no longer be reversed.',
+      reversalBucketMoved:
+        'A bucket in this transaction has moved to another account, so it can no longer be reversed.',
+      bucketArchived: 'This bucket is archived.',
+      archiveNotEmpty:
+        'The bucket still holds money. Move it out before archiving the bucket.',
+      moveNotEmpty:
+        'The bucket still holds money. Move it out before changing its account.',
+      valuationNotInvestment:
+        'Values can only be recorded for investment accounts.',
+      valuationExists: 'A value is already recorded for this date.',
+    },
   },
   notices: {
     saved: 'Saved',
