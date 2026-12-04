@@ -522,22 +522,33 @@ export const dueOccurrences = (
     ...movement(recurring),
   }));
 
+// An AUTO recurring the ledger refused to record: its oldest occurrence
+// still waiting, and why. Nobody can confirm it by hand, so the person needs
+// to hear of it.
+export type Stuck = {
+  recurringId: string;
+  name: string;
+  dueOn: string;
+  reason: RefusalKey;
+};
+
 // The AUTO occurrences due through today, recorded in date order as a daily
 // job would have, each against the balances the ones before it left. The
 // service's job records nothing yet, so this part is the device's own: an
 // occurrence the ledger refuses (a bucket too low, archived or moved) is
 // neither recorded nor skipped. It and the later ones of its recurring stay
-// pending for the next catch-up, while other recurrings go on. Each recorded
-// occurrence moves its recurring past it, so a second run finds nothing new.
+// pending for the next catch-up, while other recurrings go on; `stuck` names
+// each such recurring once. Each recorded occurrence moves its recurring past
+// it, so a second run finds nothing new.
 export function catchUp(
   rows: RecurringRow[],
   places: Places,
   today: string,
   newId: () => string,
-): Recorded[] {
+): { recorded: Recorded[]; stuck: Stuck[] } {
   const accounts = new Map(places.accounts);
   const buckets = new Map(places.buckets);
-  const stuck = new Set<string>();
+  const stuck = new Map<string, Stuck>();
   const recorded: Recorded[] = [];
   const auto = rows.filter((recurring) => recurring.mode === 'AUTO');
   for (const { recurring, on } of dueThrough(auto, today)) {
@@ -551,7 +562,12 @@ export function catchUp(
       newId(),
     );
     if (done instanceof Refusal) {
-      stuck.add(recurring.id);
+      stuck.set(recurring.id, {
+        recurringId: recurring.id,
+        name: recurring.name,
+        dueOn: on,
+        reason: done.key,
+      });
       continue;
     }
     for (const account of done.posting.accounts)
@@ -559,5 +575,5 @@ export function catchUp(
     for (const bucket of done.posting.buckets) buckets.set(bucket.id, bucket);
     recorded.push(done);
   }
-  return recorded;
+  return { recorded, stuck: [...stuck.values()] };
 }
