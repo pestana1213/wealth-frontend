@@ -463,12 +463,15 @@ export function useWealth() {
         await localSaved();
       },
     });
-    writerLock.current = lock;
-    return () => {
+    // Leaving local mode stops this page the way unmounting does, so it never
+    // shows "open in another tab" on its way out.
+    const close = () => {
       current = false;
       lock.stop();
       document.removeEventListener('visibilitychange', visible);
     };
+    writerLock.current = { takeOver: () => lock.takeOver(), stop: close };
+    return close;
   }
 
   // Reads the mode once; with none yet, the picker shows.

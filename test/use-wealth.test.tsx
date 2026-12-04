@@ -239,4 +239,22 @@ describe('useWealth on this device', () => {
     act(() => root.unmount());
     expect(lock.stop).toHaveBeenCalledOnce();
   });
+
+  it('leavesForTheServerWithoutSayingAnotherTabHasTheData', async () => {
+    const root = createRoot(document.createElement('div'));
+    await act(async () => root.render(<Probe />));
+    act(() => lock.change('writer'));
+    await vi.waitFor(() => expect(w.me).toEqual({ userId: 'u1' }));
+
+    await act(() => w.chooseMode({ kind: 'server', url: '' }));
+    expect(lock.stop).toHaveBeenCalledOnce();
+    // What stopping makes the lock do: this page lets go.
+    await act(() => lock.letGo());
+    expect(w.elsewhere).toBe(false);
+    expect(JSON.parse(localStorage.getItem('wealth:mode')!)).toEqual({
+      kind: 'server',
+      url: '',
+    });
+    act(() => root.unmount());
+  });
 });
