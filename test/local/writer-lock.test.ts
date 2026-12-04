@@ -111,4 +111,24 @@ describe('claimWriter', () => {
     await settle();
     expect(first.states).toEqual(['writer', 'elsewhere', 'writer']);
   });
+
+  // React's StrictMode claims, stops and claims again before the browser,
+  // a task later, grants the first request.
+  it('lets go of a lock granted after stop, for the next tab', async () => {
+    const now = lockManager();
+    const locks = {
+      request: async (...args: Parameters<LockManager['request']>) => {
+        await settle();
+        return now.request(...args);
+      },
+    } as LockManager;
+    const first = openTab(locks);
+    first.lock.stop();
+    const second = openTab(locks);
+    await settle();
+    await settle();
+    expect(first.states).toEqual([]);
+    expect(first.letGo).not.toHaveBeenCalled();
+    expect(second.states).toEqual(['writer']);
+  });
 });
