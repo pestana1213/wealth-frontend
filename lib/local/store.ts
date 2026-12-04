@@ -24,6 +24,7 @@ import {
   type ValuationRow,
 } from '@/lib/local/rules/model';
 import {
+  catchUp,
   confirm,
   createRecurring,
   deleteRecurring,
@@ -343,12 +344,19 @@ async function insertGoal(tx: Db, goal: GoalRow) {
   );
 }
 
+export type LocalStore = WealthStore & {
+  // Records every AUTO occurrence due through today, which the server's daily
+  // job would. Run it when the app opens and when it comes back to the
+  // foreground; a second run records nothing.
+  catchUpAuto(): Promise<void>;
+};
+
 // Opens the store on a database, bringing its schema up to date first.
 // `today` is the date the store believes it is (yyyy-mm-dd).
 export async function openLocalStore(
   db: Db,
   today: () => string,
-): Promise<WealthStore> {
+): Promise<LocalStore> {
   await migrate(db);
   const inTransaction = <T>(work: (tx: Db) => Promise<T>) =>
     db.transaction(work);
@@ -601,6 +609,17 @@ export async function openLocalStore(
           ],
         );
         await saveRecurring(tx, skipped.recurring);
+      }),
+
+    catchUpAuto: () =>
+      inTransaction(async (tx) => {
+        const recorded = catchUp(
+          await loadRecurrings(tx),
+          await loadPlaces(tx),
+          today(),
+          uuidv7,
+        );
+        for (const occurrence of recorded) await writeRecorded(tx, occurrence);
       }),
   };
 }

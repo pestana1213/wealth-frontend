@@ -521,3 +521,43 @@ export const dueOccurrences = (
     dueOn: on,
     ...movement(recurring),
   }));
+
+// The AUTO occurrences due through today, recorded in date order as a daily
+// job would have, each against the balances the ones before it left. The
+// service's job records nothing yet, so this part is the device's own: an
+// occurrence the ledger refuses (a bucket too low, archived or moved) is
+// neither recorded nor skipped. It and the later ones of its recurring stay
+// pending for the next catch-up, while other recurrings go on. Each recorded
+// occurrence moves its recurring past it, so a second run finds nothing new.
+export function catchUp(
+  rows: RecurringRow[],
+  places: Places,
+  today: string,
+  newId: () => string,
+): Recorded[] {
+  const accounts = new Map(places.accounts);
+  const buckets = new Map(places.buckets);
+  const stuck = new Set<string>();
+  const recorded: Recorded[] = [];
+  const auto = rows.filter((recurring) => recurring.mode === 'AUTO');
+  for (const { recurring, on } of dueThrough(auto, today)) {
+    if (stuck.has(recurring.id)) continue;
+    const done = record(
+      recurring,
+      on,
+      recurring.amount,
+      on,
+      { accounts, buckets },
+      newId(),
+    );
+    if (done instanceof Refusal) {
+      stuck.add(recurring.id);
+      continue;
+    }
+    for (const account of done.posting.accounts)
+      accounts.set(account.id, account);
+    for (const bucket of done.posting.buckets) buckets.set(bucket.id, bucket);
+    recorded.push(done);
+  }
+  return recorded;
+}
