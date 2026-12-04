@@ -9,10 +9,12 @@ import {
   CalendarClock,
   Landmark,
   LogOut,
+  MonitorSmartphone,
   Pencil,
   PieChart,
   Plus,
   Repeat,
+  Server,
   Target,
   Trash2,
   TrendingUp,
@@ -67,6 +69,8 @@ import {
 } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
 import { reversedIds } from '@/lib/history';
+import type { Mode } from '@/lib/mode';
+import { serverUrl } from '@/lib/server';
 import {
   accountSide,
   blankDraft,
@@ -2053,18 +2057,20 @@ export function SettingsSheet({
   onIntro: () => void;
 }) {
   const [leaving, setLeaving] = useState(false);
+  // On this device there is nobody signed in, nor anyone to sign out.
+  const me = w.mode?.kind === 'server' ? w.me : null;
   return (
     <div className="flow">
-      {w.me && (
+      {me && (
         <div className="profile-card">
-          <span className="avatar big">{initial(w.me.name ?? w.me.email)}</span>
+          <span className="avatar big">{initial(me.name ?? me.email)}</span>
           <span>
-            <b>{w.me.name ?? t().settings.signedIn}</b>
-            <small>{w.me.email}</small>
+            <b>{me.name ?? t().settings.signedIn}</b>
+            <small>{me.email}</small>
           </span>
         </div>
       )}
-      {w.me && (
+      {me && (
         <section className="block">
           <h3>{t().settings.session}</h3>
           {leaving ? (
@@ -2137,7 +2143,51 @@ export function SettingsSheet({
         </button>
       </section>
       {isNative() && <NativeSettings w={w} />}
-      <ServerSettings w={w} />
+      {w.mode && <DataSettings w={w} mode={w.mode} />}
+      {w.mode?.kind === 'server' && <ServerSettings w={w} />}
     </div>
+  );
+}
+
+// Where the data is kept, and the switch to the other place. Switching
+// deletes nothing: the data on this device waits for the next switch back.
+function DataSettings({ w, mode }: { w: Wealth; mode: Mode }) {
+  const local = mode.kind === 'local';
+  return (
+    <section className="block">
+      <h3>{t().mode.data}</h3>
+      <div className="menu-item">
+        <span className="menu-icon">
+          {local ? <MonitorSmartphone /> : <Server />}
+        </span>
+        <span className="menu-text">
+          {local ? t().mode.local : t().mode.server}
+          <small>
+            {local
+              ? t().mode.localHint
+              : serverUrl().replace(/^https?:\/\//, '') || t().mode.serverHint}
+          </small>
+        </span>
+      </div>
+      <button
+        type="button"
+        className="menu-item"
+        onClick={() =>
+          void w.chooseMode(
+            local ? { kind: 'server', url: serverUrl() } : { kind: 'local' },
+          )
+        }
+      >
+        <span className="menu-icon">
+          <ArrowLeftRight />
+        </span>
+        <span className="menu-text">
+          {local ? t().mode.useServer : t().mode.useLocal}
+          <small>
+            {local ? t().mode.useServerHint : t().mode.useLocalHint}
+          </small>
+        </span>
+      </button>
+    </section>
   );
 }

@@ -1,0 +1,71 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { SettingsSheet } from '@/components/flows';
+import type { Mode } from '@/lib/mode';
+import type { Wealth } from '@/lib/use-wealth';
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+const chooseMode = vi.fn(async () => {});
+
+function render(mode: Mode) {
+  const w = {
+    mode,
+    me: { userId: 'u1', name: 'Ana Lima', email: 'ana@example.com' },
+    data: { userId: 'u1' },
+    chooseMode,
+  } as unknown as Wealth;
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  act(() =>
+    root.render(
+      <SettingsSheet
+        w={w}
+        open={() => {}}
+        close={() => {}}
+        theme="system"
+        setTheme={() => {}}
+        onIntro={() => {}}
+      />,
+    ),
+  );
+}
+const button = (text: string) =>
+  [...host.querySelectorAll('button')].find((item) =>
+    item.textContent?.includes(text),
+  );
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  localStorage.clear();
+  chooseMode.mockClear();
+});
+
+it('showsLocalModeWithNobodyToSignOut', () => {
+  render({ kind: 'local' });
+  expect(host.textContent).toContain('On this device');
+  expect(host.textContent).not.toContain('Ana Lima');
+  expect(button('Sign out')).toBeUndefined();
+  expect(host.querySelector('input')).toBeNull();
+
+  act(() => button('Use my server instead')!.click());
+  expect(chooseMode).toHaveBeenCalledWith({ kind: 'server', url: '' });
+});
+
+it('showsTheServerInUseAndSwitchesBackToTheDevice', () => {
+  localStorage.setItem('wealth:server', 'https://w.example');
+  render({ kind: 'server', url: 'https://w.example' });
+  expect(host.textContent).toContain('On my server');
+  expect(host.textContent).toContain('w.example');
+  expect(button('Sign out')).toBeDefined();
+  expect(host.querySelector('input')!.value).toBe('https://w.example');
+
+  act(() => button('Use this device instead')!.click());
+  expect(chooseMode).toHaveBeenCalledWith({ kind: 'local' });
+});

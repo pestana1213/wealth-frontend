@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { Alert } from '@/components/kit';
 import { t } from '@/lib/i18n';
-import { serverUrl, setServerUrl } from '@/lib/server';
+import { chooseServer } from '@/lib/mode';
+import { serverUrl } from '@/lib/server';
 import type { Wealth } from '@/lib/use-wealth';
 
 // The wealth-service address, on the web and on Android. Another server
@@ -22,7 +23,7 @@ export function ServerSettings({ w }: { w: Wealth }) {
           event.preventDefault();
           setProblem('');
           setStatus('');
-          setServerUrl(server)
+          chooseServer(server)
             .then((changed) => {
               setServer(serverUrl());
               setStatus(
