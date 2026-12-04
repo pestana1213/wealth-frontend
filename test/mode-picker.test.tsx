@@ -3,12 +3,30 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Page from '@/app/page';
 
-// The device's database is SQLite in memory; this tab is the only one.
-vi.mock('@/lib/local/capacitor-db', async () => {
-  const { openNodeDb } = await import('@/lib/local/node-db');
-  const db = openNodeDb();
-  return { openDeviceDb: async () => db };
+// This device's store, without SQLite (test/store/index.test.ts covers the
+// real one: on Node 22, node:sqlite opens only in the node environment).
+vi.mock('@/lib/store', async () => {
+  const { emptyDashboard } = await import('@/lib/types');
+  const store = {
+    register: async () => ({ id: 'device' }),
+    catchUpAuto: async () => [],
+    dashboard: async () => ({ ...emptyDashboard, userId: 'device' }),
+    transactions: async () => ({
+      content: [],
+      page: 0,
+      totalPages: 0,
+      totalElements: 0,
+    }),
+    recurring: async () => [],
+    dueOccurrences: async () => [],
+  };
+  return {
+    currentStore: () => store,
+    openLocal: async () => store,
+    localSaved: async () => undefined,
+  };
 });
+// This tab is the only one.
 vi.mock('@/lib/local/writer-lock', () => ({
   claimWriter: ({ onChange }: { onChange: (state: 'writer') => void }) => {
     queueMicrotask(() => onChange('writer'));
@@ -57,12 +75,7 @@ it('reachesTheHomeScreenOnThisDeviceWithoutSigningIn', async () => {
 
   await act(async () => button('On this device')!.click());
 
-  // The first open loads the local store and migrates a new database:
-  // slower than a second on a CI runner.
-  await vi.waitFor(
-    () => expect(host.querySelector('nav.dock')).not.toBeNull(),
-    { timeout: 10_000 },
-  );
+  await vi.waitFor(() => expect(host.querySelector('nav.dock')).not.toBeNull());
   expect(host.querySelector('.intro')).not.toBeNull();
   expect(button('Sign in')).toBeUndefined();
   expect(localStorage.getItem('wealth:mode')).toBe('{"kind":"local"}');
