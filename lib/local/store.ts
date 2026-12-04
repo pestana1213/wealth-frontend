@@ -3,7 +3,13 @@ import { t } from '@/lib/i18n';
 import type { Db } from '@/lib/local/db';
 import { migrate } from '@/lib/local/migrate';
 import { createAccount, updateAccount } from '@/lib/local/rules/accounts';
+import {
+  archiveBucket,
+  createBucket,
+  updateBucket,
+} from '@/lib/local/rules/buckets';
 import { dashboard } from '@/lib/local/rules/dashboard';
+import { createGoal, deleteGoal, updateGoal } from '@/lib/local/rules/goals';
 import { historyPage, PAGE_SIZE } from '@/lib/local/rules/history';
 import { record, type Posting } from '@/lib/local/rules/ledger';
 import {
@@ -110,6 +116,14 @@ async function loadTransactions(
 const GOAL =
   'id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS objective';
 
+async function loadGoal(tx: Db, id: string): Promise<GoalRow | undefined> {
+  const [goal] = await tx.query<GoalRow>(
+    `SELECT ${GOAL} FROM goals WHERE id = ? AND deleted_at IS NULL`,
+    [id],
+  );
+  return goal;
+}
+
 async function loadValuations(
   tx: Db,
   accountId?: string,
@@ -152,6 +166,22 @@ async function saveAccount(tx: Db, account: AccountRow) {
   await tx.run(
     'UPDATE accounts SET name = ?, type = ?, current_amount = ?, updated_at = ? WHERE id = ?',
     [account.name, account.type, account.balance, now(), account.id],
+  );
+}
+
+async function insertBucket(tx: Db, bucket: BucketRow) {
+  const at = now();
+  await tx.run(
+    'INSERT INTO buckets (id, account_id, name, current_amount, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [
+      bucket.id,
+      bucket.accountId,
+      bucket.name,
+      bucket.balance,
+      Number(bucket.archived),
+      at,
+      at,
+    ],
   );
 }
 
@@ -198,8 +228,18 @@ async function writePosting(tx: Db, posting: Posting) {
   );
 }
 
+async function insertGoal(tx: Db, goal: GoalRow) {
+  const at = now();
+  await tx.run(
+    'INSERT INTO goals (id, bucket_id, goal_amount, goal_objective, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    [goal.id, goal.bucketId, goal.amount, goal.objective, at, at],
+  );
+}
+
 const notYet = (): Promise<never> =>
-  Promise.reject(new Error('Not kept on this device yet.'));
+  Promise.reject(
+    new Error('Recurring transactions are not kept on this device yet.'),
+  );
 
 // Opens the store on a database, bringing its schema up to date first.
 // `today` is the date the store believes it is (yyyy-mm-dd).
@@ -328,12 +368,55 @@ export async function openLocalStore(
         return valuationView(row);
       }),
 
-    createBucket: notYet,
-    updateBucket: notYet,
-    archiveBucket: notYet,
-    createGoal: notYet,
-    updateGoal: notYet,
-    deleteGoal: notYet,
+    createBucket: (input) =>
+      inTransaction(async (tx) => {
+        const made = check(createBucket(input, await loadPlaces(tx), uuidv7()));
+        await insertBucket(tx, made.bucket);
+        await insertAdjustment(tx, made.adjustment);
+        return { id: made.bucket.id };
+      }),
+
+    updateBucket: (id, body) =>
+      inTransaction(async (tx) => {
+        const made = check(updateBucket(id, body, await loadPlaces(tx)));
+        await saveBucket(tx, made.bucket);
+        if (made.adjustment) await insertAdjustment(tx, made.adjustment);
+      }),
+
+    archiveBucket: (id) =>
+      inTransaction(async (tx) => {
+        const archived = check(archiveBucket(id, await loadPlaces(tx)));
+        if (archived) await saveBucket(tx, archived);
+      }),
+
+    createGoal: (input) =>
+      inTransaction(async (tx) => {
+        await insertGoal(
+          tx,
+          check(createGoal(input, await loadPlaces(tx), uuidv7())),
+        );
+      }),
+
+    updateGoal: (id, body) =>
+      inTransaction(async (tx) => {
+        const goal = check(updateGoal(id, body, await loadGoal(tx, id)));
+        await tx.run(
+          'UPDATE goals SET goal_amount = ?, goal_objective = ?, updated_at = ? WHERE id = ?',
+          [goal.amount, goal.objective, now(), goal.id],
+        );
+      }),
+
+    // Soft: the row keeps a deleted_at, so a later sync can pass it on.
+    deleteGoal: (id) =>
+      inTransaction(async (tx) => {
+        const goal = check(deleteGoal(id, await loadGoal(tx, id)));
+        const at = now();
+        await tx.run(
+          'UPDATE goals SET deleted_at = ?, updated_at = ? WHERE id = ?',
+          [at, at, goal.id],
+        );
+      }),
+
     recurring: notYet,
     dueOccurrences: notYet,
     createRecurring: notYet,
