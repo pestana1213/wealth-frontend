@@ -6,13 +6,39 @@ import * as auth from '@/lib/auth';
 import { isNative } from '@/lib/platform';
 import { emptyDashboard } from '@/lib/types';
 import { t } from '@/lib/i18n';
+import type { Stuck } from '@/lib/local/rules/recurring';
+import type { WriterState } from '@/lib/local/writer-lock';
+import type { Mode } from '@/lib/mode';
 import { useWealth } from '@/lib/use-wealth';
 
 const store = vi.hoisted(() => ({
   register: vi.fn(async () => ({ id: 'u1' })),
   dashboard: vi.fn(async () => ({}) as never),
+  catchUpAuto: vi.fn(async (): Promise<Stuck[]> => []),
 }));
-vi.mock('@/lib/store', () => ({ currentStore: () => store }));
+vi.mock('@/lib/store', () => ({
+  currentStore: () => store,
+  openLocal: async () => store,
+  localSaved: async () => undefined,
+}));
+// The browser's writer lock, driven by hand: `lock.change` is what the
+// lock would tell this tab.
+const lock = vi.hoisted(() => ({
+  change: (_state: WriterState) => {},
+  letGo: async () => {},
+  takeOver: vi.fn(),
+  stop: vi.fn(),
+}));
+vi.mock('@/lib/local/writer-lock', () => ({
+  claimWriter: (options: {
+    onChange: (state: WriterState) => void;
+    letGo: () => Promise<void>;
+  }) => {
+    lock.change = options.onChange;
+    lock.letGo = options.letGo;
+    return { takeOver: lock.takeOver, stop: lock.stop };
+  },
+}));
 vi.mock('@/lib/platform', () => ({
   isNative: vi.fn(() => false),
   pushAvailable: () => false,
@@ -20,10 +46,14 @@ vi.mock('@/lib/platform', () => ({
 const launchUrl = vi.hoisted(() =>
   vi.fn(async (): Promise<{ url: string } | undefined> => undefined),
 );
+const listeners = vi.hoisted(() => new Map<string, () => void>());
 vi.mock('@capacitor/app', () => ({
   App: {
     getLaunchUrl: launchUrl,
-    addListener: async () => ({ remove: async () => undefined }),
+    addListener: async (name: string, listener: () => void) => {
+      listeners.set(name, listener);
+      return { remove: async () => undefined };
+    },
   },
 }));
 vi.mock('@/lib/auth', async (original) => {
@@ -59,13 +89,20 @@ async function mount() {
   return root;
 }
 
+const useMode = (mode: Mode) =>
+  localStorage.setItem('wealth:mode', JSON.stringify(mode));
+
 beforeEach(() => {
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   store.dashboard.mockResolvedValue(emptyDashboard as never);
+  useMode({ kind: 'server', url: 'http://localhost:8080' });
 });
 afterEach(() => {
+  localStorage.clear();
+  listeners.clear();
+  store.catchUpAuto.mockResolvedValue([]);
   vi.clearAllMocks();
   vi.mocked(isNative).mockReturnValue(false);
   vi.mocked(auth.readSession).mockResolvedValue(null);
@@ -104,5 +141,102 @@ describe('useWealth', () => {
     expect(w.error).toBe('');
     expect(store.dashboard).toHaveBeenCalled();
     act(() => root.unmount());
+  });
+
+  it('asksWhereToKeepTheDataOnAFreshInstall', async () => {
+    localStorage.clear();
+    const root = await mount();
+    expect(w.mode).toBeNull();
+    expect(store.register).not.toHaveBeenCalled();
+
+    await act(() => w.chooseMode({ kind: 'local' }));
+    act(() => lock.change('writer'));
+    await vi.waitFor(() => expect(w.me).toMatchObject({ userId: 'u1' }));
+    expect(JSON.parse(localStorage.getItem('wealth:mode')!)).toEqual({
+      kind: 'local',
+    });
+    act(() => root.unmount());
+  });
+});
+
+describe('useWealth on this device', () => {
+  beforeEach(() => useMode({ kind: 'local' }));
+
+  it('opensWithoutASessionAndCatchesUp', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    const root = await mount();
+    expect(auth.readSession).not.toHaveBeenCalled();
+    expect(store.register).toHaveBeenCalledOnce();
+    expect(store.catchUpAuto).toHaveBeenCalledOnce();
+    expect(store.dashboard).toHaveBeenCalled();
+    expect(w.me).toEqual({ userId: 'u1' });
+    act(() => root.unmount());
+  });
+
+  it('catchesUpWhenAndroidBringsTheAppBack', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    const root = await mount();
+    await act(async () => listeners.get('resume')!());
+    await vi.waitFor(() => expect(store.catchUpAuto).toHaveBeenCalledTimes(2));
+    act(() => root.unmount());
+  });
+
+  it('saysWhichAutomaticTransactionWasLeftWaiting', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    store.catchUpAuto.mockResolvedValue([
+      {
+        recurringId: 'r1',
+        name: 'Loan',
+        dueOn: '2026-11-01',
+        reason: 'bucketBelowZero',
+      },
+    ]);
+    const root = await mount();
+    expect(w.error).toBe(
+      '“Loan”, due 1 Nov 2026, was not recorded automatically. A bucket cannot go below zero. It is tried again each time you open the app.',
+    );
+    act(() => root.unmount());
+  });
+
+  it('namesEveryAutomaticTransactionLeftWaiting', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    const stuck = (name: string): Stuck => ({
+      recurringId: name,
+      name,
+      dueOn: '2026-11-01',
+      reason: 'bucketNotFound',
+    });
+    store.catchUpAuto.mockResolvedValue([stuck('Loan'), stuck('Rent')]);
+    const root = await mount();
+    expect(w.error).toContain('Loan and Rent');
+    act(() => root.unmount());
+  });
+
+  it('waitsWhileAnotherTabHoldsTheData', async () => {
+    const root = createRoot(document.createElement('div'));
+    await act(async () => root.render(<Probe />));
+    act(() => lock.change('elsewhere'));
+    expect(w.elsewhere).toBe(true);
+    expect(w.restoring).toBe(false);
+    expect(store.register).not.toHaveBeenCalled();
+
+    w.takeOver();
+    expect(lock.takeOver).toHaveBeenCalledOnce();
+    act(() => lock.change('writer'));
+    await vi.waitFor(() => expect(w.me).toEqual({ userId: 'u1' }));
+    expect(w.elsewhere).toBe(false);
+
+    // Comes back to the tab: what came due meanwhile.
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(store.catchUpAuto).toHaveBeenCalledTimes(2));
+
+    // Another tab takes over: this one stops, and no longer catches up.
+    await act(() => lock.letGo());
+    expect(w.elsewhere).toBe(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(store.catchUpAuto).toHaveBeenCalledTimes(2);
+
+    act(() => root.unmount());
+    expect(lock.stop).toHaveBeenCalledOnce();
   });
 });

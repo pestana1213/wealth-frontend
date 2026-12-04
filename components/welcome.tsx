@@ -1,18 +1,20 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { LogOut, RefreshCw } from 'lucide-react';
+import { LogOut, MonitorSmartphone, RefreshCw, Server } from 'lucide-react';
 import { SIGNED_OUT_EVENT } from '@/lib/api';
 import { LOGIN_ERROR } from '@/lib/auth';
 import { t } from '@/lib/i18n';
-import { serverUrl, setServerUrl } from '@/lib/server';
+import { chooseServer } from '@/lib/mode';
+import { serverUrl } from '@/lib/server';
 import { Alert, LanguageSwitch } from '@/components/kit';
 import { ServerInput } from '@/components/server-settings';
 import type { Wealth } from '@/lib/use-wealth';
 
 // Shown when there is no money to show yet: before logging in, and when the
-// signed-in user's data could not be loaded.
+// data could not be loaded, from the server or from this device.
 export function Welcome({ w }: { w: Wealth }) {
-  if (!w.me) return <Login w={w} />;
+  const local = w.mode?.kind === 'local';
+  if (!w.me && !local) return <Login w={w} />;
   return (
     <div className="welcome">
       <div className="welcome-head">
@@ -36,12 +38,82 @@ export function Welcome({ w }: { w: Wealth }) {
       >
         <RefreshCw className={w.busy ? 'spin' : undefined} /> {t().common.retry}
       </button>
-      <button
-        type="button"
-        className="text-btn logout-link"
-        onClick={() => void w.disconnect()}
-      >
-        <LogOut /> {t().welcome.signOut}
+      {!local && (
+        <button
+          type="button"
+          className="text-btn logout-link"
+          onClick={() => void w.disconnect()}
+        >
+          <LogOut /> {t().welcome.signOut}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// The first launch: where the data is kept. Settings can change it later.
+export function Picker({ w }: { w: Wealth }) {
+  return (
+    <div className="welcome">
+      <div className="welcome-head">
+        <Brand />
+        <h1>
+          {t().welcome.hello()}
+          <br />
+          <span>{t().mode.question}</span>
+        </h1>
+        <p>{t().mode.hint}</p>
+      </div>
+      <div className="tiles">
+        <button
+          type="button"
+          className="tile"
+          onClick={() => void w.chooseMode({ kind: 'local' })}
+        >
+          <span className="tile-icon">
+            <MonitorSmartphone />
+          </span>
+          <b>{t().mode.local}</b>
+          <small>{t().mode.localHint}</small>
+        </button>
+        <button
+          type="button"
+          className="tile"
+          onClick={() =>
+            void w.chooseMode({ kind: 'server', url: serverUrl() })
+          }
+        >
+          <span className="tile-icon">
+            <Server />
+          </span>
+          <b>{t().mode.server}</b>
+          <small>{t().mode.serverHint}</small>
+        </button>
+      </div>
+      {w.error && <Alert>{w.error}</Alert>}
+      <div className="welcome-language">
+        <LanguageSwitch />
+      </div>
+    </div>
+  );
+}
+
+// In the browser, local mode: another tab of the app holds the data, and
+// two tabs writing would undo each other's changes.
+export function Elsewhere({ w }: { w: Wealth }) {
+  return (
+    <div className="welcome">
+      <div className="welcome-head">
+        <Brand />
+        <h1>
+          {t().welcome.hello()}
+          <br />
+          <span>{t().mode.elsewhere}</span>
+        </h1>
+        <p>{t().mode.elsewhereHint}</p>
+      </div>
+      <button type="button" className="btn primary wide" onClick={w.takeOver}>
+        {t().mode.useHere}
       </button>
     </div>
   );
@@ -85,7 +157,7 @@ function Login({ w }: { w: Wealth }) {
         setProblem('');
         setFailed('');
         setStarting(true);
-        setServerUrl(server)
+        chooseServer(server)
           .then(() => {
             setServer(serverUrl());
             return w.signIn();
@@ -122,6 +194,14 @@ function Login({ w }: { w: Wealth }) {
         ) : (
           t().welcome.signIn
         )}
+      </button>
+
+      <button
+        type="button"
+        className="text-btn logout-link"
+        onClick={() => void w.chooseMode({ kind: 'local' })}
+      >
+        {t().mode.localInstead}
       </button>
 
       <div className="welcome-language">

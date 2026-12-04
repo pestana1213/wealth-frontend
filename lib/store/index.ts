@@ -1,5 +1,6 @@
 import { request } from '@/lib/api';
 import { today } from '@/lib/format';
+import type { Db } from '@/lib/local/db';
 import type { LocalStore } from '@/lib/local/store';
 import { storedMode } from '@/lib/mode';
 import { createHttpStore } from '@/lib/store/http';
@@ -9,6 +10,7 @@ export type { WealthStore } from '@/lib/store/types';
 
 let http: WealthStore | undefined;
 let opening: Promise<LocalStore> | undefined;
+let device: Db | undefined;
 let local: LocalStore | undefined;
 
 // The store on this device's database. Loaded on demand, so the server mode
@@ -21,13 +23,22 @@ export function openLocal(): Promise<LocalStore> {
       import('@/lib/local/capacitor-db'),
       import('@/lib/local/store'),
     ]);
-    local = await openLocalStore(await openDeviceDb(), today);
+    device = await openDeviceDb();
+    local = await openLocalStore(device, today);
     return local;
   })().catch((error: unknown) => {
     opening = undefined;
     throw error;
   });
   return opening;
+}
+
+// Resolves once every change already sent to this device's database is
+// saved: its statements run one after another, so a read queued behind them
+// finishes last.
+export async function localSaved(): Promise<void> {
+  await opening?.catch(() => undefined);
+  await device?.query('SELECT 1');
 }
 
 // The store the app reads and writes through, by the mode in use: this
