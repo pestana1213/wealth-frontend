@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Db } from '@/lib/local/db';
+import { MIGRATIONS, migrate, type Migration } from '@/lib/local/migrate';
+import { openNodeDb } from '@/lib/local/node-db';
+
+let db: Db;
+beforeEach(() => {
+  db = openNodeDb();
+});
+
+const tables = async () =>
+  (
+    await db.query<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    )
+  ).map((row) => row.name);
+
+// Every object's definition and every row, to compare a database over time.
+const snapshot = async () => {
+  const contents: Record<string, unknown[]> = {};
+  for (const table of await tables())
+    contents[table] = await db.query(`SELECT * FROM ${table} ORDER BY 1`);
+  return {
+    objects: await db.query('SELECT type, name, sql FROM sqlite_master'),
+    contents,
+  };
+};
+
+const meta = async () =>
+  Object.fromEntries(
+    (await db.query<{ key: string; value: string }>('SELECT * FROM meta')).map(
+      (row) => [row.key, row.value],
+    ),
+  );
+
+const failing: Migration = {
+  version: 2,
+  up: async (tx) => {
+    await tx.run('CREATE TABLE half_done (id TEXT)');
+    throw new Error('migration 2 failed');
+  },
+};
+
+describe('migrate', () => {
+  it('creates schema v1 and a device id on an empty database', async () => {
+    await migrate(db);
+
+    expect(await tables()).toEqual([
+      'account_valuations',
+      'accounts',
+      'balance_adjustments',
+      'buckets',
+      'goals',
+      'meta',
+      'recurring',
+      'recurring_skips',
+      'schema_version',
+      'transactions',
+    ]);
+    expect(await db.query('SELECT version FROM schema_version')).toEqual([
+      { version: 1 },
+    ]);
+    expect(await meta()).toEqual({
+      device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
+      format_version: '1',
+    });
+  });
+
+  it('changes nothing when run again', async () => {
+    await migrate(db);
+    const before = await snapshot();
+    await migrate(db);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('leaves an empty database empty when a migration fails', async () => {
+    await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
+      'migration 2 failed',
+    );
+    expect(await tables()).toEqual([]);
+  });
+
+  it('leaves a database at its version when a later migration fails', async () => {
+    await migrate(db);
+    const before = await snapshot();
+    await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
+      'migration 2 failed',
+    );
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('refuses a database newer than the app and leaves it alone', async () => {
+    await migrate(db, [...MIGRATIONS, { version: 2, up: async () => {} }]);
+    const before = await snapshot();
+    await expect(migrate(db)).rejects.toThrow(/version 2/);
+    expect(await snapshot()).toEqual(before);
+  });
+});

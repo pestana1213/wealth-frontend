@@ -1,0 +1,48 @@
+import type { Db } from '@/lib/local/db';
+import { FORMAT_VERSION, SCHEMA_V1, uuidv7 } from '@/lib/local/schema';
+
+export type Migration = { version: number; up: (tx: Db) => Promise<void> };
+
+// In ascending version order. Append; never edit one that has shipped.
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V1) await tx.run(statement);
+      await tx.run(
+        "INSERT INTO meta (key, value) VALUES ('device_id', ?), ('format_version', ?)",
+        [uuidv7(), String(FORMAT_VERSION)],
+      );
+    },
+  },
+];
+
+// Brings the database up to the latest version, all pending migrations in one
+// transaction: if any fails, the database is left as it was. Run it on open;
+// on an up-to-date database it changes nothing.
+export async function migrate(
+  db: Db,
+  migrations: readonly Migration[] = MIGRATIONS,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.run(
+      'CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)',
+    );
+    const [{ current }] = await tx.query<{ current: number }>(
+      'SELECT COALESCE(MAX(version), 0) AS current FROM schema_version',
+    );
+    const latest = migrations.at(-1)?.version ?? 0;
+    if (current > latest)
+      throw new Error(
+        `The database is at version ${current}, newer than this app knows (${latest}).`,
+      );
+    for (const migration of migrations) {
+      if (migration.version <= current) continue;
+      await migration.up(tx);
+      await tx.run(
+        'INSERT INTO schema_version (version, applied_at) VALUES (?, ?)',
+        [migration.version, new Date().toISOString()],
+      );
+    }
+  });
+}
