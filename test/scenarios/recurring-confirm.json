@@ -1,0 +1,155 @@
+{
+  "name": "recurring: confirm posts through the ledger, and deleting keeps what was recorded",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Car",
+          "currentAmount": "10.00"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Car loan",
+          "fromBucketId": "@bucket:Car",
+          "transactionAmount": "50.00",
+          "category": "CAR",
+          "frequency": "WEEKLY",
+          "day": 1,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-07"
+        }
+      ]
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        {
+          "id": "@recurring:Car loan",
+          "fromAccountId": "@account:Main",
+          "fromBucketId": "@bucket:Car",
+          "type": "EXPENSE",
+          "nextOn": "2024-01-01"
+        }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Car loan"],
+      "status": 400
+    },
+    {
+      "call": "dueOccurrences",
+      "returns": [
+        { "recurringId": "@recurring:Car loan", "dueOn": "2024-01-01" }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Car loan", { "transactionAmount": "10.00" }],
+      "as": "Loan"
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Allowance",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "5.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-31"
+        }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Allowance"],
+      "as": "Allowance"
+    },
+    { "call": "deleteRecurring", "args": ["@recurring:Allowance"] },
+    {
+      "call": "deleteRecurring",
+      "args": ["@recurring:Allowance"],
+      "status": 404
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Allowance"],
+      "status": 404
+    },
+    {
+      "call": "recurring",
+      "returns": [{ "id": "@recurring:Car loan", "nextOn": null }]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Allowance",
+            "source": null,
+            "destination": {
+              "id": "@bucket:Car",
+              "name": "Car",
+              "type": "BUCKET"
+            },
+            "transactionAmount": 5,
+            "type": "INCOME",
+            "occurredAt": "2024-01-01",
+            "description": "Allowance"
+          },
+          {
+            "transactionId": "@transaction:Loan",
+            "source": { "id": "@bucket:Car", "name": "Car", "type": "BUCKET" },
+            "destination": null,
+            "transactionAmount": 10,
+            "type": "EXPENSE",
+            "category": "CAR",
+            "occurredAt": "2024-01-01",
+            "description": "Car loan"
+          }
+        ],
+        "totalElements": 2
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 95,
+    "allocatedAmount": 5,
+    "availableAmount": 90,
+    "marketAmount": 95,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 95,
+        "allocatedAmount": 5,
+        "availableAmount": 90,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 5,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "name": "buckets: only an empty bucket moves to another account",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "First", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Second", "currentAmount": "50.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:First", "name": "Jar" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:First",
+          "toBucketId": "@bucket:Jar",
+          "transactionAmount": "30.00"
+        }
+      ]
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Jar", { "accountId": "@account:Second" }],
+      "status": 409
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Jar",
+          "toAccountId": "@account:First",
+          "transactionAmount": "30.00"
+        }
+      ]
+    },
+    {
+      "call": "updateBucket",
+      "args": [
+        "@bucket:Jar",
+        { "accountId": "0190a1b2-0000-7000-8000-000000000000" }
+      ],
+      "status": 404
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Jar", { "accountId": "@account:Second" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Second",
+          "toBucketId": "@bucket:Jar",
+          "transactionAmount": "5.00"
+        }
+      ]
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Jar", { "accountId": "@account:First" }],
+      "status": 409
+    },
+    {
+      "call": "updateBucket",
+      "args": ["0190a1b2-0000-7000-8000-000000000000", { "name": "Ghost" }],
+      "status": 404
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 150,
+    "allocatedAmount": 5,
+    "availableAmount": 145,
+    "marketAmount": 150,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:First",
+        "name": "First",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      },
+      {
+        "id": "@account:Second",
+        "name": "Second",
+        "currentAmount": 50,
+        "allocatedAmount": 5,
+        "availableAmount": 45,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Jar",
+            "name": "Jar",
+            "currentAmount": 5,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "name": "ledger: an income raises its account, and its bucket when it names one",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Trip" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "25.50",
+          "description": "Salary"
+        }
+      ],
+      "as": "Salary"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toBucketId": "@bucket:Trip",
+          "transactionAmount": "40.00",
+          "category": "HOUSE"
+        }
+      ],
+      "as": "Gift"
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Gift",
+            "source": null,
+            "destination": {
+              "id": "@bucket:Trip",
+              "name": "Trip",
+              "type": "BUCKET"
+            },
+            "transactionAmount": 40,
+            "type": "INCOME",
+            "category": "HOUSE",
+            "occurredAt": "@today",
+            "description": null,
+            "reversalOf": null
+          },
+          {
+            "transactionId": "@transaction:Salary",
+            "source": null,
+            "destination": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "transactionAmount": 25.5,
+            "type": "INCOME",
+            "category": "OTHER",
+            "occurredAt": "@today",
+            "description": "Salary",
+            "reversalOf": null
+          }
+        ],
+        "page": 0,
+        "size": 10,
+        "totalElements": 2,
+        "totalPages": 1
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 165.5,
+    "allocatedAmount": 40,
+    "availableAmount": 125.5,
+    "marketAmount": 165.5,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 165.5,
+        "allocatedAmount": 40,
+        "availableAmount": 125.5,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Trip",
+            "name": "Trip",
+            "currentAmount": 40,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

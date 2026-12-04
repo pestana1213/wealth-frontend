@@ -1,0 +1,92 @@
+{
+  "name": "valuations: only for investment accounts, one per date, never in the future",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createAccount",
+      "args": [
+        { "name": "Broker", "type": "INVESTMENT", "currentAmount": "1000.00" }
+      ]
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Main", { "value": "100.00", "valuedAt": "@today" }],
+      "status": 400
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Broker", { "value": "1100.00", "valuedAt": "@today" }],
+      "returns": {
+        "accountId": "@account:Broker",
+        "value": 1100,
+        "invested": 1000,
+        "valuedAt": "@today"
+      }
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Broker", { "value": "1200.00", "valuedAt": "@today" }],
+      "status": 409
+    },
+    {
+      "call": "createValuation",
+      "args": [
+        "@account:Broker",
+        { "value": "1200.00", "valuedAt": "@today+1" }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createValuation",
+      "args": ["@account:Broker", { "value": "-1.00", "valuedAt": "@today-1" }],
+      "status": 400
+    },
+    {
+      "call": "createValuation",
+      "args": [
+        "0190a1b2-0000-7000-8000-000000000000",
+        { "value": "1.00", "valuedAt": "@today" }
+      ],
+      "status": 404
+    },
+    {
+      "call": "valuations",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    { "call": "valuations", "args": ["@account:Main"], "returns": [] }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 1100,
+    "allocatedAmount": 0,
+    "availableAmount": 1100,
+    "marketAmount": 1200,
+    "marketGain": 100,
+    "accounts": [
+      {
+        "id": "@account:Broker",
+        "name": "Broker",
+        "currentAmount": 1000,
+        "allocatedAmount": 0,
+        "availableAmount": 1000,
+        "marketValue": 1100,
+        "investedMoney": 1000,
+        "buckets": []
+      },
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "name": "recurring: monthly clamps the day to the month's end, ends after endsOn, waits for its date",
+  "steps": [
+    { "call": "createAccount", "args": [{ "name": "Main" }] },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Salary",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1000.00",
+          "frequency": "MONTHLY",
+          "day": 31,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-04-30"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Future",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 31,
+          "startsOn": "2099-02-01"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Never",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "MONTHLY",
+          "day": 31,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-15"
+        }
+      ]
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Salary", "type": "INCOME", "nextOn": "2024-01-31" },
+        { "id": "@recurring:Future", "nextOn": "2099-02-28" },
+        { "id": "@recurring:Never", "nextOn": null }
+      ]
+    },
+    {
+      "call": "dueOccurrences",
+      "returns": [
+        { "recurringId": "@recurring:Salary", "dueOn": "2024-01-31" },
+        { "recurringId": "@recurring:Salary", "dueOn": "2024-02-29" },
+        { "recurringId": "@recurring:Salary", "dueOn": "2024-03-31" },
+        { "recurringId": "@recurring:Salary", "dueOn": "2024-04-30" }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Future"],
+      "status": 409
+    },
+    { "call": "skipOccurrence", "args": ["@recurring:Future"], "status": 409 },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Never"],
+      "status": 409
+    },
+    { "call": "skipOccurrence", "args": ["@recurring:Salary"] },
+    { "call": "skipOccurrence", "args": ["@recurring:Salary"] },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Salary"],
+      "as": "March"
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Salary", "nextOn": "2024-04-30" },
+        { "id": "@recurring:Future" },
+        { "id": "@recurring:Never" }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:March",
+            "source": null,
+            "destination": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "transactionAmount": 1000,
+            "type": "INCOME",
+            "occurredAt": "2024-03-31",
+            "description": "Salary"
+          }
+        ]
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 1000,
+    "allocatedAmount": 0,
+    "availableAmount": 1000,
+    "marketAmount": 1000,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 1000,
+        "allocatedAmount": 0,
+        "availableAmount": 1000,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

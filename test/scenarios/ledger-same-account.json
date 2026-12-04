@@ -1,0 +1,129 @@
+{
+  "name": "ledger: inside one account only the buckets move",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "300.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Car" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Home" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "100.00"
+        }
+      ],
+      "as": "Allocate"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Car",
+          "toBucketId": "@bucket:Home",
+          "transactionAmount": "40.00"
+        }
+      ],
+      "as": "Reallocate"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Home",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "15.00"
+        }
+      ],
+      "as": "Deallocate"
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Deallocate",
+            "source": {
+              "id": "@bucket:Home",
+              "name": "Home",
+              "type": "BUCKET"
+            },
+            "destination": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "type": "TRANSFER"
+          },
+          {
+            "transactionId": "@transaction:Reallocate",
+            "source": { "id": "@bucket:Car", "name": "Car", "type": "BUCKET" },
+            "destination": {
+              "id": "@bucket:Home",
+              "name": "Home",
+              "type": "BUCKET"
+            },
+            "type": "TRANSFER"
+          },
+          {
+            "transactionId": "@transaction:Allocate",
+            "source": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "destination": {
+              "id": "@bucket:Car",
+              "name": "Car",
+              "type": "BUCKET"
+            },
+            "type": "TRANSFER"
+          }
+        ]
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 300,
+    "allocatedAmount": 85,
+    "availableAmount": 215,
+    "marketAmount": 300,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 300,
+        "allocatedAmount": 85,
+        "availableAmount": 215,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 60,
+            "goals": []
+          },
+          {
+            "id": "@bucket:Home",
+            "name": "Home",
+            "currentAmount": 25,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

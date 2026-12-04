@@ -1,0 +1,136 @@
+{
+  "name": "dashboard: accounts and buckets by name as people read it, accents and case aside",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Zeta", "currentAmount": "10.00" }]
+    },
+    {
+      "call": "createAccount",
+      "args": [{ "name": "ações", "currentAmount": "5.00" }]
+    },
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Banco", "currentAmount": "-20.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Banco",
+          "name": "zoo",
+          "currentAmount": "3.00"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Banco",
+          "name": "Apple",
+          "currentAmount": "1.00"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Banco",
+          "name": "mango",
+          "currentAmount": "2.00"
+        }
+      ]
+    },
+    {
+      "call": "dashboard",
+      "returns": {
+        "accounts": [
+          { "name": "ações" },
+          { "name": "Banco" },
+          { "name": "Zeta" }
+        ]
+      }
+    },
+    {
+      "call": "updateAccount",
+      "args": ["@account:Zeta", { "name": "  Aaron  ", "type": "INVESTMENT" }]
+    },
+    {
+      "call": "updateAccount",
+      "args": ["@account:Zeta", { "name": "   " }],
+      "status": 400
+    },
+    {
+      "call": "updateAccount",
+      "args": ["0190a1b2-0000-7000-8000-000000000000", { "name": "Ghost" }],
+      "status": 404
+    },
+    { "call": "createAccount", "args": [{ "name": "  " }], "status": 400 },
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Odd", "currentAmount": "1.001" }],
+      "status": 400
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": -5,
+    "allocatedAmount": 6,
+    "availableAmount": -11,
+    "marketAmount": -5,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Zeta",
+        "name": "Aaron",
+        "currentAmount": 10,
+        "allocatedAmount": 0,
+        "availableAmount": 10,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      },
+      {
+        "id": "@account:ações",
+        "name": "ações",
+        "currentAmount": 5,
+        "allocatedAmount": 0,
+        "availableAmount": 5,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      },
+      {
+        "id": "@account:Banco",
+        "name": "Banco",
+        "currentAmount": -20,
+        "allocatedAmount": 6,
+        "availableAmount": -26,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Apple",
+            "name": "Apple",
+            "currentAmount": 1,
+            "goals": []
+          },
+          {
+            "id": "@bucket:mango",
+            "name": "mango",
+            "currentAmount": 2,
+            "goals": []
+          },
+          {
+            "id": "@bucket:zoo",
+            "name": "zoo",
+            "currentAmount": 3,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

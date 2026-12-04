@@ -1,0 +1,165 @@
+{
+  "name": "recurring: weekly on a day of the week, confirm and skip take the oldest due, nothing after endsOn",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "1000.00" }]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Gym",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "20.00",
+          "frequency": "WEEKLY",
+          "day": 3,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-20"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Alpha",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "frequency": "WEEKLY",
+          "day": 3,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-05"
+        }
+      ]
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        {
+          "id": "@recurring:Alpha",
+          "nextOn": "2024-01-03"
+        },
+        {
+          "id": "@recurring:Gym",
+          "name": "Gym",
+          "fromAccountId": "@account:Main",
+          "fromBucketId": null,
+          "toAccountId": null,
+          "toBucketId": null,
+          "transactionAmount": 20,
+          "type": "EXPENSE",
+          "category": "OTHER",
+          "frequency": "WEEKLY",
+          "day": 3,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-20",
+          "mode": "CONFIRM",
+          "nextOn": "2024-01-03"
+        }
+      ]
+    },
+    {
+      "call": "dueOccurrences",
+      "returns": [
+        {
+          "recurringId": "@recurring:Alpha",
+          "name": "Alpha",
+          "dueOn": "2024-01-03"
+        },
+        {
+          "recurringId": "@recurring:Gym",
+          "name": "Gym",
+          "dueOn": "2024-01-03",
+          "transactionAmount": 20,
+          "fromAccountId": "@account:Main",
+          "fromBucketId": null,
+          "toAccountId": null,
+          "toBucketId": null,
+          "type": "EXPENSE",
+          "category": "OTHER"
+        },
+        { "recurringId": "@recurring:Gym", "dueOn": "2024-01-10" },
+        { "recurringId": "@recurring:Gym", "dueOn": "2024-01-17" }
+      ]
+    },
+    { "call": "confirmOccurrence", "args": ["@recurring:Gym"], "as": "First" },
+    { "call": "skipOccurrence", "args": ["@recurring:Gym"] },
+    {
+      "call": "dueOccurrences",
+      "returns": [
+        { "recurringId": "@recurring:Alpha", "dueOn": "2024-01-03" },
+        { "recurringId": "@recurring:Gym", "dueOn": "2024-01-17" }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": [
+        "@recurring:Gym",
+        { "transactionAmount": "25.00", "occurredAt": "@today-1" }
+      ],
+      "as": "Third"
+    },
+    { "call": "confirmOccurrence", "args": ["@recurring:Gym"], "status": 409 },
+    { "call": "skipOccurrence", "args": ["@recurring:Gym"], "status": 409 },
+    { "call": "skipOccurrence", "args": ["@recurring:Alpha"] },
+    { "call": "dueOccurrences", "returns": [] },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Alpha", "nextOn": null },
+        { "id": "@recurring:Gym", "nextOn": null }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Third",
+            "source": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "destination": null,
+            "transactionAmount": 25,
+            "type": "EXPENSE",
+            "category": "OTHER",
+            "occurredAt": "@today-1",
+            "description": "Gym",
+            "reversalOf": null
+          },
+          {
+            "transactionId": "@transaction:First",
+            "transactionAmount": 20,
+            "occurredAt": "2024-01-03",
+            "description": "Gym"
+          }
+        ],
+        "totalElements": 2
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 955,
+    "allocatedAmount": 0,
+    "availableAmount": 955,
+    "marketAmount": 955,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 955,
+        "allocatedAmount": 0,
+        "availableAmount": 955,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

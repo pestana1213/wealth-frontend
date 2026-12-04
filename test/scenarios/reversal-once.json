@@ -1,0 +1,164 @@
+{
+  "name": "reversal: records the mirror today, once, and never of a reversal",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Car" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "50.00",
+          "category": "CAR",
+          "occurredAt": "@today-3",
+          "description": "Gift"
+        }
+      ],
+      "as": "Gift"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Gift"],
+      "as": "Undo gift"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Gift"],
+      "status": 409
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Undo gift"],
+      "status": 409
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "toBucketId": "@bucket:Car",
+          "transactionAmount": "30.00"
+        }
+      ],
+      "as": "Allocate"
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "fromBucketId": "@bucket:Car", "transactionAmount": "30.00" }],
+      "as": "Spend"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Allocate"],
+      "status": 400
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Spend"],
+      "as": "Undo spend"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Allocate"],
+      "as": "Undo allocate"
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Undo allocate",
+            "source": { "id": "@bucket:Car", "name": "Car", "type": "BUCKET" },
+            "destination": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "transactionAmount": 30,
+            "type": "TRANSFER",
+            "occurredAt": "@today",
+            "description": "Reversal of @transaction:Allocate",
+            "reversalOf": "@transaction:Allocate"
+          },
+          {
+            "transactionId": "@transaction:Undo spend",
+            "source": null,
+            "destination": {
+              "id": "@bucket:Car",
+              "name": "Car",
+              "type": "BUCKET"
+            },
+            "transactionAmount": 30,
+            "type": "INCOME",
+            "occurredAt": "@today",
+            "description": "Reversal of @transaction:Spend",
+            "reversalOf": "@transaction:Spend"
+          },
+          { "transactionId": "@transaction:Spend", "reversalOf": null },
+          { "transactionId": "@transaction:Allocate", "reversalOf": null },
+          {
+            "transactionId": "@transaction:Undo gift",
+            "source": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "destination": null,
+            "transactionAmount": 50,
+            "type": "EXPENSE",
+            "category": "CAR",
+            "occurredAt": "@today",
+            "description": "Reversal of @transaction:Gift",
+            "reversalOf": "@transaction:Gift"
+          },
+          {
+            "transactionId": "@transaction:Gift",
+            "occurredAt": "@today-3",
+            "description": "Gift",
+            "reversalOf": null
+          }
+        ],
+        "totalElements": 6
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 0,
+    "availableAmount": 100,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

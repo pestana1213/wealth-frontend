@@ -1,0 +1,202 @@
+{
+  "name": "ledger: history comes ten at a time, newest date first, later recorded first",
+  "steps": [
+    { "call": "createAccount", "args": [{ "name": "Main" }] },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "occurredAt": "@today-1",
+          "description": "1"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "2.00",
+          "occurredAt": "@today-1",
+          "description": "2"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "3.00",
+          "occurredAt": "@today-1",
+          "description": "3"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "4.00",
+          "occurredAt": "@today-1",
+          "description": "4"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "5.00",
+          "occurredAt": "@today-1",
+          "description": "5"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "6.00",
+          "occurredAt": "@today-1",
+          "description": "6"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "7.00",
+          "occurredAt": "@today-2",
+          "description": "7"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "8.00",
+          "occurredAt": "@today-2",
+          "description": "8"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "9.00",
+          "occurredAt": "@today-2",
+          "description": "9"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "occurredAt": "@today-2",
+          "description": "10"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "11.00",
+          "occurredAt": "@today-2",
+          "description": "11"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "12.00",
+          "occurredAt": "@today-2",
+          "description": "12"
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          { "description": "6" },
+          { "description": "5" },
+          { "description": "4" },
+          { "description": "3" },
+          { "description": "2" },
+          { "description": "1" },
+          { "description": "12" },
+          { "description": "11" },
+          { "description": "10" },
+          { "description": "9" }
+        ],
+        "page": 0,
+        "size": 10,
+        "totalElements": 12,
+        "totalPages": 2
+      }
+    },
+    {
+      "call": "transactions",
+      "args": [1],
+      "returns": {
+        "content": [{ "description": "8" }, { "description": "7" }],
+        "page": 1,
+        "size": 10,
+        "totalElements": 12,
+        "totalPages": 2
+      }
+    },
+    {
+      "call": "transactions",
+      "args": [2],
+      "returns": {
+        "content": [],
+        "page": 2,
+        "size": 10,
+        "totalElements": 12,
+        "totalPages": 2
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 78,
+    "allocatedAmount": 0,
+    "availableAmount": 78,
+    "marketAmount": 78,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 78,
+        "allocatedAmount": 0,
+        "availableAmount": 78,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

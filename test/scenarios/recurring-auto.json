@@ -1,0 +1,58 @@
+{
+  "name": "recurring: an AUTO recurring is never due for the person, nor confirmed or skipped by hand",
+  "steps": [
+    { "call": "createAccount", "args": [{ "name": "Main" }] },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Auto pay",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "frequency": "WEEKLY",
+          "day": 3,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-20",
+          "mode": "AUTO"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Auto later",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2099-01-01",
+          "mode": "AUTO"
+        }
+      ]
+    },
+    { "call": "dueOccurrences", "returns": [] },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Auto pay"],
+      "status": 409
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["@recurring:Auto pay"],
+      "status": 409
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Auto later"],
+      "status": 409
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Auto pay", "mode": "AUTO" },
+        { "id": "@recurring:Auto later", "mode": "AUTO" }
+      ]
+    }
+  ]
+}

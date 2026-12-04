@@ -1,0 +1,151 @@
+{
+  "name": "ledger: a transfer between accounts moves both, and the buckets it names",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Checking", "currentAmount": "500.00" }]
+    },
+    { "call": "createAccount", "args": [{ "name": "Savings" }] },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Checking", "name": "Rainy" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Savings", "name": "House" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "toBucketId": "@bucket:Rainy", "transactionAmount": "100.00" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Checking",
+          "toAccountId": "@account:Savings",
+          "transactionAmount": "200.00"
+        }
+      ],
+      "as": "Account to account"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Rainy",
+          "toBucketId": "@bucket:House",
+          "transactionAmount": "60.00"
+        }
+      ],
+      "as": "Bucket to bucket"
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Savings",
+          "toBucketId": "@bucket:Rainy",
+          "transactionAmount": "10.00"
+        }
+      ],
+      "as": "Account to bucket"
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Account to bucket",
+            "source": {
+              "id": "@account:Savings",
+              "name": "Savings",
+              "type": "ACCOUNT"
+            },
+            "destination": {
+              "id": "@bucket:Rainy",
+              "name": "Rainy",
+              "type": "BUCKET"
+            },
+            "type": "TRANSFER"
+          },
+          {
+            "transactionId": "@transaction:Bucket to bucket",
+            "source": {
+              "id": "@bucket:Rainy",
+              "name": "Rainy",
+              "type": "BUCKET"
+            },
+            "destination": {
+              "id": "@bucket:House",
+              "name": "House",
+              "type": "BUCKET"
+            },
+            "type": "TRANSFER"
+          },
+          {
+            "transactionId": "@transaction:Account to account",
+            "source": {
+              "id": "@account:Checking",
+              "name": "Checking",
+              "type": "ACCOUNT"
+            },
+            "destination": {
+              "id": "@account:Savings",
+              "name": "Savings",
+              "type": "ACCOUNT"
+            },
+            "type": "TRANSFER"
+          },
+          { "type": "INCOME" }
+        ],
+        "totalElements": 4
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 600,
+    "allocatedAmount": 110,
+    "availableAmount": 490,
+    "marketAmount": 600,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Checking",
+        "name": "Checking",
+        "currentAmount": 350,
+        "allocatedAmount": 50,
+        "availableAmount": 300,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Rainy",
+            "name": "Rainy",
+            "currentAmount": 50,
+            "goals": []
+          }
+        ]
+      },
+      {
+        "id": "@account:Savings",
+        "name": "Savings",
+        "currentAmount": 250,
+        "allocatedAmount": 60,
+        "availableAmount": 190,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:House",
+            "name": "House",
+            "currentAmount": 60,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

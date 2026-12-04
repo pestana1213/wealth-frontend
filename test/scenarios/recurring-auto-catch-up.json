@@ -1,0 +1,89 @@
+{
+  "name": "recurring: AUTO occurrences due up to today are recorded once, on their dates",
+  "localOnly": "wealth-service records no AUTO occurrences yet: RecordAutoOccurrencesAction is empty and nothing is scheduled, so no test can trigger the daily job",
+  "steps": [
+    { "call": "createAccount", "args": [{ "name": "Main" }] },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Auto pay",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "frequency": "WEEKLY",
+          "day": 3,
+          "startsOn": "2024-01-01",
+          "endsOn": "2024-01-20",
+          "mode": "AUTO"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Auto later",
+          "toAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "2099-01-01",
+          "mode": "AUTO"
+        }
+      ]
+    },
+    { "call": "catchUpAuto" },
+    { "call": "catchUpAuto" },
+    { "call": "dueOccurrences", "returns": [] },
+    {
+      "call": "recurring",
+      "returns": [
+        { "id": "@recurring:Auto later", "nextOn": "2099-01-01" },
+        { "id": "@recurring:Auto pay", "nextOn": null }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "source": null,
+            "destination": {
+              "id": "@account:Main",
+              "name": "Main",
+              "type": "ACCOUNT"
+            },
+            "transactionAmount": 10,
+            "type": "INCOME",
+            "occurredAt": "2024-01-17",
+            "description": "Auto pay"
+          },
+          { "occurredAt": "2024-01-10", "description": "Auto pay" },
+          { "occurredAt": "2024-01-03", "description": "Auto pay" }
+        ],
+        "totalElements": 3
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 30,
+    "allocatedAmount": 0,
+    "availableAmount": 30,
+    "marketAmount": 30,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 30,
+        "allocatedAmount": 0,
+        "availableAmount": 30,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

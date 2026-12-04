@@ -1,0 +1,188 @@
+{
+  "name": "goals: nearest deadline first and undated last, edited and deleted in place",
+  "steps": [
+    { "call": "createAccount", "args": [{ "name": "Main" }] },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "Car" }]
+    },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:Main", "name": "House" }]
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Car",
+          "goalAmount": "5000.00",
+          "goalObjective": "2030-06-01"
+        }
+      ],
+      "as": "Car late"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Car",
+          "goalAmount": "2000.00",
+          "goalObjective": "2028-01-01"
+        }
+      ],
+      "as": "Car soon"
+    },
+    {
+      "call": "createGoal",
+      "args": [{ "bucketId": "@bucket:Car", "goalAmount": "1000.00" }],
+      "as": "Car someday"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:House",
+          "goalAmount": "100000.00",
+          "goalObjective": "2029-01-01"
+        }
+      ],
+      "as": "House"
+    },
+    {
+      "call": "dashboard",
+      "returns": {
+        "accounts": [
+          {
+            "buckets": [
+              {
+                "name": "Car",
+                "goals": [
+                  {
+                    "id": "@goal:Car soon",
+                    "goalAmount": 2000,
+                    "goalObjective": "2028-01-01"
+                  },
+                  {
+                    "id": "@goal:Car late",
+                    "goalAmount": 5000,
+                    "goalObjective": "2030-06-01"
+                  },
+                  {
+                    "id": "@goal:Car someday",
+                    "goalAmount": 1000,
+                    "goalObjective": null
+                  }
+                ]
+              },
+              {
+                "name": "House",
+                "goals": [
+                  {
+                    "id": "@goal:House",
+                    "goalAmount": 100000,
+                    "goalObjective": "2029-01-01"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "call": "createGoal",
+      "args": [{ "bucketId": "@bucket:Car", "goalAmount": "0.00" }],
+      "status": 400
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "0190a1b2-0000-7000-8000-000000000000",
+          "goalAmount": "1.00"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "updateGoal",
+      "args": ["@goal:Car late", { "goalObjective": "2027-01-01" }]
+    },
+    {
+      "call": "updateGoal",
+      "args": [
+        "@goal:Car someday",
+        { "goalAmount": "1500.00", "goalObjective": "2029-06-01" }
+      ]
+    },
+    {
+      "call": "updateGoal",
+      "args": ["@goal:Car soon", { "goalObjective": null }]
+    },
+    {
+      "call": "updateGoal",
+      "args": ["@goal:Car late", { "goalAmount": "4500.00" }]
+    },
+    {
+      "call": "updateGoal",
+      "args": ["@goal:Car late", { "goalAmount": "-1.00" }],
+      "status": 400
+    },
+    { "call": "deleteGoal", "args": ["@goal:House"] },
+    { "call": "deleteGoal", "args": ["@goal:House"], "status": 404 },
+    {
+      "call": "updateGoal",
+      "args": ["@goal:House", { "goalAmount": "1.00" }],
+      "status": 404
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 0,
+    "allocatedAmount": 0,
+    "availableAmount": 0,
+    "marketAmount": 0,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 0,
+        "allocatedAmount": 0,
+        "availableAmount": 0,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 0,
+            "goals": [
+              {
+                "id": "@goal:Car late",
+                "goalAmount": 4500,
+                "goalObjective": "2027-01-01"
+              },
+              {
+                "id": "@goal:Car someday",
+                "goalAmount": 1500,
+                "goalObjective": "2029-06-01"
+              },
+              {
+                "id": "@goal:Car soon",
+                "goalAmount": 2000,
+                "goalObjective": null
+              }
+            ]
+          },
+          {
+            "id": "@bucket:House",
+            "name": "House",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

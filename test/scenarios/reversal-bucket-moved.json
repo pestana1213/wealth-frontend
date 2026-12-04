@@ -1,0 +1,82 @@
+{
+  "name": "reversal: refused once a bucket in it moved to another account",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "First", "currentAmount": "100.00" }]
+    },
+    { "call": "createAccount", "args": [{ "name": "Second" }] },
+    {
+      "call": "createBucket",
+      "args": [{ "accountId": "@account:First", "name": "Box" }]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:First",
+          "toBucketId": "@bucket:Box",
+          "transactionAmount": "25.00"
+        }
+      ],
+      "as": "Fill"
+    },
+    {
+      "call": "createTransaction",
+      "args": [{ "fromBucketId": "@bucket:Box", "transactionAmount": "25.00" }],
+      "as": "Spend"
+    },
+    {
+      "call": "updateBucket",
+      "args": ["@bucket:Box", { "accountId": "@account:Second" }]
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Spend"],
+      "status": 409
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Fill"],
+      "status": 409
+    },
+    { "call": "transactions", "args": [0], "returns": { "totalElements": 2 } }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 75,
+    "allocatedAmount": 0,
+    "availableAmount": 75,
+    "marketAmount": 75,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:First",
+        "name": "First",
+        "currentAmount": 75,
+        "allocatedAmount": 0,
+        "availableAmount": 75,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      },
+      {
+        "id": "@account:Second",
+        "name": "Second",
+        "currentAmount": 0,
+        "allocatedAmount": 0,
+        "availableAmount": 0,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Box",
+            "name": "Box",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}
