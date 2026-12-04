@@ -31,3 +31,6 @@ dist/
 tsconfig.tsbuildinfo
 /outputs/
 /work/
+
+# copied by scripts/copy-sql-wasm.mjs
+/public/assets/

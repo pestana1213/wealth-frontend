@@ -31,6 +31,7 @@ const FILES: Record<string, string> = {
   'favicon.svg': '<svg/>',
   'icon-192.png': 'png192',
   'icon-512.png': 'png512',
+  'assets/sql-wasm.wasm': 'wasm',
   'assets/index-AAA.js': 'entry',
   'assets/index-BBB.css': 'css',
   'assets/font-CCC.woff2': 'font',
@@ -72,6 +73,7 @@ describe('precachePaths', () => {
       '/favicon.svg',
       '/icon-192.png',
       '/icon-512.png',
+      '/assets/sql-wasm.wasm',
       '/assets/font-CCC.woff2',
       '/assets/index-AAA.js',
       '/assets/index-BBB.css',
@@ -138,6 +140,13 @@ describe('writeServiceWorker', () => {
   it('refuses a build that is missing a shell file', () => {
     rmSync(join(dist, 'icon-512.png'));
     expect(() => writeServiceWorker(dist, TEMPLATE)).toThrow(/icon-512\.png/);
+  });
+
+  it('refuses a build without SQLite for the browser', () => {
+    rmSync(join(dist, 'assets/sql-wasm.wasm'));
+    expect(() => writeServiceWorker(dist, TEMPLATE)).toThrow(
+      /assets\/sql-wasm\.wasm/,
+    );
   });
 
   it('refuses a template without its placeholders', () => {
