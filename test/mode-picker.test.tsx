@@ -57,7 +57,12 @@ it('reachesTheHomeScreenOnThisDeviceWithoutSigningIn', async () => {
 
   await act(async () => button('On this device')!.click());
 
-  await vi.waitFor(() => expect(host.querySelector('nav.dock')).not.toBeNull());
+  // The first open loads the local store and migrates a new database:
+  // slower than a second on a CI runner.
+  await vi.waitFor(
+    () => expect(host.querySelector('nav.dock')).not.toBeNull(),
+    { timeout: 10_000 },
+  );
   expect(host.querySelector('.intro')).not.toBeNull();
   expect(button('Sign in')).toBeUndefined();
   expect(localStorage.getItem('wealth:mode')).toBe('{"kind":"local"}');
