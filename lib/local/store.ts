@@ -156,8 +156,13 @@ async function loadRecurrings(
   return rows.map(withLegs);
 }
 
-const loadRecurring = async (tx: Db, id: string) =>
-  (await loadRecurrings(tx, 'AND id = ?', [id]))[0] as RecurringRow | undefined;
+async function loadRecurring(
+  tx: Db,
+  id: string,
+): Promise<RecurringRow | undefined> {
+  const [recurring] = await loadRecurrings(tx, 'AND id = ?', [id]);
+  return recurring;
+}
 
 const GOAL =
   'id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS objective';
@@ -613,13 +618,10 @@ export async function openLocalStore(
 
     catchUpAuto: () =>
       inTransaction(async (tx) => {
-        const recorded = catchUp(
-          await loadRecurrings(tx),
-          await loadPlaces(tx),
-          today(),
-          uuidv7,
-        );
-        for (const occurrence of recorded) await writeRecorded(tx, occurrence);
+        const places = await loadPlaces(tx);
+        const recurrings = await loadRecurrings(tx);
+        for (const recorded of catchUp(recurrings, places, today(), uuidv7))
+          await writeRecorded(tx, recorded);
       }),
   };
 }
