@@ -20,22 +20,13 @@ const scenarios = Object.values(
   }),
 );
 
-// LocalStore keeps no recurring transactions yet.
-const RECURRING = new Set<Step['call']>([
-  'recurring',
-  'dueOccurrences',
-  'createRecurring',
-  'updateRecurring',
-  'deleteRecurring',
-  'confirmOccurrence',
-  'skipOccurrence',
-  'catchUpAuto',
-]);
+// LocalStore records no AUTO occurrences yet.
+const RECURRING = new Set<Step['call']>(['catchUpAuto']);
 
 describe('parity: LocalStore', () => {
   for (const scenario of scenarios) {
     if (scenario.steps.some((step) => RECURRING.has(step.call))) {
-      it.skip(`${scenario.name} (recurring: not on the device yet)`);
+      it.skip(`${scenario.name} (AUTO catch-up: not on the device yet)`);
       continue;
     }
     it(scenario.name, async () => {

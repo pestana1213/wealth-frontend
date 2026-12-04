@@ -106,6 +106,17 @@ export const en = {
       valuationNotInvestment:
         'Values can only be recorded for investment accounts.',
       valuationExists: 'A value is already recorded for this date.',
+      frequency: 'Pick how often it repeats.',
+      mode: 'Pick whether you confirm it or it is recorded automatically.',
+      day: 'Pick a day of the month, from 1 to 31.',
+      weekday:
+        'For a weekly recurring transaction, the day is Monday to Sunday.',
+      endsBeforeStart: 'The end cannot be before the start.',
+      recurringNotFound: 'Recurring transaction not found.',
+      recurringAuto:
+        'This recurring transaction is automatic: it cannot be confirmed or skipped.',
+      recurringFinished: 'This recurring transaction has finished.',
+      recurringNotDue: 'Its next occurrence is not due yet.',
     },
   },
   notices: {

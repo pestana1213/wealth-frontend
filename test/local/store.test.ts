@@ -39,8 +39,3 @@ it('refuses with the status the server gives, said in the current language', asy
   expect(isApiError(portuguese, 400)).toBe(true);
   expect((portuguese as Error).message).toBe('Indica um nome.');
 });
-
-it('says recurring transactions are not on the device yet', async () => {
-  const store = await openLocalStore(openNodeDb(), today);
-  await expect(store.recurring()).rejects.toThrow(/not kept on this device/i);
-});
