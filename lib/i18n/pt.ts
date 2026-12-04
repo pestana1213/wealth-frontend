@@ -355,6 +355,8 @@ export const pt: Messages = {
     elsewhereHint:
       'Só um separador de cada vez pode mudar os teus dados, para nada se perder.',
     useHere: 'Usar aqui',
+    autoOnDevice:
+      'Registado automaticamente no dia certo, da próxima vez que abrires a app. Se não puder ser registado, a app avisa-te.',
   },
   intro: {
     label: 'Introdução',

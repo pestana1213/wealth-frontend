@@ -69,7 +69,7 @@ import {
 } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
 import { reversedIds } from '@/lib/history';
-import type { Mode } from '@/lib/mode';
+import { storedMode, type Mode } from '@/lib/mode';
 import { serverUrl } from '@/lib/server';
 import {
   accountSide,
@@ -1965,7 +1965,7 @@ export function RecurringSheet({
           </span>
         </button>
       )}
-      {item.mode === 'AUTO' && (
+      {item.mode === 'AUTO' && storedMode()?.kind !== 'local' && (
         <p className="warn-note">
           <AlertTriangle aria-hidden="true" />
           {t().recurringSheet.autoNotActive}

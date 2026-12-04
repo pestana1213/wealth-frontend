@@ -5,6 +5,7 @@ import { Empty, Field, Segmented, SkeletonList } from '@/components/kit';
 import type { Open } from '@/components/flows';
 import { money, today } from '@/lib/format';
 import { t } from '@/lib/i18n';
+import { storedMode } from '@/lib/mode';
 import type { Effect } from '@/lib/movement';
 import {
   defaultDay,
@@ -206,6 +207,8 @@ export function ScheduleFields({
         />
         {mode === 'CONFIRM' ? (
           <small className="field-hint">{t().schedule.confirmHint}</small>
+        ) : storedMode()?.kind === 'local' ? (
+          <small className="field-hint">{t().mode.autoOnDevice}</small>
         ) : (
           <p className="field-hint warn">
             <AlertTriangle aria-hidden="true" />

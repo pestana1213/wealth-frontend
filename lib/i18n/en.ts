@@ -373,6 +373,9 @@ export const en = {
     elsewhereHint:
       'Only one tab at a time can change your data, so nothing gets overwritten.',
     useHere: 'Use it here',
+    // An AUTO recurring in local mode: the device records it, not a server.
+    autoOnDevice:
+      'Recorded automatically on its day, the next time you open the app. If it cannot be recorded, the app tells you.',
   },
   intro: {
     label: 'Introduction',
