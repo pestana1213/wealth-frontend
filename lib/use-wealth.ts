@@ -8,9 +8,13 @@ import {
   withRetry,
   type ApiError,
 } from '@/lib/api';
-import { currentStore } from '@/lib/store';
+import { currentStore, localSaved, openLocal } from '@/lib/store';
+import { day } from '@/lib/format';
 import { goalLine } from '@/lib/goals';
-import { t } from '@/lib/i18n';
+import { locale, t } from '@/lib/i18n';
+import type { Stuck } from '@/lib/local/rules/recurring';
+import { claimWriter, type WriterLock } from '@/lib/local/writer-lock';
+import { resolveMode, saveMode, type Mode } from '@/lib/mode';
 import type { Movement, Places } from '@/lib/movement';
 import * as auth from '@/lib/auth';
 import { explainRecurring } from '@/lib/recurring';
@@ -92,6 +96,17 @@ export const gainOf = (account: Account) =>
     ? 0
     : Number(account.marketValue) - Number(account.investedMoney);
 
+// What catch-up had to leave for later, in a sentence. Nobody can confirm an
+// AUTO occurrence by hand, so the person has to hear of it.
+function explainStuck(stuck: Stuck[]) {
+  if (stuck.length > 1)
+    return t().notices.autoStuckMany(
+      new Intl.ListFormat(locale()).format(stuck.map((item) => item.name)),
+    );
+  const [{ name, dueOn, reason }] = stuck;
+  return t().notices.autoStuck(name, day(dueOn), t().errors.refused[reason]);
+}
+
 /*
  * Only the dashboard is loaded up front: every screen reads it. The rest is
  * fetched when a screen or sheet that shows it is on screen, through useNeed.
@@ -103,7 +118,11 @@ export type Resource = 'history' | 'recurring' | 'valuations';
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
 export function useWealth() {
-  const store = useMemo(() => currentStore(), []);
+  // undefined while it is read, null until the person picks one.
+  const [mode, setMode] = useState<Mode | null>();
+  // In local mode in the browser: another tab of the app keeps the data.
+  const [elsewhere, setElsewhere] = useState(false);
+  const writerLock = useRef<WriterLock | undefined>(undefined);
   const [me, setMe] = useState<Me | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [data, setData] = useState<Dashboard>(emptyDashboard);
@@ -149,7 +168,7 @@ export function useWealth() {
     const valued = accounts.filter((item) => item.marketValue != null);
     setValuationsLoading(true);
     const results = await Promise.allSettled(
-      valued.map((item) => store.valuations(item.id)),
+      valued.map((item) => currentStore().valuations(item.id)),
     );
     setValuations(
       Object.fromEntries(
@@ -172,7 +191,7 @@ export function useWealth() {
   async function loadHistory() {
     const generation = ++historyGeneration.current;
     try {
-      const first = await store.transactions(0);
+      const first = await currentStore().transactions(0);
       if (generation !== historyGeneration.current) return;
       setTransactions(first.content);
       takePage(first);
@@ -196,7 +215,7 @@ export function useWealth() {
     setHistoryLoading(true);
     setHistoryMoreError('');
     try {
-      const result = await store.transactions(page);
+      const result = await currentStore().transactions(page);
       if (generation !== historyGeneration.current) return;
       setTransactions((current) => {
         const seen = new Set(current.map((item) => item.transactionId));
@@ -218,8 +237,8 @@ export function useWealth() {
   async function loadRecurring() {
     try {
       const [items, waiting] = await Promise.all([
-        store.recurring(),
-        store.dueOccurrences(),
+        currentStore().recurring(),
+        currentStore().dueOccurrences(),
       ]);
       setRecurring(items ?? []);
       setDue(waiting ?? []);
@@ -277,7 +296,7 @@ export function useWealth() {
   }, []);
   // wealth-service reads the user from the token, so nothing names them.
   async function refresh() {
-    takeDashboard(await store.dashboard());
+    takeDashboard(await currentStore().dashboard());
     await loadInUse();
   }
   function forget() {
@@ -300,13 +319,15 @@ export function useWealth() {
   // The first start after a login: registering is idempotent and brings the
   // id wealth-service knows this user by.
   async function enter(session: auth.Session) {
-    const user = await store.register().catch((e: unknown) => {
-      // The token is minutes old: wealth-service refusing it means the two
-      // disagree, and signing in again would only loop.
-      throw e instanceof TokenRefused
-        ? new Error(t().errors.tokenRefusedAtLogin)
-        : e;
-    });
+    const user = await currentStore()
+      .register()
+      .catch((e: unknown) => {
+        // The token is minutes old: wealth-service refusing it means the two
+        // disagree, and signing in again would only loop.
+        throw e instanceof TokenRefused
+          ? new Error(t().errors.tokenRefusedAtLogin)
+          : e;
+      });
     await auth.rememberUser(user.id);
     setMe({ userId: user.id, name: session.name, email: session.email });
     await refresh();
@@ -328,9 +349,10 @@ export function useWealth() {
     return true;
   }
 
-  // Opens on the stored session; with none, the login screen shows. The web
-  // callback was turned into a session before the app started (src/main.tsx).
-  useEffect(() => {
+  // Server mode opens on the stored session; with none, the login screen
+  // shows. The web callback was turned into a session before the app started
+  // (src/main.tsx). Returns the cleanup.
+  function openServer() {
     let current = true;
     void (async () => {
       if (isNative()) {
@@ -372,9 +394,110 @@ export function useWealth() {
       void opened?.then((handle) => handle.remove());
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
     };
-    // Runs once on mount: load the signed-in user.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }
+
+  // Local mode has no login: the device's single user is registered once.
+  // The AUTO occurrences due by now are recorded on opening and on each
+  // return to the app. In the browser one tab at a time holds the data
+  // (lib/local/writer-lock.ts); Android has a single WebView, so no other
+  // page could write. Returns the cleanup.
+  function openDevice() {
+    let current = true;
+    // Whether this page may write now, and whether it has read the data.
+    let writer = false;
+    let opened = false;
+    async function catchUp() {
+      const stuck = await (await openLocal()).catchUpAuto();
+      if (current && stuck.length) setError(explainStuck(stuck));
+    }
+    function open() {
+      writer = true;
+      opened = true;
+      setElsewhere(false);
+      setRestoring(true);
+      void (async () => {
+        const user = await (await openLocal()).register();
+        if (!current) return;
+        setMe({ userId: user.id });
+        await catchUp();
+        await refresh();
+      })()
+        .catch((e: Error) => current && setError(e.message))
+        .finally(() => current && setRestoring(false));
+    }
+    // Back in the foreground, maybe days later: what came due meanwhile.
+    const resume = () => {
+      if (!writer || !current) return;
+      void catchUp()
+        .then(refresh)
+        .catch((e: Error) => current && setError(e.message));
+    };
+
+    if (isNative()) {
+      open();
+      const resumed = NativeApp.addListener('resume', resume);
+      return () => {
+        current = false;
+        void resumed.then((handle) => handle.remove());
+      };
+    }
+
+    const visible = () => {
+      if (document.visibilityState === 'visible') resume();
+    };
+    document.addEventListener('visibilitychange', visible);
+    const lock = claimWriter({
+      onChange: (state) => {
+        if (!current) return;
+        if (state === 'elsewhere') {
+          setElsewhere(true);
+          setRestoring(false);
+        }
+        // Another tab has changed the data since this one read it.
+        else if (opened) window.location.reload();
+        else open();
+      },
+      letGo: async () => {
+        writer = false;
+        if (current) setElsewhere(true);
+        await localSaved();
+      },
+    });
+    // Leaving local mode stops this page the way unmounting does, so it never
+    // shows "open in another tab" on its way out.
+    const close = () => {
+      current = false;
+      lock.stop();
+      document.removeEventListener('visibilitychange', visible);
+    };
+    writerLock.current = { takeOver: () => lock.takeOver(), stop: close };
+    return close;
+  }
+
+  // Reads the mode once; with none yet, the picker shows.
+  useEffect(() => {
+    let current = true;
+    void resolveMode()
+      // Unreadable storage: the person picks again.
+      .catch(() => null)
+      .then((found) => {
+        if (!current) return;
+        setMode(found);
+        if (!found) setRestoring(false);
+      });
+    return () => {
+      current = false;
+    };
   }, []);
+
+  // Opens the app in the mode chosen. It runs once per page: after the first
+  // choice, switching modes starts the page over (chooseMode).
+  const kind = mode?.kind;
+  useEffect(() => {
+    if (kind === 'server') return openServer();
+    if (kind === 'local') return openDevice();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
 
   useEffect(() => {
     if (!notice) return;
@@ -423,6 +546,8 @@ export function useWealth() {
   const summary = useMemo(() => summarize(data), [data]);
 
   return {
+    mode,
+    elsewhere,
     me,
     restoring,
     data,
@@ -449,6 +574,28 @@ export function useWealth() {
     buckets: summary.buckets,
     goals: summary.goals,
     places: summary.places,
+    // The first choice opens the app in place. A later switch saves the new
+    // mode and starts the page over, once this page has let go of the
+    // device's data and saved it. Nothing is deleted either way.
+    async chooseMode(next: Mode) {
+      setError('');
+      try {
+        saveMode(next);
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      }
+      if (mode === null) {
+        setRestoring(true);
+        setMode(next);
+        return;
+      }
+      writerLock.current?.stop();
+      await localSaved();
+      window.location.reload();
+    },
+    // Asks the tab that holds the device's data to let go of it.
+    takeOver: () => writerLock.current?.takeOver(),
     // The identity provider's login: the whole page on the web, a browser
     // sheet on Android.
     async signIn() {
@@ -481,12 +628,12 @@ export function useWealth() {
     // movement: it is sent again before the person hears of it.
     record: (movement: Movement) =>
       run(
-        () => withRetry(() => store.createTransaction(movement)),
+        () => withRetry(() => currentStore().createTransaction(movement)),
         t().notices.movementRecorded,
       ),
     reverse: (id: string) =>
       run(
-        () => withRetry(() => store.reverseTransaction(id)),
+        () => withRetry(() => currentStore().reverseTransaction(id)),
         t().notices.movementReversed,
         (e) =>
           e.status === 409 && !e.problem.detail
@@ -495,16 +642,24 @@ export function useWealth() {
       ),
     createAccount: (name: string, type: AccountType, amount: string) =>
       run(
-        () => store.createAccount({ name, type, currentAmount: amount || '0' }),
+        () =>
+          currentStore().createAccount({
+            name,
+            type,
+            currentAmount: amount || '0',
+          }),
         t().notices.accountCreated,
       ),
     updateAccount: (id: string, body: AccountUpdate) =>
-      run(() => store.updateAccount(id, body), t().notices.accountUpdated),
+      run(
+        () => currentStore().updateAccount(id, body),
+        t().notices.accountUpdated,
+      ),
     async recordValuation(accountId: string, value: string, valuedAt: string) {
       setBusy(true);
       setError('');
       try {
-        const valuation = await store.createValuation(accountId, {
+        const valuation = await currentStore().createValuation(accountId, {
           value,
           valuedAt,
         });
@@ -531,13 +686,13 @@ export function useWealth() {
     ) =>
       run(
         async () => {
-          const bucket = await store.createBucket({
+          const bucket = await currentStore().createBucket({
             accountId,
             name,
             currentAmount: amount || '0',
           });
           if (goal?.amount && bucket?.id)
-            await store.createGoal({
+            await currentStore().createGoal({
               bucketId: bucket.id,
               goalAmount: goal.amount,
               goalObjective: goal.date || null,
@@ -554,10 +709,11 @@ export function useWealth() {
         async () => {
           if (accountId) {
             moving = true;
-            await store.updateBucket(id, { accountId });
+            await currentStore().updateBucket(id, { accountId });
             moving = false;
           }
-          if (Object.keys(rest).length) await store.updateBucket(id, rest);
+          if (Object.keys(rest).length)
+            await currentStore().updateBucket(id, rest);
         },
         accountId ? t().notices.bucketMoved : t().notices.bucketUpdated,
         (e) => {
@@ -569,11 +725,11 @@ export function useWealth() {
       );
     },
     archiveBucket: (id: string) =>
-      run(() => store.archiveBucket(id), t().notices.bucketArchived),
+      run(() => currentStore().archiveBucket(id), t().notices.bucketArchived),
     createGoal: (bucketId: string, amount: string, date: string) =>
       run(
         () =>
-          store.createGoal({
+          currentStore().createGoal({
             bucketId,
             goalAmount: amount,
             goalObjective: date || null,
@@ -581,20 +737,20 @@ export function useWealth() {
         t().notices.goalCreated,
       ),
     updateGoal: (id: string, body: GoalUpdate) =>
-      run(() => store.updateGoal(id, body), t().notices.goalUpdated),
+      run(() => currentStore().updateGoal(id, body), t().notices.goalUpdated),
     createRecurring: (body: RecurringInput) =>
       runRecurring(
-        () => store.createRecurring(body),
+        () => currentStore().createRecurring(body),
         t().notices.recurringCreated,
       ),
     updateRecurring: (id: string, body: RecurringUpdate) =>
       runRecurring(
-        () => store.updateRecurring(id, body),
+        () => currentStore().updateRecurring(id, body),
         t().notices.recurringUpdated,
       ),
     deleteRecurring: (id: string) =>
       runRecurring(
-        () => store.deleteRecurring(id),
+        () => currentStore().deleteRecurring(id),
         t().notices.recurringDeleted,
       ),
     // Both act on the recurring's oldest waiting occurrence. Only "busy;
@@ -602,16 +758,16 @@ export function useWealth() {
     // next occurrence instead.
     confirmDue: (id: string, body: ConfirmBody = {}) =>
       runRecurring(
-        () => withRetry(() => store.confirmOccurrence(id, body)),
+        () => withRetry(() => currentStore().confirmOccurrence(id, body)),
         t().notices.movementRecorded,
       ),
     skipDue: (id: string) =>
       runRecurring(
-        () => store.skipOccurrence(id),
+        () => currentStore().skipOccurrence(id),
         t().notices.occurrenceSkipped,
       ),
     deleteGoal: (id: string) =>
-      run(() => store.deleteGoal(id), t().notices.goalRemoved),
+      run(() => currentStore().deleteGoal(id), t().notices.goalRemoved),
   };
 }
 export type Wealth = ReturnType<typeof useWealth>;

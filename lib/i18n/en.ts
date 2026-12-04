@@ -144,6 +144,12 @@ export const en = {
     recurringUpdated: 'Recurring transaction updated',
     recurringDeleted: 'Recurring transaction deleted',
     occurrenceSkipped: 'Occurrence skipped',
+    // An automatic recurring the device could not record. Nobody can confirm
+    // it by hand, so it waits for the next try.
+    autoStuck: (name: string, due: string, reason: string) =>
+      `“${name}”, due ${due}, was not recorded automatically. ${reason} It is tried again each time you open the app.`,
+    autoStuckMany: (names: string) =>
+      `These automatic transactions were not recorded: ${names}. They are tried again each time you open the app.`,
   },
   notifications: {
     channelName: 'Reminders',
@@ -347,6 +353,29 @@ export const en = {
       'Enter the address of your wealth-service and sign in with your identity provider.',
     signingIn: 'Signing in…',
     signIn: 'Sign in',
+  },
+  // Where the data is kept: on this device, or on the person's own server.
+  mode: {
+    question: 'How do you want to keep your data?',
+    hint: 'You can change this later in Settings.',
+    local: 'On this device',
+    localHint: 'Nothing leaves this device. No account or server needed.',
+    server: 'On my server',
+    serverHint: 'Connect to your own wealth-service and sign in.',
+    localInstead: 'Keep my data on this device instead',
+    data: 'Data',
+    useServer: 'Use my server instead',
+    useServerHint: 'Your data on this device stays here, untouched.',
+    useLocal: 'Use this device instead',
+    useLocalHint: 'Your server and its data stay as they are.',
+    // Two tabs of the app in one browser: one at a time keeps the data.
+    elsewhere: 'The app is open in another tab.',
+    elsewhereHint:
+      'Only one tab at a time can change your data, so nothing gets overwritten.',
+    useHere: 'Use it here',
+    // An AUTO recurring in local mode: the device records it, not a server.
+    autoOnDevice:
+      'Recorded automatically on its day, the next time you open the app. If it cannot be recorded, the app tells you.',
   },
   intro: {
     label: 'Introduction',

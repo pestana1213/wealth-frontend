@@ -68,8 +68,8 @@ it('records each period it missed once, on its own date', async () => {
 
 it('records nothing when run again', async () => {
   await create({});
-  await store.catchUpAuto();
-  await store.catchUpAuto();
+  expect(await store.catchUpAuto()).toEqual([]);
+  expect(await store.catchUpAuto()).toEqual([]);
 
   expect(await history()).toHaveLength(4);
   expect((await store.dashboard()).totalAmount).toBe(40);
@@ -169,15 +169,24 @@ it('keeps an occurrence the ledger refuses pending, and records it once it can',
     startsOn: '2026-11-01',
   });
   await create({ startsOn: '2026-11-01' });
-  await store.catchUpAuto();
+  const loan = (await store.recurring()).find((item) => item.name === 'Loan');
 
-  // The bucket cannot go below zero; the salary goes on without it.
+  // The bucket cannot go below zero; the salary goes on without it, and the
+  // loan is named once, by its oldest occurrence.
+  expect(await store.catchUpAuto()).toEqual([
+    {
+      recurringId: loan!.id,
+      name: 'Loan',
+      dueOn: '2026-11-01',
+      reason: 'bucketBelowZero',
+    },
+  ]);
   expect(await history()).toEqual(['2026-11-30 Salary 10']);
   expect(await nextOn('Loan')).toBe('2026-11-01');
   expect(await store.dueOccurrences()).toEqual([]);
 
   await store.updateBucket(car, { currentAmount: '25.00' });
-  await store.catchUpAuto();
+  expect(await store.catchUpAuto()).toEqual([]);
   await store.catchUpAuto();
 
   expect(await history()).toEqual([
@@ -225,4 +234,25 @@ it('never records a later occurrence past one still pending', async () => {
     '2026-11-01 Loan 10',
   ]);
   expect(await nextOn('Loan')).toBe('2026-12-01');
+});
+
+it('names a recurring whose bucket was archived', async () => {
+  const { id: car } = await store.createBucket({
+    accountId: main,
+    name: 'Car',
+    currentAmount: '0.00',
+  });
+  await create({
+    name: 'Savings',
+    toAccountId: null,
+    toBucketId: car,
+    day: 1,
+    startsOn: '2026-12-01',
+  });
+  await store.archiveBucket(car);
+
+  expect(await store.catchUpAuto()).toMatchObject([
+    { name: 'Savings', dueOn: '2026-12-01', reason: 'bucketNotFound' },
+  ]);
+  expect(await history()).toEqual([]);
 });

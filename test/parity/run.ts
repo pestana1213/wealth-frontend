@@ -51,7 +51,7 @@ export type Scenario = {
 export type Target = {
   store: WealthStore;
   today: string; // yyyy-mm-dd, the date the store believes it is
-  catchUpAuto?: () => Promise<void>;
+  catchUpAuto?: () => Promise<unknown>;
 };
 
 // What each create call makes, so its id can be found and named.

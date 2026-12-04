@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   Home as HomeIcon,
   Landmark,
+  MonitorSmartphone,
   PieChart,
   Plus,
   ReceiptText,
@@ -35,7 +36,7 @@ import {
   type Tab,
 } from '@/components/screens';
 import { ServiceWorker } from '@/components/service-worker';
-import { Welcome } from '@/components/welcome';
+import { Elsewhere, Picker, Welcome } from '@/components/welcome';
 import { initial } from '@/lib/format';
 import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
@@ -288,10 +289,28 @@ export default function Page() {
   );
   const heading = sheet ? sheetTitle(sheet, w) : { title: '' };
 
+  // Another tab holds the data on this device: nothing here may change it,
+  // so no sheet stays open either.
+  if (w.elsewhere)
+    return (
+      <div className="app">
+        <ServiceWorker />
+        <header className="topbar plain">
+          <span />
+          {/* Holds the height the settings button gives the other screens. */}
+          <span className="icon-btn" aria-hidden="true" />
+        </header>
+        <main>
+          <Elsewhere w={w} />
+        </main>
+      </div>
+    );
+
   return (
     <div className="app">
       <ServiceWorker />
-      {intro && <Intro onDone={() => setIntro(false)} />}
+      {/* The intro follows the choice of where the data is kept. */}
+      {intro && w.mode && <Intro onDone={() => setIntro(false)} />}
 
       {!connected ? (
         w.restoring ? (
@@ -311,9 +330,7 @@ export default function Page() {
                 <Settings2 />
               </button>
             </header>
-            <main>
-              <Welcome w={w} />
-            </main>
+            <main>{w.mode ? <Welcome w={w} /> : <Picker w={w} />}</main>
           </>
         )
       ) : (
@@ -336,7 +353,11 @@ export default function Page() {
               onClick={() => open({ kind: 'settings' })}
             >
               <span className="avatar">
-                {initial(w.me?.name ?? w.me?.email)}
+                {w.mode?.kind === 'local' ? (
+                  <MonitorSmartphone />
+                ) : (
+                  initial(w.me?.name ?? w.me?.email)
+                )}
               </span>
               <span>
                 <small>{t().shell.hello}</small>

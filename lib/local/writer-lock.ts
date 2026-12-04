@@ -37,6 +37,9 @@ export function claimWriter({
 
   // Holds the lock until another tab asks for it or stop() is called.
   const hold = async () => {
+    // stop() came before the lock: the abort below has already fired, and
+    // waiting for it would keep the lock from every other tab for good.
+    if (stopped.signal.aborted) return;
     onChange('writer');
     await new Promise<void>((resolve) => {
       handOver = resolve;

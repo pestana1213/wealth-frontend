@@ -33,8 +33,12 @@ beforeEach(async () => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia;
-  // Seen already, so the welcome screen is what shows.
+  // Seen already, on a server, so the sign-in screen is what shows.
   localStorage.setItem('wealth:intro:v1', '1');
+  localStorage.setItem(
+    'wealth:mode',
+    JSON.stringify({ kind: 'server', url: '' }),
+  );
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

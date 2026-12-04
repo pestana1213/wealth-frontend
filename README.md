@@ -11,10 +11,15 @@ Capacitor.
 
 ## Two modes
 
-- **On my server** (available now): the app talks to a wealth-service you run,
-  and you sign in through that server's identity provider.
-- **On this device** (coming in a later release): the data stays in the
-  browser or on the phone, with no server at all.
+The first launch asks where to keep the data, and Settings can switch later.
+Switching never deletes the data kept on the device.
+
+- **On this device**: the data stays in SQLite in the browser or on the
+  phone, with no server and no sign-in. In a browser one tab at a time holds
+  the data; another tab offers to take over.
+- **On my server**: the app talks to a wealth-service you run, and you sign
+  in through that server's identity provider. An install from before the
+  choice existed keeps its server.
 
 ## Running against a self-hosted wealth-service
 

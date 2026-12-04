@@ -35,6 +35,7 @@ import {
   type Occurrence,
   type Recorded,
   type RecurringRow,
+  type Stuck,
 } from '@/lib/local/rules/recurring';
 import { reverse } from '@/lib/local/rules/reversal';
 import {
@@ -352,8 +353,9 @@ async function insertGoal(tx: Db, goal: GoalRow) {
 export type LocalStore = WealthStore & {
   // Records every AUTO occurrence due through today, which the server's daily
   // job would. Run it when the app opens and when it comes back to the
-  // foreground; a second run records nothing.
-  catchUpAuto(): Promise<void>;
+  // foreground; a second run records nothing. Resolves the recurrings the
+  // ledger refused, which stay pending until a run can record them.
+  catchUpAuto(): Promise<Stuck[]>;
 };
 
 // Opens the store on a database, bringing its schema up to date first.
@@ -620,8 +622,14 @@ export async function openLocalStore(
       inTransaction(async (tx) => {
         const places = await loadPlaces(tx);
         const recurrings = await loadRecurrings(tx);
-        for (const recorded of catchUp(recurrings, places, today(), uuidv7))
-          await writeRecorded(tx, recorded);
+        const { recorded, stuck } = catchUp(
+          recurrings,
+          places,
+          today(),
+          uuidv7,
+        );
+        for (const item of recorded) await writeRecorded(tx, item);
+        return stuck;
       }),
   };
 }

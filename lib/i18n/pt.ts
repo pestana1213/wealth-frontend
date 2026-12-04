@@ -131,6 +131,10 @@ export const pt: Messages = {
     recurringUpdated: 'Recorrente atualizado',
     recurringDeleted: 'Recorrente apagado',
     occurrenceSkipped: 'Ocorrência saltada',
+    autoStuck: (name, due, reason) =>
+      `«${name}», previsto para ${due}, não foi registado automaticamente. ${reason} Volta a ser tentado sempre que abres a app.`,
+    autoStuckMany: (names) =>
+      `Estes movimentos automáticos não foram registados: ${names}. Voltam a ser tentados sempre que abres a app.`,
   },
   notifications: {
     channelName: 'Lembretes',
@@ -333,6 +337,26 @@ export const pt: Messages = {
       'Indica o endereço do teu wealth-service e entra pelo teu fornecedor de identidade.',
     signingIn: 'A entrar…',
     signIn: 'Entrar',
+  },
+  mode: {
+    question: 'Como queres guardar os teus dados?',
+    hint: 'Podes mudar isto mais tarde nas Definições.',
+    local: 'Neste dispositivo',
+    localHint: 'Nada sai deste dispositivo. Sem conta nem servidor.',
+    server: 'No meu servidor',
+    serverHint: 'Liga-te ao teu wealth-service e entra na tua conta.',
+    localInstead: 'Guardar antes os dados neste dispositivo',
+    data: 'Dados',
+    useServer: 'Usar antes o meu servidor',
+    useServerHint: 'Os dados deste dispositivo ficam aqui, intactos.',
+    useLocal: 'Usar antes este dispositivo',
+    useLocalHint: 'O teu servidor e os dados dele ficam como estão.',
+    elsewhere: 'A app está aberta noutro separador.',
+    elsewhereHint:
+      'Só um separador de cada vez pode mudar os teus dados, para nada se perder.',
+    useHere: 'Usar aqui',
+    autoOnDevice:
+      'Registado automaticamente no dia certo, da próxima vez que abrires a app. Se não puder ser registado, a app avisa-te.',
   },
   intro: {
     label: 'Introdução',
