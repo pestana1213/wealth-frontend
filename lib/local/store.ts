@@ -18,10 +18,24 @@ import {
   type Adjustment,
   type BucketRow,
   type GoalRow,
+  type Leg,
   type Places,
   type TransactionRow,
   type ValuationRow,
 } from '@/lib/local/rules/model';
+import {
+  catchUp,
+  confirm,
+  createRecurring,
+  deleteRecurring,
+  dueOccurrences,
+  listRecurring,
+  skip,
+  updateRecurring,
+  type Occurrence,
+  type Recorded,
+  type RecurringRow,
+} from '@/lib/local/rules/recurring';
 import { reverse } from '@/lib/local/rules/reversal';
 import {
   listValuations,
@@ -74,24 +88,24 @@ async function loadPlaces(tx: Db): Promise<Places> {
   };
 }
 
-const TRANSACTION = `id, provider_account_id AS fromAccount, source_bucket_id AS fromBucket,
-  destination_account_id AS toAccount, destination_bucket_id AS toBucket,
-  transaction_amount AS amount, type, category, occurred_at AS occurredAt,
-  description, reversal_of AS reversalOf`;
-type TransactionColumns = Omit<TransactionRow, 'from' | 'to'> & {
+// The four columns a movement's sides are kept in, in transactions and in
+// recurring alike, read and written as two legs.
+const SIDES = `provider_account_id AS fromAccount, source_bucket_id AS fromBucket,
+  destination_account_id AS toAccount, destination_bucket_id AS toBucket`;
+type SideColumns = {
   fromAccount: string | null;
   fromBucket: string | null;
   toAccount: string | null;
   toBucket: string | null;
 };
 
-const transactionRow = ({
+const withLegs = <T extends SideColumns>({
   fromAccount,
   fromBucket,
   toAccount,
   toBucket,
   ...row
-}: TransactionColumns): TransactionRow => ({
+}: T) => ({
   ...row,
   from:
     fromAccount === null
@@ -100,17 +114,54 @@ const transactionRow = ({
   to: toAccount === null ? null : { accountId: toAccount, bucketId: toBucket },
 });
 
+const sideValues = ({ from, to }: { from: Leg | null; to: Leg | null }) => [
+  from?.accountId ?? null,
+  from?.bucketId ?? null,
+  to?.accountId ?? null,
+  to?.bucketId ?? null,
+];
+
+const TRANSACTION = `id, ${SIDES}, transaction_amount AS amount, type, category,
+  occurred_at AS occurredAt, description, reversal_of AS reversalOf`;
+
 // `rest` follows the WHERE: more conditions, an ORDER BY, a LIMIT.
 async function loadTransactions(
   tx: Db,
   rest: string,
   params: (string | number)[],
 ): Promise<TransactionRow[]> {
-  const rows = await tx.query<TransactionColumns>(
+  const rows = await tx.query<
+    Omit<TransactionRow, 'from' | 'to'> & SideColumns
+  >(
     `SELECT ${TRANSACTION} FROM transactions WHERE deleted_at IS NULL ${rest}`,
     params,
   );
-  return rows.map(transactionRow);
+  return rows.map(withLegs);
+}
+
+const RECURRING = `id, name, ${SIDES}, transaction_amount AS amount, category,
+  frequency, day, starts_on AS startsOn, ends_on AS endsOn, mode,
+  next_on AS nextOn`;
+
+// Recurrings are deleted softly: a deleted one is never loaded.
+async function loadRecurrings(
+  tx: Db,
+  rest = '',
+  params: string[] = [],
+): Promise<RecurringRow[]> {
+  const rows = await tx.query<Omit<RecurringRow, 'from' | 'to'> & SideColumns>(
+    `SELECT ${RECURRING} FROM recurring WHERE deleted_at IS NULL ${rest}`,
+    params,
+  );
+  return rows.map(withLegs);
+}
+
+async function loadRecurring(
+  tx: Db,
+  id: string,
+): Promise<RecurringRow | undefined> {
+  const [recurring] = await loadRecurrings(tx, 'AND id = ?', [id]);
+  return recurring;
 }
 
 const GOAL =
@@ -199,7 +250,12 @@ async function saveBucket(tx: Db, bucket: BucketRow) {
   );
 }
 
-async function writePosting(tx: Db, posting: Posting) {
+// `occurrence` links a movement to the recurring occurrence it records.
+async function writePosting(
+  tx: Db,
+  posting: Posting,
+  occurrence: Occurrence | null = null,
+) {
   for (const account of posting.accounts) await saveAccount(tx, account);
   for (const bucket of posting.buckets) await saveBucket(tx, bucket);
   const { transaction: row } = posting;
@@ -208,24 +264,81 @@ async function writePosting(tx: Db, posting: Posting) {
     `INSERT INTO transactions
        (id, provider_account_id, source_bucket_id, destination_account_id,
         destination_bucket_id, transaction_amount, type, category, occurred_at,
-        description, reversal_of, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        description, reversal_of, recurring_id, occurrence_on, created_at,
+        updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       row.id,
-      row.from?.accountId ?? null,
-      row.from?.bucketId ?? null,
-      row.to?.accountId ?? null,
-      row.to?.bucketId ?? null,
+      ...sideValues(row),
       row.amount,
       row.type,
       row.category,
       row.occurredAt,
       row.description,
       row.reversalOf,
+      occurrence?.recurringId ?? null,
+      occurrence?.on ?? null,
       at,
       at,
     ],
   );
+}
+
+async function insertRecurring(tx: Db, recurring: RecurringRow) {
+  const at = now();
+  await tx.run(
+    `INSERT INTO recurring
+       (id, name, provider_account_id, source_bucket_id,
+        destination_account_id, destination_bucket_id, transaction_amount,
+        category, frequency, day, starts_on, ends_on, mode, next_on,
+        created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      recurring.id,
+      recurring.name,
+      ...sideValues(recurring),
+      recurring.amount,
+      recurring.category,
+      recurring.frequency,
+      recurring.day,
+      recurring.startsOn,
+      recurring.endsOn,
+      recurring.mode,
+      recurring.nextOn,
+      at,
+      at,
+    ],
+  );
+}
+
+async function saveRecurring(tx: Db, recurring: RecurringRow) {
+  await tx.run(
+    `UPDATE recurring SET name = ?, provider_account_id = ?,
+       source_bucket_id = ?, destination_account_id = ?,
+       destination_bucket_id = ?, transaction_amount = ?, category = ?,
+       frequency = ?, day = ?, starts_on = ?, ends_on = ?, mode = ?,
+       next_on = ?, updated_at = ?
+     WHERE id = ?`,
+    [
+      recurring.name,
+      ...sideValues(recurring),
+      recurring.amount,
+      recurring.category,
+      recurring.frequency,
+      recurring.day,
+      recurring.startsOn,
+      recurring.endsOn,
+      recurring.mode,
+      recurring.nextOn,
+      now(),
+      recurring.id,
+    ],
+  );
+}
+
+async function writeRecorded(tx: Db, recorded: Recorded) {
+  await writePosting(tx, recorded.posting, recorded.occurrence);
+  await saveRecurring(tx, recorded.recurring);
 }
 
 async function insertGoal(tx: Db, goal: GoalRow) {
@@ -236,17 +349,19 @@ async function insertGoal(tx: Db, goal: GoalRow) {
   );
 }
 
-const notYet = (): Promise<never> =>
-  Promise.reject(
-    new Error('Recurring transactions are not kept on this device yet.'),
-  );
+export type LocalStore = WealthStore & {
+  // Records every AUTO occurrence due through today, which the server's daily
+  // job would. Run it when the app opens and when it comes back to the
+  // foreground; a second run records nothing.
+  catchUpAuto(): Promise<void>;
+};
 
 // Opens the store on a database, bringing its schema up to date first.
 // `today` is the date the store believes it is (yyyy-mm-dd).
 export async function openLocalStore(
   db: Db,
   today: () => string,
-): Promise<WealthStore> {
+): Promise<LocalStore> {
   await migrate(db);
   const inTransaction = <T>(work: (tx: Db) => Promise<T>) =>
     db.transaction(work);
@@ -417,12 +532,96 @@ export async function openLocalStore(
         );
       }),
 
-    recurring: notYet,
-    dueOccurrences: notYet,
-    createRecurring: notYet,
-    updateRecurring: notYet,
-    deleteRecurring: notYet,
-    confirmOccurrence: notYet,
-    skipOccurrence: notYet,
+    recurring: () =>
+      inTransaction(async (tx) => listRecurring(await loadRecurrings(tx))),
+
+    dueOccurrences: () =>
+      inTransaction(async (tx) =>
+        dueOccurrences(await loadRecurrings(tx), today()),
+      ),
+
+    createRecurring: (body) =>
+      inTransaction(async (tx) => {
+        await insertRecurring(
+          tx,
+          check(createRecurring(body, await loadPlaces(tx), uuidv7())),
+        );
+      }),
+
+    updateRecurring: (id, body) =>
+      inTransaction(async (tx) => {
+        await saveRecurring(
+          tx,
+          check(
+            updateRecurring(
+              id,
+              body,
+              await loadRecurring(tx, id),
+              await loadPlaces(tx),
+              today(),
+            ),
+          ),
+        );
+      }),
+
+    // Soft, as for goals. Its skips go with it, as the service's cascade
+    // removes them; the movements it recorded stay.
+    deleteRecurring: (id) =>
+      inTransaction(async (tx) => {
+        const recurring = check(
+          deleteRecurring(id, await loadRecurring(tx, id)),
+        );
+        const at = now();
+        await tx.run(
+          'UPDATE recurring SET deleted_at = ?, updated_at = ? WHERE id = ?',
+          [at, at, recurring.id],
+        );
+        await tx.run(
+          'UPDATE recurring_skips SET deleted_at = ?, updated_at = ? WHERE recurring_id = ? AND deleted_at IS NULL',
+          [at, at, recurring.id],
+        );
+      }),
+
+    confirmOccurrence: (id, body = {}) =>
+      inTransaction(async (tx) => {
+        await writeRecorded(
+          tx,
+          check(
+            confirm(
+              id,
+              body,
+              await loadRecurring(tx, id),
+              await loadPlaces(tx),
+              today(),
+              uuidv7(),
+            ),
+          ),
+        );
+      }),
+
+    skipOccurrence: (id) =>
+      inTransaction(async (tx) => {
+        const skipped = check(skip(id, await loadRecurring(tx, id), today()));
+        const at = now();
+        await tx.run(
+          'INSERT INTO recurring_skips (id, recurring_id, occurrence_on, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          [
+            uuidv7(),
+            skipped.occurrence.recurringId,
+            skipped.occurrence.on,
+            at,
+            at,
+          ],
+        );
+        await saveRecurring(tx, skipped.recurring);
+      }),
+
+    catchUpAuto: () =>
+      inTransaction(async (tx) => {
+        const places = await loadPlaces(tx);
+        const recurrings = await loadRecurrings(tx);
+        for (const recorded of catchUp(recurrings, places, today(), uuidv7))
+          await writeRecorded(tx, recorded);
+      }),
   };
 }

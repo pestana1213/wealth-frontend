@@ -95,6 +95,16 @@ export const pt: Messages = {
       valuationNotInvestment:
         'Só se registam valores em contas de investimento.',
       valuationExists: 'Já há um valor registado para esta data.',
+      frequency: 'Escolhe de quanto em quanto tempo se repete.',
+      mode: 'Escolhe se o confirmas tu ou se é registado automaticamente.',
+      day: 'Escolhe um dia do mês, de 1 a 31.',
+      weekday: 'Num recorrente semanal, o dia é de segunda a domingo.',
+      endsBeforeStart: 'O fim não pode ser antes do início.',
+      recurringNotFound: 'Recorrente não encontrado.',
+      recurringAuto:
+        'Este recorrente é automático: não se confirma nem se salta.',
+      recurringFinished: 'Este recorrente já terminou.',
+      recurringNotDue: 'A próxima ocorrência ainda não chegou.',
     },
   },
   notices: {
