@@ -377,6 +377,42 @@ export const en = {
     autoOnDevice:
       'Recorded automatically on its day, the next time you open the app. If it cannot be recorded, the app tells you.',
   },
+  backup: {
+    title: 'Backup',
+    export: 'Export a backup',
+    lastExport: (date: string) => `Last backup on ${date}.`,
+    neverExported: 'No backup yet.',
+    import: 'Import a backup',
+    importHint: 'Replaces everything on this device.',
+    // The browser has not promised to keep the data (navigator.storage).
+    notPersistent:
+      'This browser may delete the data on this device when it runs short of space. Export a backup and keep it where you like.',
+    contents: (accounts: number, movements: number) =>
+      `${accounts} ${accounts === 1 ? 'account' : 'accounts'} and ${movements} ${movements === 1 ? 'transaction' : 'transactions'}`,
+    holds: 'In the backup',
+    dates: 'Dates',
+    range: (from: string, to: string) => `${from} to ${to}`,
+    exportedOn: 'Exported',
+    replaceWarning:
+      'Importing replaces all the data on this device with this backup. It cannot be undone.',
+    replace: 'Replace my data',
+    exported: 'Backup exported.',
+    imported: 'Backup imported.',
+    refused: {
+      unreadable: 'This file is not a wealth backup: it could not be read.',
+      notBackup: 'This file is not a wealth backup.',
+      version:
+        'This backup was made by another version of the app and cannot be read here.',
+      damaged: 'This backup is damaged. Nothing was imported.',
+    },
+    importFailed: (detail: string) =>
+      `The import failed and your data was not changed. ${detail}`,
+    reminderTitle: 'Time for a backup',
+    reminderNever:
+      'Your data lives only on this device. Export a copy to keep it safe.',
+    exportNow: 'Export',
+    remindLater: 'Remind me in 30 days',
+  },
   intro: {
     label: 'Introduction',
     skip: 'Skip',
