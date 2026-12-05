@@ -5,6 +5,14 @@ import { SettingsSheet } from '@/components/flows';
 import type { Mode } from '@/lib/mode';
 import type { Wealth } from '@/lib/use-wealth';
 
+// The backups section of local mode, without a database
+// (test/backup-settings.test.tsx covers it).
+vi.mock('@/lib/local/backup', async (actual) => ({
+  ...(await actual<typeof import('@/lib/local/backup')>()),
+  deviceBackups: async () => ({ state: async () => null }),
+  keepStorage: async () => true,
+}));
+
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const chooseMode = vi.fn(async () => {});
@@ -52,7 +60,8 @@ it('showsLocalModeWithNobodyToSignOut', () => {
   expect(host.textContent).toContain('On this device');
   expect(host.textContent).not.toContain('Ana Lima');
   expect(button('Sign out')).toBeUndefined();
-  expect(host.querySelector('input')).toBeNull();
+  // No server address to type.
+  expect(host.querySelector('input.input')).toBeNull();
 
   act(() => button('Use my server instead')!.click());
   expect(chooseMode).toHaveBeenCalledWith({ kind: 'server', url: '' });

@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  DatabaseBackup,
   History,
   Landmark,
   PieChart,
@@ -34,10 +35,15 @@ import {
   accountName,
   accountSegments,
   bucketColor,
+  dismissBackupReminder,
+  exportNow,
+  lastExportLine,
+  useBackups,
   type Open,
 } from '@/components/flows';
 import { groupByDay, reversedIds, search, totals } from '@/lib/history';
 import { money, percent, signed } from '@/lib/format';
+import { reminderDue } from '@/lib/local/backup';
 import { locale, t } from '@/lib/i18n';
 import { accountSide, bucketSide, type Preset } from '@/lib/movement';
 import { placeColor, purposeColor } from '@/lib/palette';
@@ -118,6 +124,44 @@ function ShortWarnings({ w, open }: { w: Wealth; open: Open }) {
         </button>
       ))}
     </>
+  );
+}
+
+// On this device, once there is data and no export for 30 days: the data has
+// no other copy, so the person is asked to make one.
+function BackupReminder({ w }: { w: Wealth }) {
+  const { state } = useBackups(w.mode?.kind === 'local');
+  if (!state || !reminderDue(state, new Date())) return null;
+  return (
+    <div className="card nudge warn">
+      <span className="nudge-icon">
+        <DatabaseBackup />
+      </span>
+      {/* Takes the room between the icon and the buttons. */}
+      <span style={{ flex: 1 }}>
+        <b>{t().backup.reminderTitle}</b>
+        <small>
+          {state.lastExportAt
+            ? lastExportLine(state)
+            : t().backup.reminderNever}
+        </small>
+      </span>
+      <button
+        type="button"
+        className="btn compact primary"
+        onClick={() => void exportNow(w)}
+      >
+        {t().backup.exportNow}
+      </button>
+      <button
+        type="button"
+        className="icon-btn small"
+        aria-label={t().backup.remindLater}
+        onClick={() => void dismissBackupReminder()}
+      >
+        <X />
+      </button>
+    </div>
   );
 }
 
@@ -256,6 +300,8 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
       <DueCard w={w} open={open} />
 
       <ShortWarnings w={w} open={open} />
+
+      <BackupReminder w={w} />
 
       {setup ? (
         <section className="card setup" aria-labelledby="setup-title">

@@ -358,6 +358,42 @@ export const pt: Messages = {
     autoOnDevice:
       'Registado automaticamente no dia certo, da próxima vez que abrires a app. Se não puder ser registado, a app avisa-te.',
   },
+  backup: {
+    title: 'Cópia de segurança',
+    export: 'Exportar uma cópia',
+    lastExport: (date) => `Última cópia a ${date}.`,
+    neverExported: 'Ainda não há nenhuma cópia.',
+    import: 'Importar uma cópia',
+    importHint: 'Substitui tudo neste dispositivo.',
+    notPersistent:
+      'Este navegador pode apagar os dados deste dispositivo quando ficar sem espaço. Exporta uma cópia e guarda-a onde quiseres.',
+    contents: (accounts, movements) =>
+      `${accounts} ${accounts === 1 ? 'conta' : 'contas'} e ${movements} ${movements === 1 ? 'movimento' : 'movimentos'}`,
+    holds: 'Na cópia',
+    dates: 'Datas',
+    range: (from, to) => `${from} a ${to}`,
+    exportedOn: 'Exportada',
+    replaceWarning:
+      'Importar substitui todos os dados deste dispositivo pelos desta cópia. Não dá para desfazer.',
+    replace: 'Substituir os meus dados',
+    exported: 'Cópia exportada.',
+    imported: 'Cópia importada.',
+    refused: {
+      unreadable:
+        'Este ficheiro não é uma cópia do wealth: não foi possível lê-lo.',
+      notBackup: 'Este ficheiro não é uma cópia do wealth.',
+      version:
+        'Esta cópia foi feita por outra versão da app e não pode ser lida aqui.',
+      damaged: 'Esta cópia está danificada. Nada foi importado.',
+    },
+    importFailed: (detail) =>
+      `A importação falhou e os teus dados ficaram como estavam. ${detail}`,
+    reminderTitle: 'Hora de uma cópia',
+    reminderNever:
+      'Os teus dados só existem neste dispositivo. Exporta uma cópia para os guardares.',
+    exportNow: 'Exportar',
+    remindLater: 'Lembrar daqui a 30 dias',
+  },
   intro: {
     label: 'Introdução',
     skip: 'Saltar',

@@ -33,6 +33,13 @@ vi.mock('@/lib/local/writer-lock', () => ({
     return { takeOver: () => {}, stop: () => {} };
   },
 }));
+// The home screen's backup reminder, without a database
+// (test/backup-reminder.test.tsx covers it).
+vi.mock('@/lib/local/backup', async (actual) => ({
+  ...(await actual<typeof import('@/lib/local/backup')>()),
+  deviceBackups: async () => ({ state: async () => null }),
+  keepStorage: async () => true,
+}));
 vi.mock('@/lib/platform', () => ({
   isNative: () => false,
   pushAvailable: () => false,

@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
+  Download,
   Landmark,
   LogOut,
   MonitorSmartphone,
@@ -19,6 +20,7 @@ import {
   Trash2,
   TrendingUp,
   Undo2,
+  Upload,
 } from 'lucide-react';
 import {
   Alert,
@@ -69,6 +71,15 @@ import {
 } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
 import { reversedIds } from '@/lib/history';
+import {
+  cancelled,
+  deviceBackups,
+  keepStorage,
+  type Backups,
+  type BackupState,
+  type CheckedBackup,
+  type Opened,
+} from '@/lib/local/backup';
 import { storedMode, type Mode } from '@/lib/mode';
 import { serverUrl } from '@/lib/server';
 import {
@@ -2144,8 +2155,194 @@ export function SettingsSheet({
       </section>
       {isNative() && <NativeSettings w={w} />}
       {w.mode && <DataSettings w={w} mode={w.mode} />}
+      {w.mode?.kind === 'local' && w.data.userId && <BackupSettings w={w} />}
       {w.mode?.kind === 'server' && <ServerSettings w={w} />}
     </div>
+  );
+}
+
+// Every screen that shows the backups' state reads it again after any change
+// to it, so the home reminder and Settings agree.
+const backupReaders = new Set<() => void>();
+
+async function changeBackups(change: (backups: Backups) => Promise<void>) {
+  await change(await deviceBackups());
+  for (const read of backupReaders) read();
+}
+
+// The backups of this device's data, once it is open (`on`), and whether the
+// browser keeps it: the first use asks it to.
+export function useBackups(on: boolean) {
+  const [state, setState] = useState<BackupState | null>(null);
+  const [persisted, setPersisted] = useState(true);
+  useEffect(() => {
+    if (!on) return;
+    let current = true;
+    const read = () =>
+      void deviceBackups()
+        .then((backups) => backups.state())
+        .then((next) => current && setState(next))
+        // Without its state the reminder stays hidden; nothing else waits.
+        .catch(() => undefined);
+    read();
+    backupReaders.add(read);
+    void keepStorage().then((kept) => current && setPersisted(kept));
+    return () => {
+      current = false;
+      backupReaders.delete(read);
+    };
+  }, [on]);
+  return { state, persisted };
+}
+
+// Exports and says how it went. Closing Android's share sheet is no error.
+export async function exportNow(w: Wealth) {
+  try {
+    await changeBackups((backups) => backups.export());
+    w.setNotice(t().backup.exported);
+  } catch (e) {
+    if (!cancelled(e)) w.setError((e as Error).message);
+  }
+}
+
+export const dismissBackupReminder = () =>
+  changeBackups((backups) => backups.dismissReminder());
+
+// The local date of an ISO timestamp, as the app writes dates.
+const localDay = (at: string) => day(new Date(at).toLocaleDateString('en-CA'));
+
+export const lastExportLine = (state: BackupState | null) =>
+  state?.lastExportAt
+    ? t().backup.lastExport(localDay(state.lastExportAt))
+    : t().backup.neverExported;
+
+// Export, and import after showing what the file holds. A file that is not a
+// backup of this app is refused before anything changes.
+function BackupSettings({ w }: { w: Wealth }) {
+  const say = t().backup;
+  const { state, persisted } = useBackups(true);
+  const picker = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState<Extract<Opened, { ok: true }>>();
+  const [problem, setProblem] = useState('');
+  const [working, setWorking] = useState(false);
+
+  async function read(file: File) {
+    setProblem('');
+    setOpened(undefined);
+    try {
+      const result = await (await deviceBackups()).open(await file.text());
+      if (result.ok) setOpened(result);
+      else setProblem(say.refused[result.reason]);
+    } catch (e) {
+      setProblem((e as Error).message);
+    }
+  }
+  async function replace(backup: CheckedBackup) {
+    setWorking(true);
+    setProblem('');
+    try {
+      await changeBackups((backups) => backups.restore(backup));
+      setOpened(undefined);
+      await w.reload();
+      w.setNotice(say.imported);
+    } catch (e) {
+      setProblem(say.importFailed((e as Error).message));
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  const contents = opened?.contents;
+  return (
+    <section className="block">
+      <h3>{say.title}</h3>
+      {!persisted && (
+        <p className="warn-note">
+          <AlertTriangle aria-hidden="true" />
+          {say.notPersistent}
+        </p>
+      )}
+      <button
+        type="button"
+        className="menu-item"
+        disabled={working}
+        onClick={() => void exportNow(w)}
+      >
+        <span className="menu-icon">
+          <Download />
+        </span>
+        <span className="menu-text">
+          {say.export}
+          <small>{lastExportLine(state)}</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        className="menu-item"
+        disabled={working}
+        onClick={() => picker.current?.click()}
+      >
+        <span className="menu-icon">
+          <Upload />
+        </span>
+        <span className="menu-text">
+          {say.import}
+          <small>{say.importHint}</small>
+        </span>
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // The same file can be picked again after a refusal.
+          event.target.value = '';
+          if (file) void read(file);
+        }}
+      />
+      {problem && <Alert>{problem}</Alert>}
+      {opened && contents && (
+        <div className="confirm">
+          <p>{say.replaceWarning}</p>
+          <dl className="facts">
+            <div>
+              <dt>{say.holds}</dt>
+              <dd>{say.contents(contents.accounts, contents.movements)}</dd>
+            </div>
+            {contents.from && contents.to && (
+              <div>
+                <dt>{say.dates}</dt>
+                <dd>{say.range(day(contents.from), day(contents.to))}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{say.exportedOn}</dt>
+              <dd>{localDay(contents.exportedAt)}</dd>
+            </div>
+          </dl>
+          <div className="btn-row">
+            <button
+              type="button"
+              className="btn ghost"
+              disabled={working}
+              onClick={() => setOpened(undefined)}
+            >
+              {t().common.cancel}
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={working}
+              onClick={() => void replace(opened.backup)}
+            >
+              <Upload /> {say.replace}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
