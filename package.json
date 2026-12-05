@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:parity": "vitest run --mode parity test/parity/http.test.ts",
+    "test:contract": "vitest run --mode contract test/contract",
     "build:android": "vite build && cap sync android",
     "android": "npm run build:android && cap open android"
   },
