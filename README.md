@@ -73,6 +73,22 @@ service itself (`./mvnw spring-boot:run`), then run it. Each scenario signs in
 as a new Keycloak user. `WEALTH_SERVICE_URL` (default `http://localhost:8080`)
 and `KEYCLOAK_URL` (default `http://localhost:8180`) point it elsewhere.
 
+`npm run test:contract` runs `test/contract`: the HTTP contract that
+wealth-service must meet for server mode to work offline (plan 3, items
+S1–S5): ids made by the app, explicit dates for replayed actions, versions on
+edits, `GET /v1/snapshot` with `X-Device-Id`, and the AUTO job. Each file
+`s1-…ts` to `s5-…ts` lists requests and the answers they must get, and
+`format.ts` explains how to read them. Tests marked "as today" check what the
+deployed app relies on and pass on today's service; the others fail until
+their item lands. To run them against your own branch of the service, start
+Postgres and Keycloak with its `compose.yaml` (`docker compose up -d`), run
+the branch (`./mvnw spring-boot:run`), and set `WEALTH_SERVICE_URL` and
+`KEYCLOAK_URL` as for parity. The S5 tests wait up to
+`CONTRACT_WAIT_SECONDS` (default 30) for the AUTO job, so start the service
+with the job's schedule shortened to every few seconds (the setting S5 adds,
+for example `RECURRING_AUTO_CRON='*/5 * * * * *'`). They join CI once S1–S5
+have landed.
+
 Optional build-time settings live in `.env` (see `.env.example`):
 `VITE_DEFAULT_SERVER_URL` pre-fills the server address on first launch.
 
