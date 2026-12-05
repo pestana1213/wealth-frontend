@@ -133,12 +133,13 @@ function BackupReminder({ w }: { w: Wealth }) {
   const { state } = useBackups(w.mode?.kind === 'local');
   if (!state || !reminderDue(state, new Date())) return null;
   return (
-    <section className="card nudge warn" aria-labelledby="backup-title">
+    <div className="card nudge warn">
       <span className="nudge-icon">
         <DatabaseBackup />
       </span>
-      <span>
-        <b id="backup-title">{t().backup.reminderTitle}</b>
+      {/* Takes the room between the icon and the buttons. */}
+      <span style={{ flex: 1 }}>
+        <b>{t().backup.reminderTitle}</b>
         <small>
           {state.lastExportAt
             ? lastExportLine(state)
@@ -160,7 +161,7 @@ function BackupReminder({ w }: { w: Wealth }) {
       >
         <X />
       </button>
-    </section>
+    </div>
   );
 }
 

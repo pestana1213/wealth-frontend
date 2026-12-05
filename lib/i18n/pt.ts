@@ -388,7 +388,7 @@ export const pt: Messages = {
     },
     importFailed: (detail) =>
       `A importação falhou e os teus dados ficaram como estavam. ${detail}`,
-    reminderTitle: 'Está na hora de uma cópia',
+    reminderTitle: 'Hora de uma cópia',
     reminderNever:
       'Os teus dados só existem neste dispositivo. Exporta uma cópia para os guardares.',
     exportNow: 'Exportar',
