@@ -188,15 +188,24 @@ export async function readBackup(db: Db, text: string): Promise<Opened> {
   return { ok: true, backup, contents: contentsOf(backup) };
 }
 
+// SQLite's smallest limit on the values one statement may take.
+const MAX_VALUES = 999;
+
+// Many rows per statement: on Android and in the browser each statement is
+// one call across the plugin's bridge, so 5 000 single-row inserts would take
+// minutes on a slow phone.
 async function insert(tx: Db, table: Table, rows: Row[]) {
   if (!rows.length) return;
   const columns = Object.keys(rows[0]);
-  const sql = `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
-  for (const row of rows)
+  const placeholders = `(${columns.map(() => '?').join(', ')})`;
+  const perStatement = Math.floor(MAX_VALUES / columns.length);
+  for (let start = 0; start < rows.length; start += perStatement) {
+    const chunk = rows.slice(start, start + perStatement);
     await tx.run(
-      sql,
-      columns.map((column) => row[column]),
+      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${chunk.map(() => placeholders).join(', ')}`,
+      chunk.flatMap((row) => columns.map((column) => row[column])),
     );
+  }
 }
 
 // Replaces every row on this device with the backup's, in one transaction: if
