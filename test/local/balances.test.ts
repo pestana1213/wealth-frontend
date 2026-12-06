@@ -6,6 +6,7 @@ import type { Db } from '@/lib/local/db';
 import { openNodeDb } from '@/lib/local/node-db';
 import { openLocalStore } from '@/lib/local/store';
 import type { WealthStore } from '@/lib/store';
+import { drift } from './drift';
 
 /*
  * Every cached balance must equal the balance rebuilt from history: the sum
@@ -31,23 +32,6 @@ function generator(seed: number) {
     amount: (max: number) => (below(max * 100) / 100 + 0.01).toFixed(2),
   };
 }
-
-// Each account and bucket whose cached balance differs from its history.
-const history = (column: string, into: string, out: string) => `
-  (SELECT COALESCE(SUM(amount - previous_amount), 0) FROM balance_adjustments WHERE ${column} = o.id)
-  + (SELECT COALESCE(SUM(transaction_amount), 0) FROM transactions WHERE ${into} = o.id)
-  - (SELECT COALESCE(SUM(transaction_amount), 0) FROM transactions WHERE ${out} = o.id)`;
-const drift = (db: Db) =>
-  db.query<{ id: string; cached: number; rebuilt: number }>(`
-    SELECT * FROM (
-      SELECT id, current_amount AS cached,
-        ${history('account_id', 'destination_account_id', 'provider_account_id')} AS rebuilt
-      FROM accounts o
-      UNION ALL
-      SELECT id, current_amount,
-        ${history('bucket_id', 'destination_bucket_id', 'source_bucket_id')}
-      FROM buckets o
-    ) WHERE cached <> rebuilt`);
 
 const ids = async (db: Db, table: string) =>
   (await db.query<{ id: string }>(`SELECT id FROM ${table}`)).map((r) => r.id);

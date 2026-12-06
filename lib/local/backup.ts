@@ -194,7 +194,7 @@ const MAX_VALUES = 999;
 // Many rows per statement: on Android and in the browser each statement is
 // one call across the plugin's bridge, so 5 000 single-row inserts would take
 // minutes on a slow phone.
-async function insert(tx: Db, table: Table, rows: Row[]) {
+export async function insert(tx: Db, table: Table, rows: Row[]) {
   if (!rows.length) return;
   const columns = Object.keys(rows[0]);
   const placeholders = `(${columns.map(() => '?').join(', ')})`;

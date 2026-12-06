@@ -36,6 +36,7 @@ export const en = {
       `The server answered ${status} when asked for its login configuration.`,
     badConfig: 'The server returned an invalid login configuration.',
     badIssuer: 'The server named an invalid identity provider.',
+    badSnapshot: 'The server sent data this app cannot read.',
     issuerHttps:
       'The identity provider the server names must use https (http is only accepted for localhost).',
     tokenRefusedAtLogin:
@@ -342,6 +343,8 @@ export const en = {
     settingsAndSession: 'Settings and session',
     navigation: 'Navigation',
     recordOrCreate: 'Record or create',
+    offline: 'Offline, read only',
+    offlineSince: (when: string) => `Showing your data as of ${when}.`,
   },
   welcome: {
     hello: (name?: string) => (name ? `Hi, ${name}.` : 'Hi.'),
