@@ -330,6 +330,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           <button
             type="button"
             className="btn primary wide"
+            disabled={w.readOnly}
             onClick={next!.action}
           >
             {next!.cta} <ArrowRight />

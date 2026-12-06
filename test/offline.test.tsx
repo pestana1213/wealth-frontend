@@ -110,33 +110,41 @@ const store = vi.hoisted(() => {
         valuedAt: '2026-11-30',
       },
     ],
-    recurring: async () => [
-      {
-        id: 'r1',
-        name: 'Rent',
-        ...sides,
-        transactionAmount: 700,
-        type: 'EXPENSE',
-        category: 'HOUSE',
-        frequency: 'MONTHLY',
-        day: 1,
-        startsOn: '2026-10-01',
-        endsOn: null,
-        mode: 'CONFIRM',
-        nextOn: '2026-12-01',
-      },
-    ],
-    dueOccurrences: async () => [
-      {
-        recurringId: 'r1',
-        name: 'Rent',
-        dueOn: '2026-12-01',
-        ...sides,
-        transactionAmount: 700,
-        type: 'EXPENSE',
-        category: 'HOUSE',
-      },
-    ],
+    // Without any, the home screen shows its setup card.
+    withRecurring: true,
+    recurring: async () =>
+      !fake.withRecurring
+        ? []
+        : [
+            {
+              id: 'r1',
+              name: 'Rent',
+              ...sides,
+              transactionAmount: 700,
+              type: 'EXPENSE',
+              category: 'HOUSE',
+              frequency: 'MONTHLY',
+              day: 1,
+              startsOn: '2026-10-01',
+              endsOn: null,
+              mode: 'CONFIRM',
+              nextOn: '2026-12-01',
+            },
+          ],
+    dueOccurrences: async () =>
+      !fake.withRecurring
+        ? []
+        : [
+            {
+              recurringId: 'r1',
+              name: 'Rent',
+              dueOn: '2026-12-01',
+              ...sides,
+              transactionAmount: 700,
+              type: 'EXPENSE',
+              category: 'HOUSE',
+            },
+          ],
     pull: vi.fn(async (_userId: string): Promise<void> => {
       throw new Error('set in beforeEach');
     }),
@@ -224,6 +232,7 @@ afterEach(() => {
   host.remove();
   localStorage.clear();
   location.hash = '';
+  store.withRecurring = true;
   vi.useRealTimers();
   vi.clearAllMocks();
 });
@@ -239,62 +248,86 @@ it('showsTheCopyReadOnlyWhenTheServerDoesNotAnswer', async () => {
 
 // Every button there is to press, on every tab and in every sheet it opens,
 // changes nothing, and no form can be sent.
-it('letsNothingChangeWhileOffline', async () => {
-  await mount();
-  await vi.waitFor(() => expect(banner()).not.toBeNull());
-  const settings = new Set([
-    t().shell.settingsAndSession,
-    t().shell.profileAndSettings,
-  ]);
-  const pressed = new Set<string>();
-  // A button is known by where it is: the tab, the sheet open over it.
-  const sheet = () => document.querySelector('dialog[open]');
-  const keyOf = (item: HTMLButtonElement) =>
-    [
-      location.hash,
-      item.closest('dialog') ? sheet()?.querySelector('h2')?.textContent : '',
-      item.getAttribute('aria-label'),
-      item.textContent,
-    ].join(' | ');
-  for (const hash of [
-    'inicio',
-    'contas',
-    'finalidades',
-    'historico',
-    'historico/recorrentes',
-  ]) {
-    await act(async () => {
-      location.hash = hash;
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
-    // Depth first: what the open sheet offers before the next thing on the
-    // page.
-    for (;;) {
-      const open = sheet();
-      const next = [
-        ...(open ? open.querySelectorAll('button') : []),
-        ...buttons(),
-      ].find(
-        (item) =>
-          !item.disabled &&
-          !settings.has(item.getAttribute('aria-label') ?? '') &&
-          !pressed.has(keyOf(item)),
-      );
-      if (!next) break;
-      pressed.add(keyOf(next));
-      await act(async () => next.click());
-      const sendable = buttons().filter(
-        (other) => other.type === 'submit' && !other.disabled,
-      );
-      expect(sendable.map((other) => keyOf(other))).toEqual([]);
+it.each([true, false])(
+  'letsNothingChangeWhileOffline (recurrings: %s)',
+  async (withRecurring) => {
+    store.withRecurring = withRecurring;
+    await mount();
+    await vi.waitFor(() => expect(banner()).not.toBeNull());
+    // Left alone: the settings, and hiding the setup card the walk is to
+    // reach.
+    const skipped = new Set([
+      t().shell.settingsAndSession,
+      t().shell.profileAndSettings,
+      t().home.hideSetup,
+    ]);
+    const pressed = new Set<string>();
+    // The sheets that only make or record something: none may open.
+    const making = [
+      t().sheets.quick,
+      t().sheets.due,
+      t().sheets.newAccount,
+      t().sheets.newBucket,
+      t().sheets.newGoal,
+      t().common.newRecurring,
+      t().common.recordTransaction,
+    ];
+    // A button is known by where it is: the tab, the sheet open over it.
+    const sheet = () => document.querySelector('dialog[open]');
+    const keyOf = (item: HTMLButtonElement) =>
+      [
+        location.hash,
+        item.closest('dialog') ? sheet()?.querySelector('h2')?.textContent : '',
+        item.getAttribute('aria-label'),
+        item.textContent,
+      ].join(' | ');
+    for (const hash of [
+      'inicio',
+      'contas',
+      'finalidades',
+      'historico',
+      'historico/recorrentes',
+    ]) {
+      await act(async () => {
+        location.hash = hash;
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      // Depth first: what the open sheet offers before the next thing on the
+      // page.
+      for (;;) {
+        const open = sheet();
+        const next = [
+          ...(open ? open.querySelectorAll('button') : []),
+          ...buttons(),
+        ].find(
+          (item) =>
+            !item.disabled &&
+            !skipped.has(item.getAttribute('aria-label') ?? '') &&
+            !pressed.has(keyOf(item)),
+        );
+        if (!next) break;
+        pressed.add(keyOf(next));
+        await act(async () => next.click());
+        const sendable = buttons().filter(
+          (other) => other.type === 'submit' && !other.disabled,
+        );
+        expect(sendable.map((other) => keyOf(other))).toEqual([]);
+        const head = sheet()?.querySelector('.sheet-head')?.textContent ?? '';
+        expect(
+          making.filter((title) => head.includes(title)),
+          keyOf(next),
+        ).toEqual([]);
+      }
     }
-  }
-  // The walk reached the sheets.
-  expect([...pressed].some((key) => key.includes('Holidays'))).toBe(true);
-  expect([...pressed].some((key) => key.includes('Rent'))).toBe(true);
-  for (const name of WRITES) expect(store[name], name).not.toHaveBeenCalled();
-  expect(banner()).not.toBeNull();
-});
+    // The walk reached the sheets.
+    expect([...pressed].some((key) => key.includes('Holidays'))).toBe(true);
+    expect([...pressed].some((key) => key.includes('Rent'))).toBe(
+      withRecurring,
+    );
+    for (const name of WRITES) expect(store[name], name).not.toHaveBeenCalled();
+    expect(banner()).not.toBeNull();
+  },
+);
 
 it('clearsTheBannerOnceTheServerAnswersAgain', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
