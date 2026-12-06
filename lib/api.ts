@@ -65,34 +65,49 @@ export const SIGNED_OUT_EVENT = 'wealth:signed-out';
 // session but a mismatch between the two, which use-wealth.ts explains.
 export class TokenRefused extends SignedOut {}
 
+// No answer from wealth-service: the network failed, it took too long, a
+// proxy in front says the service is down, or a token could not be renewed.
+// Server mode then shows its copy of the data, read only.
+export class Unreachable extends Error {}
+
+// Long enough for a snapshot over a slow phone network; a server that is
+// asleep never answers at all.
+const TIMEOUT_MS = 20_000;
+// What a reverse proxy answers while the service behind it is down.
+const PROXY_DOWN = new Set([502, 503, 504]);
+
 export async function request<T>(
   path: string,
   body?: object,
   method = body ? 'POST' : 'GET',
+  extra: Record<string, string> = {},
 ): Promise<T> {
   const headers: Record<string, string> = body
-    ? { 'Content-Type': 'application/json' }
-    : {};
+    ? { 'Content-Type': 'application/json', ...extra }
+    : { ...extra };
   // The token asked for is this server's, and goes nowhere else even if the
   // address changes meanwhile (here or in another tab).
   const server = serverUrl();
+  const unreachable = () => new Unreachable(cannotReachServer(server));
   try {
     headers.Authorization = `Bearer ${await accessToken(server)}`;
   } catch (error) {
-    if (error instanceof SignedOut)
-      window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+    if (!(error instanceof SignedOut))
+      throw new Unreachable((error as Error).message);
+    window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw error;
   }
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(
       `${server}${path}`,
       body
-        ? { method, headers, body: JSON.stringify(body) }
-        : { method, headers },
+        ? { method, headers, body: JSON.stringify(body), signal }
+        : { method, headers, signal },
     );
   } catch {
-    throw new Error(cannotReachServer(server));
+    throw unreachable();
   }
   // No session, or one that expired beyond rescue: the stored tokens are
   // dropped and the app shows its login.
@@ -101,11 +116,15 @@ export async function request<T>(
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw new TokenRefused();
   }
+  if (PROXY_DOWN.has(response.status)) throw unreachable();
   if (!response.ok)
     throw new ApiError(response.status, await problemOf(response));
   // 204 No Content has no body to parse: archiving and deleting return nothing.
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  // The body can still be cut off or time out on the way.
+  return (await response.json().catch((error: unknown) => {
+    throw error instanceof SyntaxError ? error : unreachable();
+  })) as T;
 }
 
 // Sends a change again when the server says the conflict was momentary (an

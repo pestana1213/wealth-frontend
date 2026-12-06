@@ -259,6 +259,7 @@ button {
 }
 button:disabled {
   cursor: not-allowed;
+  opacity: 0.4;
 }
 svg {
   flex-shrink: 0;
@@ -398,9 +399,6 @@ em {
 .icon-btn.danger {
   color: var(--out);
 }
-.icon-btn:disabled {
-  opacity: 0.45;
-}
 .spin {
   animation: spin 0.9s linear infinite;
 }
@@ -507,9 +505,6 @@ em {
 }
 .btn:active:not(:disabled) {
   transform: scale(0.97);
-}
-.btn:disabled {
-  opacity: 0.4;
 }
 .btn.primary {
   background: var(--accent);
@@ -1522,6 +1517,35 @@ span.sparkline {
   font-size: 14px;
   font-weight: 500;
 }
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  animation: rise 0.3s var(--ease);
+}
+.offline-banner svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+}
+.offline-banner span {
+  display: grid;
+  gap: 2px;
+}
+.offline-banner b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.offline-banner small {
+  font-size: 13px;
+  color: var(--ink-2);
+}
 .alert.floating {
   margin-bottom: 12px;
   animation: rise 0.3s var(--ease);
@@ -2028,9 +2052,6 @@ input[type='date'].input {
   font-weight: 600;
   font-size: 13px;
 }
-.create-list button:disabled {
-  opacity: 0.4;
-}
 .create-list svg {
   width: 20px;
   height: 20px;
@@ -2112,9 +2133,6 @@ input[type='date'].input {
 }
 .action-row button:active {
   transform: scale(0.95);
-}
-.action-row button:disabled {
-  opacity: 0.4;
 }
 .action-row svg {
   width: 20px;

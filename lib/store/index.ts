@@ -3,20 +3,24 @@ import { today } from '@/lib/format';
 import type { Db } from '@/lib/local/db';
 import type { LocalStore } from '@/lib/local/store';
 import { storedMode } from '@/lib/mode';
-import { createHttpStore } from '@/lib/store/http';
+import { serverUrl } from '@/lib/server';
+import type { ServerStore } from '@/lib/store/server';
 import type { WealthStore } from '@/lib/store/types';
 
 export type { WealthStore } from '@/lib/store/types';
+export type { ServerStore } from '@/lib/store/server';
 
-let http: WealthStore | undefined;
 let opening: Promise<LocalStore> | undefined;
 let device: Db | undefined;
 let local: LocalStore | undefined;
+// Server mode's stores, by server address: each keeps its copy in a
+// database of its own, so two servers' data never mix.
+const servers = new Map<string, Promise<ServerStore>>();
+const openedServers = new Map<string, ServerStore>();
 
-// The store on this device's database. Loaded on demand, so the server mode
-// never downloads SQLite. In the browser only the tab that holds the writer
-// lock (lib/local/writer-lock.ts) may open it. Later calls get the same
-// store; a failed open is tried again.
+// The store on this device's database. Loaded on demand. In the browser only
+// the tab that holds the writer lock (lib/local/writer-lock.ts) may open it.
+// Later calls get the same store; a failed open is tried again.
 export function openLocal(): Promise<LocalStore> {
   opening ??= (async () => {
     const [{ openDeviceDb }, { openLocalStore }] = await Promise.all([
@@ -33,6 +37,46 @@ export function openLocal(): Promise<LocalStore> {
   return opening;
 }
 
+// The database server mode keeps a server's copy in: a name of its own per
+// address, made of letters and digits so it is a valid file name.
+export async function serverDbName(url: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(url),
+  );
+  const hex = Array.from(new Uint8Array(digest).slice(0, 16), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  return `wealth-server-${hex}`;
+}
+
+// The store for the server at the address in use. Any tab may open it: the
+// copy holds nothing the server does not, so the last tab to save it loses
+// nothing. Later calls get the same store; a failed open is tried again.
+export function openServer(url = serverUrl()): Promise<ServerStore> {
+  let store = servers.get(url);
+  if (!store) {
+    store = (async () => {
+      const [{ openDeviceDb }, { openServerStore }] = await Promise.all([
+        import('@/lib/local/capacitor-db'),
+        import('@/lib/store/server'),
+      ]);
+      const opened = await openServerStore(
+        await openDeviceDb(await serverDbName(url)),
+        request,
+        today,
+      );
+      openedServers.set(url, opened);
+      return opened;
+    })().catch((error: unknown) => {
+      servers.delete(url);
+      throw error;
+    });
+    servers.set(url, store);
+  }
+  return store;
+}
+
 // Resolves once every change already sent to this device's database is
 // saved: its statements run one after another, so a read queued behind them
 // finishes last.
@@ -41,12 +85,11 @@ export async function localSaved(): Promise<void> {
   await device?.query('SELECT 1');
 }
 
-// The store the app reads and writes through, by the mode in use: this
-// device's once openLocal has resolved, wealth-service's otherwise.
+// The store the app reads and writes through, by the mode in use, once
+// openLocal or openServer has resolved for it.
 export function currentStore(): WealthStore {
-  if (storedMode()?.kind === 'local') {
-    if (!local) throw new Error('The data on this device is not open yet.');
-    return local;
-  }
-  return (http ??= createHttpStore(request));
+  const store =
+    storedMode()?.kind === 'local' ? local : openedServers.get(serverUrl());
+  if (!store) throw new Error('The data on this device is not open yet.');
+  return store;
 }

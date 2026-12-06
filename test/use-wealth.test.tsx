@@ -7,6 +7,7 @@ import { isNative } from '@/lib/platform';
 import { emptyDashboard } from '@/lib/types';
 import { t } from '@/lib/i18n';
 import type { Stuck } from '@/lib/local/rules/recurring';
+import type { CopyState } from '@/lib/local/snapshot';
 import type { WriterState } from '@/lib/local/writer-lock';
 import type { Mode } from '@/lib/mode';
 import { useWealth } from '@/lib/use-wealth';
@@ -15,10 +16,15 @@ const store = vi.hoisted(() => ({
   register: vi.fn(async () => ({ id: 'u1' })),
   dashboard: vi.fn(async () => ({}) as never),
   catchUpAuto: vi.fn(async (): Promise<Stuck[]> => []),
+  // Server mode's copy: none until a pull.
+  pull: vi.fn(async (_userId: string) => {}),
+  copy: vi.fn(async (): Promise<CopyState> => null),
+  clear: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/store', () => ({
   currentStore: () => store,
   openLocal: async () => store,
+  openServer: async () => store,
   localSaved: async () => undefined,
 }));
 // The browser's writer lock, driven by hand: `lock.change` is what the

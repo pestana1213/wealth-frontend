@@ -10,6 +10,7 @@ import {
   ReceiptText,
   RefreshCw,
   Settings2,
+  WifiOff,
 } from 'lucide-react';
 import {
   AccountSheet,
@@ -37,7 +38,7 @@ import {
 } from '@/components/screens';
 import { ServiceWorker } from '@/components/service-worker';
 import { Elsewhere, Picker, Welcome } from '@/components/welcome';
-import { initial } from '@/lib/format';
+import { initial, moment } from '@/lib/format';
 import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
 import { isNative } from '@/lib/platform';
@@ -384,6 +385,15 @@ export default function Page() {
               </button>
             </span>
           </header>
+          {w.sync.state === 'offline' && (
+            <output className="offline-banner">
+              <WifiOff aria-hidden="true" />
+              <span>
+                <b>{t().shell.offline}</b>
+                <small>{t().shell.offlineSince(moment(w.sync.syncedAt))}</small>
+              </span>
+            </output>
+          )}
           {w.error && !sheetOpen && (
             <p className="alert floating" role="alert">
               {w.error}
@@ -407,6 +417,7 @@ export default function Page() {
               type="button"
               className="dock-plus"
               aria-label={t().shell.recordOrCreate}
+              disabled={w.readOnly}
               onClick={() => open({ kind: 'quick' })}
             >
               <Plus />

@@ -29,6 +29,7 @@ export const pt: Messages = {
       `O servidor respondeu ${status} ao pedir a configuração de login.`,
     badConfig: 'O servidor devolveu uma configuração de login inválida.',
     badIssuer: 'O servidor indicou um fornecedor de identidade inválido.',
+    badSnapshot: 'O servidor enviou dados que a app não consegue ler.',
     issuerHttps:
       'O fornecedor de identidade indicado pelo servidor tem de usar https (http só é aceite para localhost).',
     tokenRefusedAtLogin:
@@ -326,6 +327,8 @@ export const pt: Messages = {
     settingsAndSession: 'Definições e sessão',
     navigation: 'Navegação',
     recordOrCreate: 'Registar ou criar',
+    offline: 'Sem ligação, só leitura',
+    offlineSince: (when) => `A mostrar os teus dados de ${when}.`,
   },
   welcome: {
     hello: (name) => (name ? `Olá, ${name}.` : 'Olá.'),

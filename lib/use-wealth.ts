@@ -5,10 +5,17 @@ import {
   isApiError,
   SIGNED_OUT_EVENT,
   TokenRefused,
+  Unreachable,
   withRetry,
   type ApiError,
 } from '@/lib/api';
-import { currentStore, localSaved, openLocal } from '@/lib/store';
+import {
+  currentStore,
+  localSaved,
+  openLocal,
+  openServer as openServerStore,
+  type ServerStore,
+} from '@/lib/store';
 import { day } from '@/lib/format';
 import { goalLine } from '@/lib/goals';
 import { locale, t } from '@/lib/i18n';
@@ -117,9 +124,21 @@ export type Resource = 'history' | 'recurring' | 'valuations';
 
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
+// How server mode last found the server. Offline, the screens show the copy
+// pulled at `syncedAt`, read only. Local mode is always online.
+export type Sync = { state: 'online' } | { state: 'offline'; syncedAt: string };
+
+// How often an offline app asks the server again.
+const RETRY_MS = 10_000;
+
 export function useWealth() {
   // undefined while it is read, null until the person picks one.
   const [mode, setMode] = useState<Mode | null>();
+  const [sync, setSync] = useState<Sync>({ state: 'online' });
+  // Server mode: the store over the server's copy, and the user it is
+  // pulled for.
+  const server = useRef<ServerStore | undefined>(undefined);
+  const user = useRef('');
   // In local mode in the browser: another tab of the app keeps the data.
   const [elsewhere, setElsewhere] = useState(false);
   const writerLock = useRef<WriterLock | undefined>(undefined);
@@ -294,12 +313,45 @@ export function useWealth() {
       wanted.current.set(resource, (wanted.current.get(resource) ?? 1) - 1);
     };
   }, []);
-  // wealth-service reads the user from the token, so nothing names them.
-  async function refresh() {
+  // Shows what the store holds now: in server mode, the copy as last pulled.
+  async function show() {
     takeDashboard(await currentStore().dashboard());
     await loadInUse();
   }
+  // Server mode, after an error from the server: offline, the copy is shown
+  // read only. Rethrows when there is no copy of this user's to show, or the
+  // session is gone (the login shows instead).
+  async function fallBack(store: ServerStore, error: unknown) {
+    if (error instanceof auth.SignedOut) throw error;
+    const copy = await store.copy();
+    if (copy?.userId !== user.current) throw error;
+    if (error instanceof Unreachable)
+      setSync({ state: 'offline', syncedAt: copy.syncedAt });
+    else setError((error as Error).message);
+  }
+  // Server mode brings its copy in step with the server first.
+  async function refresh() {
+    const store = server.current;
+    if (store) {
+      const pulledFor = user.current;
+      try {
+        await store.pull(pulledFor);
+        setSync({ state: 'online' });
+      } catch (e) {
+        await fallBack(store, e);
+      }
+      // Signed out meanwhile: nothing of theirs may show.
+      if (user.current !== pulledFor) return;
+    }
+    await show();
+  }
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  });
   function forget() {
+    user.current = '';
+    setSync({ state: 'online' });
     setMe(null);
     takeDashboard(emptyDashboard);
     fresh.current = new Set();
@@ -319,7 +371,8 @@ export function useWealth() {
   // The first start after a login: registering is idempotent and brings the
   // id wealth-service knows this user by.
   async function enter(session: auth.Session) {
-    const user = await currentStore()
+    server.current = await openServerStore();
+    const registered = await currentStore()
       .register()
       .catch((e: unknown) => {
         // The token is minutes old: wealth-service refusing it means the two
@@ -328,8 +381,9 @@ export function useWealth() {
           ? new Error(t().errors.tokenRefusedAtLogin)
           : e;
       });
-    await auth.rememberUser(user.id);
-    setMe({ userId: user.id, name: session.name, email: session.email });
+    await auth.rememberUser(registered.id);
+    user.current = registered.id;
+    setMe({ userId: registered.id, name: session.name, email: session.email });
     await refresh();
   }
   // Android: the browser login comes back through the app's URL scheme.
@@ -375,8 +429,13 @@ export function useWealth() {
         name: session.name,
         email: session.email,
       });
-      if (session.userId) await refresh();
-      else await enter(session);
+      if (!session.userId) return enter(session);
+      const store = (server.current = await openServerStore());
+      user.current = session.userId;
+      // A copy of this user's shows at once, and is pulled meanwhile.
+      if ((await store.copy())?.userId !== session.userId) return refresh();
+      await show();
+      void refresh().catch((e: Error) => current && setError(e.message));
     })()
       .catch((e: Error) => current && setError(e.message))
       .finally(() => current && setRestoring(false));
@@ -499,6 +558,29 @@ export function useWealth() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
 
+  // Offline: the server is asked again until it answers.
+  const offline = sync.state === 'offline';
+  useEffect(() => {
+    if (!offline) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const later = () => {
+      timer = setTimeout(() => {
+        void refreshRef
+          .current()
+          .catch(() => undefined)
+          .finally(() => {
+            if (!stopped) later();
+          });
+      }, RETRY_MS);
+    };
+    later();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [offline]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3200);
@@ -528,6 +610,8 @@ export function useWealth() {
       setError(
         (isApiError(e) ? explain?.(e) : undefined) ?? (e as Error).message,
       );
+      if (e instanceof Unreachable && server.current)
+        await fallBack(server.current, e).catch(() => undefined);
       return false;
     } finally {
       setBusy(false);
@@ -547,6 +631,9 @@ export function useWealth() {
 
   return {
     mode,
+    sync,
+    // Offline in server mode: nothing may be changed.
+    readOnly: offline,
     elsewhere,
     me,
     restoring,
@@ -608,8 +695,9 @@ export function useWealth() {
     },
     // Ends the session here and at the identity provider. The web goes
     // through the provider's logout page and back; Android goes back to the
-    // login screen.
+    // login screen. The copy of the server's data goes too.
     async disconnect() {
+      await server.current?.clear().catch(() => undefined);
       await auth.logout();
       forget();
     },
@@ -668,9 +756,13 @@ export function useWealth() {
           [accountId]: [...(current[accountId] || []), valuation],
         }));
         setNotice(t().notices.valueRecorded);
+        // The dashboard's market value moves with it.
+        await refresh().catch(() => undefined);
         return true;
       } catch (e) {
         setError((e as Error).message);
+        if (e instanceof Unreachable && server.current)
+          await fallBack(server.current, e).catch(() => undefined);
         return false;
       } finally {
         setBusy(false);
