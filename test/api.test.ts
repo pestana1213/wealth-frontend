@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, request, SIGNED_OUT_EVENT, TokenRefused } from '@/lib/api';
+import {
+  ApiError,
+  request,
+  SIGNED_OUT_EVENT,
+  TokenRefused,
+  Unreachable,
+} from '@/lib/api';
 import { forgetSession, SignedOut } from '@/lib/auth';
 
 const server = vi.hoisted(() => ({ url: 'https://w.example' }));
@@ -46,9 +52,56 @@ describe('request', () => {
   });
   it('explainsAnUnreachableServer', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(request('/dashboard')).rejects.toThrow(
+    const error = await request('/dashboard').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Unreachable);
+    expect((error as Error).message).toMatch(
       /https:\/\/w\.example.*CORS_ALLOWED_ORIGINS.*CSP_CONNECT_SRC includes https:\/\/w\.example/,
     );
+  });
+  it('givesUpOnAServerThatDoesNotAnswer', async () => {
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          init.signal!.addEventListener('abort', () =>
+            reject(init.signal!.reason),
+          ),
+        ),
+    );
+    const timer = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(timer.signal);
+    const error = request('/dashboard').catch((e: unknown) => e);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    timer.abort(new DOMException('Timed out', 'TimeoutError'));
+    expect(await error).toBeInstanceOf(Unreachable);
+    expect(timeout).toHaveBeenCalledWith(20_000);
+    timeout.mockRestore();
+  });
+  it.each([502, 503, 504])(
+    'takesAProxysAnswer%sForAServerThatIsDown',
+    async (status) => {
+      fetchMock.mockResolvedValue(reply(status, '<html>Bad gateway</html>'));
+      await expect(request('/dashboard')).rejects.toBeInstanceOf(Unreachable);
+    },
+  );
+  it('keepsOtherServerErrorsAsTheyAre', async () => {
+    fetchMock.mockResolvedValue(reply(500, { detail: 'boom' }));
+    const error = await request('/dashboard').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(500);
+  });
+  it('takesASessionThatCannotBeRenewedForAnUnreachableServer', async () => {
+    token.get = vi.fn(async () => {
+      throw new Error('Could not renew your session.');
+    });
+    await expect(request('/dashboard')).rejects.toBeInstanceOf(Unreachable);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('sendsTheHeadersItIsGiven', async () => {
+    fetchMock.mockResolvedValue(reply(200, {}));
+    await request('/x', undefined, 'GET', { 'X-Device-Id': 'd1' });
+    expect(fetchMock.mock.calls[0][1].headers['X-Device-Id']).toBe('d1');
   });
   it('signsOutWhenTheServerRefusesTheToken', async () => {
     fetchMock.mockResolvedValue(reply(401));
