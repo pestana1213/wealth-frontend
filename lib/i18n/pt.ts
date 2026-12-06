@@ -328,7 +328,7 @@ export const pt: Messages = {
     navigation: 'Navegação',
     recordOrCreate: 'Registar ou criar',
     offline: 'Sem ligação, só leitura',
-    offlineSince: (when) => `A mostrar os seus dados de ${when}.`,
+    offlineSince: (when) => `A mostrar os teus dados de ${when}.`,
   },
   welcome: {
     hello: (name) => (name ? `Olá, ${name}.` : 'Olá.'),
