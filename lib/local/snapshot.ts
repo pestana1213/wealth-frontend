@@ -68,7 +68,7 @@ export type Snapshot = {
     id: string;
     accountId: string;
     value: string;
-    investedMoney: string;
+    investedMoney: string | null;
     valuedAt: string;
   }[];
   recurring: (Sides & {
@@ -157,6 +157,15 @@ const sides = (item: Item) => ({
   destination_bucket_id: textOrNull(item, 'toBucketId'),
 });
 
+const currentAmount = (
+  accounts: { id: string; current_amount: Cents }[],
+  id: string,
+): Cents => {
+  const account = accounts.find((row) => row.id === id);
+  if (!account) throw new Damaged('accountId');
+  return account.current_amount;
+};
+
 // The snapshot as rows of this database's tables, money in cents. Throws on
 // anything that is not a snapshot; changes nothing.
 export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
@@ -232,14 +241,24 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       ...transactions.filter((row) => row.reversal_of === null),
       ...transactions.filter((row) => row.reversal_of !== null),
     ],
-    account_valuations: items(value, 'valuations').map((item) => ({
-      id: text(item, 'id'),
-      account_id: text(item, 'accountId'),
-      value: cents(item, 'value'),
-      invested_money: cents(item, 'investedMoney'),
-      valued_at: text(item, 'valuedAt'),
-      ...stamps,
-    })),
+    account_valuations: items(value, 'valuations').map((item) => {
+      const accountId = text(item, 'accountId');
+      return {
+        id: text(item, 'id'),
+        account_id: accountId,
+        value: cents(item, 'value'),
+        // The server stores no invested amount for a valuation made without
+        // one, and its dashboard then counts the account's current amount as
+        // invested. The copy is rebuilt on every pull, so taking that amount
+        // now shows what the server's dashboard shows.
+        invested_money:
+          item.investedMoney == null
+            ? currentAmount(accounts, accountId)
+            : cents(item, 'investedMoney'),
+        valued_at: text(item, 'valuedAt'),
+        ...stamps,
+      };
+    }),
     balance_adjustments: unexplained(accounts, buckets, transactions, at),
   };
 }

@@ -144,6 +144,26 @@ describe('importSnapshot', () => {
     );
   });
 
+  it('takesTheAccountsAmountAsInvestedWhenTheServerHasNone', async () => {
+    // A valuation saved without an invested amount: the server's dashboard
+    // then counts the account's current amount as invested.
+    const broker = snapshot.accounts.find((a) => a.name === 'Broker')!;
+    const withoutInvested: Snapshot = {
+      ...snapshot,
+      valuations: snapshot.valuations.map((valuation) => ({
+        ...valuation,
+        investedMoney: null,
+      })),
+    };
+    await importSnapshot(copy, withoutInvested, 'u1', AT);
+    const valuations = await reader.valuations(broker.id);
+    expect(valuations.length).toBeGreaterThan(0);
+    for (const valuation of valuations)
+      expect(valuation).toMatchObject({
+        invested: Number(broker.currentAmount),
+      });
+  });
+
   it('keepsTheBalanceInvariant', async () => {
     await importSnapshot(copy, snapshot, 'u1', AT);
     expect(await drift(copy)).toEqual([]);
