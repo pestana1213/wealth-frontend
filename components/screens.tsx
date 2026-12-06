@@ -287,6 +287,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
             key={item.preset}
             type="button"
             data-kind={item.preset.toLowerCase()}
+            disabled={w.readOnly}
             onClick={() => open({ kind: 'movement', preset: item.preset })}
           >
             <span>
@@ -354,6 +355,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           <button
             type="button"
             className="card nudge"
+            disabled={w.readOnly}
             onClick={() =>
               open(
                 top
@@ -421,6 +423,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
             <button
               type="button"
               className="goal-card add"
+              disabled={w.readOnly}
               onClick={() => open({ kind: 'new-bucket' })}
             >
               <Plus />
@@ -488,6 +491,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
         <button
           type="button"
           className="pill-btn"
+          disabled={w.readOnly}
           onClick={() => open({ kind: 'new-account' })}
         >
           <Plus /> {t().accounts.new}
@@ -547,6 +551,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
               <button
                 type="button"
                 className="text-btn account-add"
+                disabled={w.readOnly}
                 onClick={() =>
                   open({ kind: 'new-bucket', accountId: account.id })
                 }
@@ -566,6 +571,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
             <button
               type="button"
               className="btn primary"
+              disabled={w.readOnly}
               onClick={() => open({ kind: 'new-account' })}
             >
               <Plus /> {t().common.addAccount}
@@ -591,6 +597,7 @@ export function BucketsScreen({ w, open }: ScreenProps) {
         <button
           type="button"
           className="pill-btn"
+          disabled={w.readOnly}
           onClick={() => open({ kind: 'new-bucket' })}
         >
           <Plus /> {t().buckets.new}
@@ -627,6 +634,7 @@ export function BucketsScreen({ w, open }: ScreenProps) {
                     <button
                       type="button"
                       className={`free-pill${free < 0 ? ' short' : ''}`}
+                      disabled={w.readOnly && free > 0}
                       onClick={() =>
                         free > 0
                           ? open({
@@ -673,6 +681,7 @@ export function BucketsScreen({ w, open }: ScreenProps) {
             <button
               type="button"
               className="btn primary"
+              disabled={w.readOnly}
               onClick={() => open({ kind: 'new-bucket' })}
             >
               <Plus /> {t().common.createBucket}
@@ -729,6 +738,7 @@ export function HistoryScreen({
           <button
             type="button"
             className="pill-btn"
+            disabled={w.readOnly}
             onClick={() => open({ kind: 'movement', repeat: true })}
           >
             <Plus /> {t().historyScreen.new}
@@ -879,6 +889,7 @@ function MovementHistory({ w, open }: ScreenProps) {
               <button
                 type="button"
                 className="btn primary"
+                disabled={w.readOnly}
                 onClick={() => open({ kind: 'quick' })}
               >
                 <Plus /> {t().common.recordTransaction}

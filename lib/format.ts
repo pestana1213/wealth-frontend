@@ -59,6 +59,14 @@ export const monthYear = (value: string) =>
     month: 'short',
     year: 'numeric',
   });
+// An instant (ISO 8601) as a day and time of day.
+export const moment = (value: string) =>
+  new Date(value).toLocaleString(locale(), {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 export const today = () => new Date().toLocaleDateString('en-CA');
 export const yesterday = () => {
   const date = new Date();

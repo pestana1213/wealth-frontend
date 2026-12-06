@@ -7,9 +7,10 @@ import { Capacitor } from '@capacitor/core';
 import { serialize, type Connection, type Db } from '@/lib/local/db';
 import { migrate } from '@/lib/local/migrate';
 
-// The database's name: wealthSQLite.db in the app's files on Android, a key of
-// that name in IndexedDB in the browser.
-const NAME = 'wealth';
+// This device's own data ("On this device"): wealthSQLite.db in the app's
+// files on Android, a key of that name in IndexedDB in the browser. Server
+// mode keeps its copy in a database of its own per server (lib/store).
+export const DEVICE_DB = 'wealth';
 
 // Statements reach the plugin one by one, outside its own transactions:
 // serialize sends BEGIN, COMMIT and ROLLBACK itself. `saved` runs after each
@@ -52,37 +53,54 @@ async function startWebStore(sqlite: SQLiteConnection) {
   await sqlite.initWebStore();
 }
 
-async function open(): Promise<Db> {
-  const sqlite = new SQLiteConnection(CapacitorSQLite);
+// One plugin connection per page, which knows every database the page opens.
+let plugin: Promise<SQLiteConnection> | undefined;
+function startPlugin() {
+  plugin ??= (async () => {
+    const sqlite = new SQLiteConnection(CapacitorSQLite);
+    if (!Capacitor.isNativePlatform()) await startWebStore(sqlite);
+    return sqlite;
+  })().catch((error: unknown) => {
+    plugin = undefined;
+    throw error;
+  });
+  return plugin;
+}
+
+async function open(name: string): Promise<Db> {
+  const sqlite = await startPlugin();
   const web = !Capacitor.isNativePlatform();
-  if (web) await startWebStore(sqlite);
   // After the WebView reloads, the native side still holds the connection
   // this page no longer knows about; the check closes it so it can be made
   // again.
   await sqlite.checkConnectionsConsistency();
-  const connection = (await sqlite.isConnection(NAME, false)).result
-    ? await sqlite.retrieveConnection(NAME, false)
-    : await sqlite.createConnection(NAME, false, 'no-encryption', 1, false);
+  const connection = (await sqlite.isConnection(name, false)).result
+    ? await sqlite.retrieveConnection(name, false)
+    : await sqlite.createConnection(name, false, 'no-encryption', 1, false);
   await connection.open();
   const db = serialize(
     pluginConnection(connection, async () => {
-      if (web) await sqlite.saveToStore(NAME);
+      if (web) await sqlite.saveToStore(name);
     }),
   );
   await migrate(db);
   return db;
 }
 
-let opening: Promise<Db> | undefined;
+const opening = new Map<string, Promise<Db>>();
 
-// The database on this device, at the latest schema: native SQLite on
+// A database on this device, at the latest schema: native SQLite on
 // Android, sql.js saved to IndexedDB in the browser. Opens once per page;
 // later calls get the same Db. In the browser, only the tab that holds the
-// writer lock (lib/local/writer-lock.ts) may call it.
-export function openDeviceDb(): Promise<Db> {
-  opening ??= open().catch((error: unknown) => {
-    opening = undefined;
-    throw error;
-  });
-  return opening;
+// writer lock (lib/local/writer-lock.ts) may open DEVICE_DB.
+export function openDeviceDb(name = DEVICE_DB): Promise<Db> {
+  let db = opening.get(name);
+  if (!db) {
+    db = open(name).catch((error: unknown) => {
+      opening.delete(name);
+      throw error;
+    });
+    opening.set(name, db);
+  }
+  return db;
 }
