@@ -57,7 +57,7 @@ it('showsNothingBeforeTheFirstPull', async () => {
   expect(dashboard.accounts).toEqual([]);
 });
 
-it('readsTheCopyAndWritesToTheServer', async () => {
+it('readsTheCopyAndWritesToItAndTheOutbox', async () => {
   await store.pull('u1');
   expect(calls.map((call) => call.path)).toEqual(['/v1/snapshot']);
   expect(await store.dashboard()).toMatchObject({
@@ -69,27 +69,45 @@ it('readsTheCopyAndWritesToTheServer', async () => {
   await store.dueOccurrences();
   expect(calls).toHaveLength(1);
 
-  answer = async () => undefined;
+  answer = async () => {
+    throw new Unreachable('down');
+  };
   await store.createAccount({
     name: 'Other',
     type: 'SAVINGS',
     currentAmount: '5',
   });
-  expect(calls[1]).toMatchObject({ path: '/accounts', method: 'POST' });
-  // The copy changes with the next pull, not before.
-  expect(await total()).toBe(10);
+  // The copy shows the change before the server has it.
+  expect(await total()).toBe(15);
+  expect(await store.sync()).toEqual({
+    waiting: 1,
+    refused: 0,
+    offline: true,
+  });
+  expect(calls.at(-1)).toMatchObject({ path: '/accounts', method: 'POST' });
+});
+
+it('refusesAtOnceWhatTheCopyRefuses', async () => {
+  await store.pull('u1');
+  await expect(store.archiveBucket('missing')).rejects.toThrow();
+  expect(await store.outbox()).toEqual({ waiting: 0, refused: 0 });
 });
 
 it('namesThisDevicesIdOnEveryRequest', async () => {
   answer = async (path) =>
     path === '/v1/snapshot' ? snapshotWith('Main', '1') : undefined;
   await store.pull('u1');
-  await store.archiveBucket('b1');
+  await store.updateAccount('00000000-0000-4000-8000-000000000001', {
+    name: 'Renamed',
+  });
+  await store.sync();
   await store.register();
   const [{ value }] = await db.query<{ value: string }>(
     "SELECT value FROM meta WHERE key = 'device_id'",
   );
-  expect(calls).toHaveLength(3);
+  expect(calls.map((call) => call.path)).toContain(
+    '/accounts/00000000-0000-4000-8000-000000000001',
+  );
   for (const call of calls)
     expect(call.headers).toEqual({ 'X-Device-Id': value });
 });

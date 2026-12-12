@@ -10,6 +10,9 @@ import {
 } from '@/lib/types';
 
 const at = (path: string, id: string) => `${path}/${encodeURIComponent(id)}`;
+// A body only when it says something: an empty one means today's defaults.
+const said = (body: object = {}) =>
+  Object.values(body).some((value) => value !== undefined) ? body : undefined;
 
 // The store over wealth-service's REST API. `send` is lib/api's `request`.
 export function createHttpStore(send: typeof request): WealthStore {
@@ -24,7 +27,8 @@ export function createHttpStore(send: typeof request): WealthStore {
       normalizeDashboard(await get<Dashboard>('/dashboard')),
     transactions: (page) => get<TransactionPage>(`/transactions?page=${page}`),
     createTransaction: (input) => post('/transactions', input),
-    reverseTransaction: (id) => post(`${at('/transactions', id)}/reversal`),
+    reverseTransaction: (id, body) =>
+      post(`${at('/transactions', id)}/reversal`, said(body)),
     createAccount: (input) => post('/accounts', input),
     updateAccount: (id, body) => patch(at('/accounts', id), body),
     valuations: (accountId, from) =>
@@ -44,11 +48,9 @@ export function createHttpStore(send: typeof request): WealthStore {
     createRecurring: (body) => post('/v1/recurring', body),
     updateRecurring: (id, body) => patch(at('/v1/recurring', id), body),
     deleteRecurring: (id) => del(at('/v1/recurring', id)),
-    confirmOccurrence: (id, body = {}) =>
-      post(
-        `${at('/v1/recurring', id)}/confirm`,
-        Object.keys(body).length ? body : undefined,
-      ),
-    skipOccurrence: (id) => post(`${at('/v1/recurring', id)}/skip`),
+    confirmOccurrence: (id, body) =>
+      post(`${at('/v1/recurring', id)}/confirm`, said(body)),
+    skipOccurrence: (id, body) =>
+      post(`${at('/v1/recurring', id)}/skip`, said(body)),
   };
 }
