@@ -140,6 +140,27 @@ export const SCHEMA_V1: readonly string[] = [
   )`,
 ];
 
+// Offline sync, plan 3 F2. `version` mirrors the server's optimistic-locking
+// version: set by a snapshot, raised by every local change the server would
+// raise it for, null in local mode. The outbox holds the changes made in
+// server mode that the server has not accepted yet, oldest first.
+export const SCHEMA_V2: readonly string[] = [
+  `ALTER TABLE accounts ADD COLUMN version INTEGER`,
+  `ALTER TABLE buckets ADD COLUMN version INTEGER`,
+  `ALTER TABLE goals ADD COLUMN version INTEGER`,
+  `ALTER TABLE recurring ADD COLUMN version INTEGER`,
+  `CREATE TABLE outbox (
+    id TEXT PRIMARY KEY,
+    call TEXT NOT NULL,
+    args TEXT NOT NULL,
+    queued_at TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'refused')),
+    status INTEGER,
+    reason TEXT,
+    current TEXT
+  )`,
+];
+
 let lastMs = 0;
 let counter = 0;
 

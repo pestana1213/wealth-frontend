@@ -96,15 +96,26 @@ export type Valuation = {
 };
 
 export type AccountType = 'SAVINGS' | 'INVESTMENT';
-export type AccountUpdate = { name?: string; type?: AccountType };
+// `version`: the version the edit is based on; a newer one on the server
+// refuses it with 409 and the current record.
+export type AccountUpdate = {
+  name?: string;
+  type?: AccountType;
+  version?: number;
+};
 // accountId moves the bucket to another account; only an empty bucket can move.
 export type BucketUpdate = {
   name?: string;
   currentAmount?: string;
   accountId?: string;
+  version?: number;
 };
 // Omitted fields stay as they are; goalObjective: null removes the date.
-export type GoalUpdate = { goalAmount?: string; goalObjective?: string | null };
+export type GoalUpdate = {
+  goalAmount?: string;
+  goalObjective?: string | null;
+  version?: number;
+};
 
 export type MovementType = 'INCOME' | 'EXPENSE' | 'TRANSFER';
 export type MovementEnd = {
@@ -199,9 +210,23 @@ export type RecurringInput = {
 };
 // JSON Merge Patch: an omitted key is left alone. A changed side sends both of
 // its keys; endsOn: null removes the end.
-export type RecurringUpdate = Partial<RecurringInput>;
+// asOf: the day a schedule change counts from, today when absent.
+export type RecurringUpdate = Partial<RecurringInput> & {
+  asOf?: string;
+  version?: number;
+};
 // Both optional: the recurring's amount, dated on the day it was due.
-export type ConfirmBody = { transactionAmount?: string; occurredAt?: string };
+// occurrenceOn names the occurrence; absent, the oldest one due.
+export type ConfirmBody = {
+  transactionAmount?: string;
+  occurredAt?: string;
+  occurrenceOn?: string;
+};
+export type SkipBody = { occurrenceOn?: string };
+// The reversal's date; today when absent.
+export type ReverseBody = { occurredAt?: string };
+// A create may name the id the record gets, so sending it twice makes one.
+export type WithId<T> = T & { id?: string };
 
 export const ACCOUNT_TYPES: AccountType[] = ['SAVINGS', 'INVESTMENT'];
 
