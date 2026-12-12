@@ -139,6 +139,60 @@ describe('HttpStore', () => {
       'POST',
     );
   });
+  it('sends the explicit fields of F2', async () => {
+    const { send, store } = setup();
+    await store.reverseTransaction('t', { occurredAt: '2026-12-01' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/transactions/t/reversal',
+      { occurredAt: '2026-12-01' },
+      'POST',
+    );
+    await store.reverseTransaction('t', {});
+    expect(send).toHaveBeenLastCalledWith(
+      '/transactions/t/reversal',
+      undefined,
+      'POST',
+    );
+    await store.skipOccurrence('r', { occurrenceOn: '2026-11-01' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/skip',
+      { occurrenceOn: '2026-11-01' },
+      'POST',
+    );
+    await store.confirmOccurrence('r', { occurrenceOn: '2026-11-01' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/confirm',
+      { occurrenceOn: '2026-11-01' },
+      'POST',
+    );
+    await store.createAccount({
+      id: 'a',
+      name: 'N',
+      type: 'SAVINGS',
+      currentAmount: '1',
+    });
+    expect(send).toHaveBeenLastCalledWith(
+      '/accounts',
+      { id: 'a', name: 'N', type: 'SAVINGS', currentAmount: '1' },
+      'POST',
+    );
+    await store.updateRecurring('r', {
+      name: 'x',
+      asOf: '2026-12-01',
+      version: 3,
+    });
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r',
+      { name: 'x', asOf: '2026-12-01', version: 3 },
+      'PATCH',
+    );
+    await store.updateBucket('b', { name: 'x', version: 2 });
+    expect(send).toHaveBeenLastCalledWith(
+      '/buckets/b',
+      { name: 'x', version: 2 },
+      'PATCH',
+    );
+  });
   it('dashboard is normalized', async () => {
     const { send, store } = setup({
       accounts: [

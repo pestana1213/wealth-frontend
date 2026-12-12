@@ -1,0 +1,106 @@
+import type { Db } from '@/lib/local/db';
+import { uuidv7 } from '@/lib/local/schema';
+import type { WriteCall } from '@/lib/store/explicit-stub';
+
+// A change made in server mode that the server has not accepted yet: a
+// WealthStore write call with its arguments, already made explicit.
+export type Entry = {
+  id: string;
+  call: WriteCall;
+  args: unknown[];
+  queuedAt: string;
+};
+
+export type Refused = Entry & {
+  // The server's answer; null when no answer refused it.
+  status: number | null;
+  reason: string;
+  current: unknown;
+};
+
+type Row = {
+  id: string;
+  call: string;
+  args: string;
+  queued_at: string;
+  status: number | null;
+  reason: string | null;
+  current: string | null;
+};
+
+const entry = (row: Row): Entry => ({
+  id: row.id,
+  call: row.call as WriteCall,
+  args: JSON.parse(row.args) as unknown[],
+  queuedAt: row.queued_at,
+});
+
+export async function queue(
+  tx: Db,
+  call: WriteCall,
+  args: unknown[],
+): Promise<Entry> {
+  const queued = {
+    id: uuidv7(),
+    call,
+    args,
+    queuedAt: new Date().toISOString(),
+  };
+  await tx.run(
+    'INSERT INTO outbox (id, call, args, queued_at) VALUES (?, ?, ?, ?)',
+    [queued.id, call, JSON.stringify(args), queued.queuedAt],
+  );
+  return queued;
+}
+
+// Oldest first. The id is a UUIDv7, so it orders entries queued in the same
+// millisecond.
+export async function waiting(db: Db): Promise<Entry[]> {
+  const rows = await db.query<Row>(
+    "SELECT * FROM outbox WHERE state = 'waiting' ORDER BY queued_at, id",
+  );
+  return rows.map(entry);
+}
+
+export async function refused(db: Db): Promise<Refused[]> {
+  const rows = await db.query<Row>(
+    "SELECT * FROM outbox WHERE state = 'refused' ORDER BY queued_at, id",
+  );
+  return rows.map((row) => ({
+    ...entry(row),
+    status: row.status,
+    reason: row.reason ?? '',
+    current: row.current === null ? null : (JSON.parse(row.current) as unknown),
+  }));
+}
+
+export const remove = (db: Db, entry: Pick<Entry, 'id'>) =>
+  db.run('DELETE FROM outbox WHERE id = ?', [entry.id]);
+
+// `current` is the server's record when the refusal was a stale version.
+export const refuse = (
+  db: Db,
+  entry: Pick<Entry, 'id'>,
+  status: number | null,
+  reason: string,
+  current?: unknown,
+) =>
+  db.run(
+    "UPDATE outbox SET state = 'refused', status = ?, reason = ?, current = ? WHERE id = ?",
+    [
+      status,
+      reason,
+      current === undefined ? null : JSON.stringify(current),
+      entry.id,
+    ],
+  );
+
+export async function counts(
+  db: Db,
+): Promise<{ waiting: number; refused: number }> {
+  const [row] = await db.query<{ waiting: number; refused: number }>(
+    `SELECT COALESCE(SUM(state = 'waiting'), 0) AS waiting,
+       COALESCE(SUM(state = 'refused'), 0) AS refused FROM outbox`,
+  );
+  return row;
+}
