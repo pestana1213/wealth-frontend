@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Page from '@/app/page';
-import { SIGNED_OUT_EVENT, TokenRefused, Unreachable } from '@/lib/api';
+import { SIGNED_OUT_EVENT, Unreachable } from '@/lib/api';
 import * as auth from '@/lib/auth';
 import { t } from '@/lib/i18n';
 import type { CopyState } from '@/lib/local/snapshot';
@@ -10,9 +10,12 @@ import type { Dashboard } from '@/lib/types';
 
 /*
  * Server mode with the server off: the app shows its copy of the server's
- * data, says it is offline, and lets nothing change it. The store is faked
- * (test/store/server.test.ts covers the real one over SQLite).
+ * data, says it is offline, and keeps changes on the device until the server
+ * answers. The store is faked (test/store/server.test.ts covers the real one
+ * over SQLite).
  */
+
+type Round = { waiting: number; refused: number; offline: boolean };
 
 const WRITES = [
   'createTransaction',
@@ -81,7 +84,7 @@ const store = vi.hoisted(() => {
   };
   const fake: Record<string, unknown> = {
     register: async () => ({ id: 'u1' }),
-    dashboard: async () => dashboard,
+    dashboard: vi.fn(async () => dashboard),
     transactions: async () => ({
       content: [
         {
@@ -155,10 +158,18 @@ const store = vi.hoisted(() => {
       }),
     ),
     clear: vi.fn(async () => {}),
+    sync: vi.fn(async (): Promise<Round> => {
+      throw new Error('set in beforeEach');
+    }),
+    outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
   };
   return fake as typeof fake & {
     pull: ReturnType<typeof vi.fn<(userId: string) => Promise<void>>>;
     copy: ReturnType<typeof vi.fn<() => Promise<CopyState>>>;
+    sync: ReturnType<typeof vi.fn<() => Promise<Round>>>;
+    outbox: ReturnType<
+      typeof vi.fn<() => Promise<{ waiting: number; refused: number }>>
+    >;
   };
 });
 for (const name of WRITES) store[name] = vi.fn(async () => undefined);
@@ -188,6 +199,11 @@ vi.mock('@/lib/auth', async (original) => ({
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
+const offlineRound = (waiting: number): Round => ({
+  waiting,
+  refused: 0,
+  offline: true,
+});
 const down = () => new Unreachable('Could not reach http://localhost:8080.');
 const banner = () => host.querySelector('.offline-banner');
 const buttons = () => [...document.querySelectorAll('button')];
@@ -226,6 +242,12 @@ beforeEach(() => {
   localStorage.setItem('wealth:server', 'http://localhost:8080');
   localStorage.setItem('wealth:intro:v1', '1');
   store.pull.mockRejectedValue(down());
+  store.copy.mockResolvedValue({
+    userId: 'u1',
+    syncedAt: '2026-12-05T09:30:00.000Z',
+  });
+  store.sync.mockResolvedValue(offlineRound(0));
+  store.outbox.mockResolvedValue({ waiting: 0, refused: 0 });
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -237,133 +259,127 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it('showsTheCopyReadOnlyWhenTheServerDoesNotAnswer', async () => {
+const goTo = (hash: string) =>
+  act(async () => {
+    location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+
+it('showsTheCopyAndKeepsChangesWhenTheServerDoesNotAnswer', async () => {
   await mount();
   await vi.waitFor(() => expect(banner()).not.toBeNull());
   expect(banner()!.textContent).toContain(t().shell.offline);
+  expect(banner()!.textContent).toContain(t().shell.offlineKept);
   expect(host.textContent).toContain('Holidays');
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  expect(labelled(t().shell.recordOrCreate)!.disabled).toBe(true);
+  expect(labelled(t().shell.recordOrCreate)!.disabled).toBe(false);
+  // The copy is this user's, so the round goes through the outbox.
+  expect(store.sync).toHaveBeenCalled();
+  expect(store.pull).not.toHaveBeenCalled();
 });
 
-// Every button there is to press, on every tab and in every sheet it opens,
-// changes nothing, and no form can be sent.
-it.each([true, false])(
-  'letsNothingChangeWhileOffline (recurrings: %s)',
-  async (withRecurring) => {
-    store.withRecurring = withRecurring;
-    await mount();
-    await vi.waitFor(() => expect(banner()).not.toBeNull());
-    // Left alone: the settings, and hiding the setup card the walk is to
-    // reach.
-    const skipped = new Set([
-      t().shell.settingsAndSession,
-      t().shell.profileAndSettings,
-      t().home.hideSetup,
-    ]);
-    const pressed = new Set<string>();
-    // The sheets that only make or record something: none may open.
-    const making = [
-      t().sheets.quick,
-      t().sheets.due,
-      t().sheets.newAccount,
-      t().sheets.newBucket,
-      t().sheets.newGoal,
-      t().common.newRecurring,
-      t().common.recordTransaction,
-    ];
-    // A button is known by where it is: the tab, the sheet open over it.
-    const sheet = () => document.querySelector('dialog[open]');
-    const keyOf = (item: HTMLButtonElement) =>
-      [
-        location.hash,
-        item.closest('dialog') ? sheet()?.querySelector('h2')?.textContent : '',
-        item.getAttribute('aria-label'),
-        item.textContent,
-      ].join(' | ');
-    for (const hash of [
-      'inicio',
-      'contas',
-      'finalidades',
-      'historico',
-      'historico/recorrentes',
-    ]) {
-      await act(async () => {
-        location.hash = hash;
-        window.dispatchEvent(new HashChangeEvent('hashchange'));
-      });
-      // Depth first: what the open sheet offers before the next thing on the
-      // page.
-      for (;;) {
-        const open = sheet();
-        const next = [
-          ...(open ? open.querySelectorAll('button') : []),
-          ...buttons(),
-        ].find(
-          (item) =>
-            !item.disabled &&
-            !skipped.has(item.getAttribute('aria-label') ?? '') &&
-            !pressed.has(keyOf(item)),
-        );
-        if (!next) break;
-        pressed.add(keyOf(next));
-        await act(async () => next.click());
-        const sendable = buttons().filter(
-          (other) => other.type === 'submit' && !other.disabled,
-        );
-        expect(sendable.map((other) => keyOf(other))).toEqual([]);
-        const head = sheet()?.querySelector('.sheet-head')?.textContent ?? '';
-        expect(
-          making.filter((title) => head.includes(title)),
-          keyOf(next),
-        ).toEqual([]);
-      }
-    }
-    // The walk reached the sheets.
-    expect([...pressed].some((key) => key.includes('Holidays'))).toBe(true);
-    expect([...pressed].some((key) => key.includes('Rent'))).toBe(
-      withRecurring,
+it('enablesEveryChangeWhileOffline', async () => {
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  for (const hash of ['inicio', 'contas', 'finalidades', 'historico']) {
+    await goTo(hash);
+    const disabled = [...host.querySelectorAll('button')].filter(
+      (item) => item.disabled,
     );
-    for (const name of WRITES) expect(store[name], name).not.toHaveBeenCalled();
-    expect(banner()).not.toBeNull();
-  },
-);
+    expect(
+      disabled.map((item) => item.textContent),
+      hash,
+    ).toEqual([]);
+  }
+});
+
+it('sendsAnOfflineChangeToTheStoreAndCountsItAsWaiting', async () => {
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  expect(banner()!.textContent).not.toContain(t().shell.offlineWaiting(1));
+  store.outbox.mockResolvedValue({ waiting: 1, refused: 0 });
+  store.sync.mockResolvedValue(offlineRound(1));
+  const skip = buttons().find((item) => item.textContent === t().common.skip)!;
+  expect(skip.disabled).toBe(false);
+  await act(async () => skip.click());
+  expect(store.skipOccurrence).toHaveBeenCalledWith('r1');
+  await vi.waitFor(() =>
+    expect(banner()!.textContent).toContain(t().shell.offlineWaiting(1)),
+  );
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('syncsWhenTheBrowserIsBackOnline', async () => {
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  const asked = store.sync.mock.calls.length;
+  store.sync.mockResolvedValue({ waiting: 0, refused: 0, offline: false });
+  await act(async () => window.dispatchEvent(new Event('online')));
+  await vi.waitFor(() => expect(banner()).toBeNull());
+  expect(store.sync.mock.calls.length).toBe(asked + 1);
+});
+
+it('syncsWhenThePageIsVisibleAgain', async () => {
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  const asked = store.sync.mock.calls.length;
+  const state = vi.spyOn(document, 'visibilityState', 'get');
+  state.mockReturnValue('hidden');
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  expect(store.sync.mock.calls.length).toBe(asked);
+  state.mockReturnValue('visible');
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  await vi.waitFor(() => expect(store.sync.mock.calls.length).toBe(asked + 1));
+  state.mockRestore();
+});
+
+it('staysOfflineWhileARoundFindsNoServer', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  const asked = store.sync.mock.calls.length;
+  store.sync.mockResolvedValue(offlineRound(2));
+  await act(async () => vi.advanceTimersByTime(10_000));
+  await vi.waitFor(() =>
+    expect(banner()!.textContent).toContain(t().shell.offlineWaiting(2)),
+  );
+  expect(store.sync.mock.calls.length).toBe(asked + 1);
+});
 
 it('clearsTheBannerOnceTheServerAnswersAgain', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   await mount();
   await vi.waitFor(() => expect(banner()).not.toBeNull());
-  const asked = store.pull.mock.calls.length;
-  store.pull.mockResolvedValue(undefined);
+  const asked = store.sync.mock.calls.length;
+  const shown = vi.mocked(store.dashboard as () => Promise<Dashboard>).mock
+    .calls.length;
+  store.sync.mockResolvedValue({ waiting: 0, refused: 0, offline: false });
   await act(async () => vi.advanceTimersByTime(10_000));
   await vi.waitFor(() => expect(banner()).toBeNull());
-  expect(store.pull.mock.calls.length).toBe(asked + 1);
+  expect(store.sync.mock.calls.length).toBe(asked + 1);
+  // What the round brought in shows.
+  expect(
+    vi.mocked(store.dashboard as () => Promise<Dashboard>).mock.calls.length,
+  ).toBeGreaterThan(shown);
   expect(labelled(t().shell.recordOrCreate)!.disabled).toBe(false);
 });
 
-it('goesOfflineWhenAChangeFindsNoServer', async () => {
-  store.pull.mockResolvedValue(undefined);
+it('goesOfflineWhenARoundFindsNoServer', async () => {
+  store.sync.mockResolvedValue({ waiting: 0, refused: 0, offline: false });
   await mount();
   await vi.waitFor(() => expect(host.textContent).toContain('Holidays'));
   expect(banner()).toBeNull();
-  vi.mocked(store.archiveBucket as () => Promise<void>).mockRejectedValue(
-    down(),
-  );
-  await act(async () => labelled(t().shell.recordOrCreate)!.click());
-  store.pull.mockRejectedValue(down());
-  await act(async () => {
-    location.hash = 'finalidades';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
-  });
+  store.sync.mockResolvedValue(offlineRound(0));
+  await goTo('finalidades');
   // Pulling to refresh finds the server gone.
   await act(async () => labelled(t().shell.refresh)!.click());
   await vi.waitFor(() => expect(banner()).not.toBeNull());
 });
 
 it('signsInAgainWhenTheServerRefusesTheSession', async () => {
-  store.pull.mockImplementation(async () => {
+  store.sync.mockImplementation(async () => {
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
-    throw new TokenRefused();
+    throw new auth.SignedOut();
   });
   await mount();
   await vi.waitFor(() =>
@@ -383,5 +399,6 @@ it('saysTheServerCannotBeReachedWithNoCopyToShow', async () => {
   );
   expect(host.textContent).toContain('Could not reach http://localhost:8080.');
   expect(banner()).toBeNull();
+  expect(store.sync).not.toHaveBeenCalled();
   expect(vi.mocked(auth.readSession)).toHaveBeenCalled();
 });

@@ -343,7 +343,11 @@ export const en = {
     settingsAndSession: 'Settings and session',
     navigation: 'Navigation',
     recordOrCreate: 'Record or create',
-    offline: 'Offline, read only',
+    offline: 'Offline',
+    offlineKept:
+      'Your changes are kept on this device and sent when the server answers.',
+    offlineWaiting: (count: number) =>
+      `${count} ${count === 1 ? 'change is' : 'changes are'} waiting to be sent.`,
     offlineSince: (when: string) => `Showing your data as of ${when}.`,
   },
   welcome: {

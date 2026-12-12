@@ -327,7 +327,11 @@ export const pt: Messages = {
     settingsAndSession: 'Definições e sessão',
     navigation: 'Navegação',
     recordOrCreate: 'Registar ou criar',
-    offline: 'Sem ligação, só leitura',
+    offline: 'Sem ligação',
+    offlineKept:
+      'As tuas alterações ficam guardadas neste dispositivo e são enviadas quando o servidor responder.',
+    offlineWaiting: (count) =>
+      `${count} ${count === 1 ? 'alteração está' : 'alterações estão'} à espera de envio.`,
     offlineSince: (when) => `A mostrar os teus dados de ${when}.`,
   },
   welcome: {

@@ -390,6 +390,12 @@ export default function Page() {
               <WifiOff aria-hidden="true" />
               <span>
                 <b>{t().shell.offline}</b>
+                <small>
+                  {t().shell.offlineKept}
+                  {w.sync.waiting
+                    ? ` ${t().shell.offlineWaiting(w.sync.waiting)}`
+                    : ''}
+                </small>
                 <small>{t().shell.offlineSince(moment(w.sync.syncedAt))}</small>
               </span>
             </output>
