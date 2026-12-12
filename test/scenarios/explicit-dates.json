@@ -1,0 +1,141 @@
+{
+  "name": "explicit dates: a named occurrence, a reschedule as of a day, a dated reversal",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [{ "name": "Main", "currentAmount": "100.00" }]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Gym",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "10.00",
+          "frequency": "WEEKLY",
+          "day": "@weekday",
+          "startsOn": "@today-21"
+        }
+      ]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-14" }],
+      "status": 409
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-20" }],
+      "status": 400
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today+7" }],
+      "status": 400
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-21" }]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": [
+        "@recurring:Gym",
+        { "occurrenceOn": "@today-21", "transactionAmount": "99.00" }
+      ]
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-21" }],
+      "status": 409
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-14" }]
+    },
+    {
+      "call": "skipOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-14" }]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-14" }],
+      "status": 409
+    },
+    {
+      "call": "updateRecurring",
+      "args": ["@recurring:Gym", { "asOf": "@today+1", "day": "@weekday" }],
+      "status": 400
+    },
+    {
+      "call": "updateRecurring",
+      "args": ["@recurring:Gym", { "asOf": "@today-3", "day": "@weekday" }]
+    },
+    {
+      "call": "recurring",
+      "returns": [{ "id": "@recurring:Gym", "nextOn": "@today" }]
+    },
+    {
+      "call": "confirmOccurrence",
+      "args": ["@recurring:Gym", { "occurrenceOn": "@today-7" }],
+      "status": 409
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "toAccountId": "@account:Main",
+          "transactionAmount": "5.00",
+          "occurredAt": "@today-5",
+          "description": "Refund"
+        }
+      ],
+      "as": "Refund"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Refund", { "occurredAt": "@today+1" }],
+      "status": 400
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Refund", { "occurredAt": "@today-2" }]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": {
+          "0": {
+            "occurredAt": "@today-2",
+            "description": "Reversal of @transaction:Refund",
+            "transactionAmount": 5
+          },
+          "1": { "occurredAt": "@today-5", "description": "Refund" },
+          "2": { "occurredAt": "@today-21", "description": "Gym" }
+        },
+        "totalElements": 3
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 90,
+    "allocatedAmount": 0,
+    "availableAmount": 90,
+    "marketAmount": 90,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 90,
+        "allocatedAmount": 0,
+        "availableAmount": 90,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

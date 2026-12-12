@@ -144,9 +144,10 @@ describe('export and import', () => {
     file = await exportBackup(source.db, '2026-12-03T10:00:00.000Z');
   });
 
+  // The outbox is server mode's queue; local mode never fills it.
   it('covers every table with data, and only those', async () => {
     const tables = await source.db.query<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('meta', 'schema_version') ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN ('meta', 'schema_version', 'outbox') ORDER BY name",
     );
     expect(tables.map((row) => row.name)).toEqual([...TABLES].sort());
   });

@@ -8,11 +8,16 @@ import type { AccountType, Category, MovementType } from '@/lib/types';
  * and writes them, one SQLite transaction per call.
  */
 
+// `version` mirrors the server's optimistic-locking version: null in local
+// mode, where there is no server to compare with.
+export type Version = number | null;
+
 export type AccountRow = {
   id: string;
   name: string;
   type: AccountType;
   balance: Cents;
+  version: Version;
 };
 
 export type BucketRow = {
@@ -21,6 +26,7 @@ export type BucketRow = {
   name: string;
   balance: Cents;
   archived: boolean;
+  version: Version;
 };
 
 // Every account and bucket, archived buckets included: what a movement can
@@ -35,6 +41,7 @@ export type GoalRow = {
   bucketId: string;
   amount: Cents;
   objective: string | null;
+  version: Version;
 };
 
 // One side of a movement: the account the money is in and, optionally, the
@@ -74,11 +81,29 @@ export type Adjustment = {
 
 export type RefusalKey = keyof Messages['errors']['refused'];
 
+// Refusals of the fields F2 sends that the catalog may not word yet. Until it
+// does, the person reads the status's general message.
+export type NewRefusalKey =
+  | 'version'
+  | 'clientIdTaken'
+  | 'notAnOccurrence'
+  | 'occurrenceNotDue'
+  | 'occurrenceHandled'
+  | 'occurrenceOutOfOrder'
+  | 'occurrenceSkipped'
+  | 'occurrenceRecorded';
+
 // A change wealth-service would refuse, with the status it would answer and
-// why, as a key of the errors.refused catalog.
+// why, as a key of the errors.refused catalog. `stale`: an edit based on a
+// version the record has moved past, which the server answers with the
+// record itself.
 export class Refusal {
   constructor(
     readonly status: 400 | 404 | 409,
-    readonly key: RefusalKey,
+    readonly key: RefusalKey | NewRefusalKey | 'stale',
   ) {}
 }
+
+// The check S3 puts on every edit: a version sent must be the record's.
+export const stale = (sent: Version, current: Version) =>
+  sent !== null && sent !== current;

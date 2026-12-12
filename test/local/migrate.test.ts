@@ -35,15 +35,15 @@ const meta = async () =>
   );
 
 const failing: Migration = {
-  version: 2,
+  version: 3,
   up: async (tx) => {
     await tx.run('CREATE TABLE half_done (id TEXT)');
-    throw new Error('migration 2 failed');
+    throw new Error('migration 3 failed');
   },
 };
 
 describe('migrate', () => {
-  it('creates schema v1 and a device id on an empty database', async () => {
+  it('creates the schema and a device id on an empty database', async () => {
     await migrate(db);
 
     expect(await tables()).toEqual([
@@ -53,14 +53,15 @@ describe('migrate', () => {
       'buckets',
       'goals',
       'meta',
+      'outbox',
       'recurring',
       'recurring_skips',
       'schema_version',
       'transactions',
     ]);
-    expect(await db.query('SELECT version FROM schema_version')).toEqual([
-      { version: 1 },
-    ]);
+    expect(
+      await db.query('SELECT version FROM schema_version ORDER BY version'),
+    ).toEqual([{ version: 1 }, { version: 2 }]);
     expect(await meta()).toEqual({
       device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
       format_version: '1',
@@ -76,7 +77,7 @@ describe('migrate', () => {
 
   it('leaves an empty database empty when a migration fails', async () => {
     await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
-      'migration 2 failed',
+      'migration 3 failed',
     );
     expect(await tables()).toEqual([]);
   });
@@ -85,15 +86,15 @@ describe('migrate', () => {
     await migrate(db);
     const before = await snapshot();
     await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
-      'migration 2 failed',
+      'migration 3 failed',
     );
     expect(await snapshot()).toEqual(before);
   });
 
   it('refuses a database newer than the app and leaves it alone', async () => {
-    await migrate(db, [...MIGRATIONS, { version: 2, up: async () => {} }]);
+    await migrate(db, [...MIGRATIONS, { version: 3, up: async () => {} }]);
     const before = await snapshot();
-    await expect(migrate(db)).rejects.toThrow(/version 2/);
+    await expect(migrate(db)).rejects.toThrow(/version 3/);
     expect(await snapshot()).toEqual(before);
   });
 });

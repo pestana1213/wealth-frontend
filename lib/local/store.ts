@@ -1,17 +1,25 @@
-import { ApiError } from '@/lib/api';
+import { ApiError, type Problem } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import type { Db } from '@/lib/local/db';
+import type { Db, SqlValue } from '@/lib/local/db';
 import { migrate } from '@/lib/local/migrate';
+import { toEuros } from '@/lib/local/money';
 import { createAccount, updateAccount } from '@/lib/local/rules/accounts';
 import {
   archiveBucket,
+  bucketInput,
   createBucket,
   updateBucket,
 } from '@/lib/local/rules/buckets';
 import { dashboard } from '@/lib/local/rules/dashboard';
-import { createGoal, deleteGoal, updateGoal } from '@/lib/local/rules/goals';
+import {
+  createGoal,
+  deleteGoal,
+  goalInput,
+  updateGoal,
+} from '@/lib/local/rules/goals';
 import { historyPage, PAGE_SIZE } from '@/lib/local/rules/history';
-import { record, type Posting } from '@/lib/local/rules/ledger';
+import { uuid } from '@/lib/local/rules/input';
+import { movementInput, record, type Posting } from '@/lib/local/rules/ledger';
 import {
   Refusal,
   type AccountRow,
@@ -22,6 +30,7 @@ import {
   type Places,
   type TransactionRow,
   type ValuationRow,
+  type Version,
 } from '@/lib/local/rules/model';
 import {
   catchUp,
@@ -30,13 +39,16 @@ import {
   deleteRecurring,
   dueOccurrences,
   listRecurring,
+  recurringInput,
   skip,
   updateRecurring,
+  type Handled,
   type Occurrence,
   type Recorded,
   type RecurringRow,
   type Stuck,
 } from '@/lib/local/rules/recurring';
+import { repeated, sameSide } from '@/lib/local/rules/repeat';
 import { reverse } from '@/lib/local/rules/reversal';
 import {
   listValuations,
@@ -54,13 +66,26 @@ import type { WealthStore } from '@/lib/store/types';
  * answer, in the person's language.
  */
 
-// A refusal becomes the error the screens already handle.
+// A refusal becomes the error the screens already handle. A key the catalog
+// does not word yet leaves the status's general message.
 function check<T>(result: T | Refusal): T {
   if (!(result instanceof Refusal)) return result;
+  const words: Partial<Record<string, string>> = t().errors.refused;
   throw new ApiError(result.status, {
     status: result.status,
-    detail: t().errors.refused[result.key],
+    detail: words[result.key],
   });
+}
+
+// As check, for an edit: one based on a stale version is refused as the
+// server refuses it, 409 with the current record as the body.
+async function checkFresh<T>(
+  result: T | Refusal,
+  current: () => Promise<object>,
+): Promise<T> {
+  if (result instanceof Refusal && result.key === 'stale')
+    throw new ApiError(409, (await current()) as Problem);
+  return check(result);
 }
 
 const now = () => new Date().toISOString();
@@ -72,14 +97,27 @@ async function deviceId(tx: Db): Promise<string> {
   return row.value;
 }
 
+// A server copy holds whose data it is; a device in local mode has none.
+async function copyUser(tx: Db): Promise<string | null> {
+  const [row] = await tx.query<{ value: string }>(
+    "SELECT value FROM meta WHERE key = 'copy_user_id'",
+  );
+  return row?.value ?? null;
+}
+
+// What a record made here starts at: 0 in a server copy, as on the server,
+// and null in local mode.
+const newVersion = async (tx: Db): Promise<Version> =>
+  (await copyUser(tx)) === null ? null : 0;
+
 async function loadPlaces(tx: Db): Promise<Places> {
   const accounts = await tx.query<AccountRow>(
-    'SELECT id, name, type, current_amount AS balance FROM accounts WHERE deleted_at IS NULL',
+    'SELECT id, name, type, current_amount AS balance, version FROM accounts WHERE deleted_at IS NULL',
   );
   const buckets = await tx.query<
     Omit<BucketRow, 'archived'> & { archived: number }
   >(
-    'SELECT id, account_id AS accountId, name, current_amount AS balance, archived FROM buckets WHERE deleted_at IS NULL',
+    'SELECT id, account_id AS accountId, name, current_amount AS balance, archived, version FROM buckets WHERE deleted_at IS NULL',
   );
   return {
     accounts: new Map(accounts.map((row) => [row.id, row])),
@@ -142,7 +180,7 @@ async function loadTransactions(
 
 const RECURRING = `id, name, ${SIDES}, transaction_amount AS amount, category,
   frequency, day, starts_on AS startsOn, ends_on AS endsOn, mode,
-  next_on AS nextOn`;
+  next_on AS nextOn, version`;
 
 // Recurrings are deleted softly: a deleted one is never loaded.
 async function loadRecurrings(
@@ -166,7 +204,7 @@ async function loadRecurring(
 }
 
 const GOAL =
-  'id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS objective';
+  'id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS objective, version';
 
 async function loadGoal(tx: Db, id: string): Promise<GoalRow | undefined> {
   const [goal] = await tx.query<GoalRow>(
@@ -206,31 +244,65 @@ async function insertAdjustment(tx: Db, adjustment: Adjustment) {
   );
 }
 
+/*
+ * Saving a row raises its version by one when the row changes, and leaves an
+ * unchanged row alone, as Hibernate's @Version does on the server. In local
+ * mode the version is null and stays null.
+ */
+
+// Sets `columns` to `values` in the row with `id`, if any differs.
+async function save(
+  tx: Db,
+  table: string,
+  id: string,
+  columns: string[],
+  values: SqlValue[],
+) {
+  await tx.run(
+    `UPDATE ${table} SET ${columns.map((column) => `${column} = ?`).join(', ')},
+       updated_at = ?, version = version + 1
+     WHERE id = ? AND (${columns.map((column) => `${column} IS NOT ?`).join(' OR ')})`,
+    [...values, now(), id, ...values],
+  );
+}
+
 async function insertAccount(tx: Db, account: AccountRow) {
   const at = now();
   await tx.run(
-    'INSERT INTO accounts (id, name, type, current_amount, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [account.id, account.name, account.type, account.balance, at, at],
+    'INSERT INTO accounts (id, name, type, current_amount, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [
+      account.id,
+      account.name,
+      account.type,
+      account.balance,
+      account.version,
+      at,
+      at,
+    ],
   );
 }
 
 async function saveAccount(tx: Db, account: AccountRow) {
-  await tx.run(
-    'UPDATE accounts SET name = ?, type = ?, current_amount = ?, updated_at = ? WHERE id = ?',
-    [account.name, account.type, account.balance, now(), account.id],
+  await save(
+    tx,
+    'accounts',
+    account.id,
+    ['name', 'type', 'current_amount'],
+    [account.name, account.type, account.balance],
   );
 }
 
 async function insertBucket(tx: Db, bucket: BucketRow) {
   const at = now();
   await tx.run(
-    'INSERT INTO buckets (id, account_id, name, current_amount, archived, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO buckets (id, account_id, name, current_amount, archived, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [
       bucket.id,
       bucket.accountId,
       bucket.name,
       bucket.balance,
       Number(bucket.archived),
+      bucket.version,
       at,
       at,
     ],
@@ -238,16 +310,12 @@ async function insertBucket(tx: Db, bucket: BucketRow) {
 }
 
 async function saveBucket(tx: Db, bucket: BucketRow) {
-  await tx.run(
-    'UPDATE buckets SET account_id = ?, name = ?, current_amount = ?, archived = ?, updated_at = ? WHERE id = ?',
-    [
-      bucket.accountId,
-      bucket.name,
-      bucket.balance,
-      Number(bucket.archived),
-      now(),
-      bucket.id,
-    ],
+  await save(
+    tx,
+    'buckets',
+    bucket.id,
+    ['account_id', 'name', 'current_amount', 'archived'],
+    [bucket.accountId, bucket.name, bucket.balance, Number(bucket.archived)],
   );
 }
 
@@ -285,55 +353,57 @@ async function writePosting(
   );
 }
 
+const RECURRING_COLUMNS = [
+  'name',
+  'provider_account_id',
+  'source_bucket_id',
+  'destination_account_id',
+  'destination_bucket_id',
+  'transaction_amount',
+  'category',
+  'frequency',
+  'day',
+  'starts_on',
+  'ends_on',
+  'mode',
+  'next_on',
+];
+const recurringValues = (recurring: RecurringRow): SqlValue[] => [
+  recurring.name,
+  ...sideValues(recurring),
+  recurring.amount,
+  recurring.category,
+  recurring.frequency,
+  recurring.day,
+  recurring.startsOn,
+  recurring.endsOn,
+  recurring.mode,
+  recurring.nextOn,
+];
+
+// The server deletes a recurring outright, so its id can be created again;
+// here the deleted row is brought back with the new content.
 async function insertRecurring(tx: Db, recurring: RecurringRow) {
   const at = now();
   await tx.run(
     `INSERT INTO recurring
-       (id, name, provider_account_id, source_bucket_id,
-        destination_account_id, destination_bucket_id, transaction_amount,
-        category, frequency, day, starts_on, ends_on, mode, next_on,
-        created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      recurring.id,
-      recurring.name,
-      ...sideValues(recurring),
-      recurring.amount,
-      recurring.category,
-      recurring.frequency,
-      recurring.day,
-      recurring.startsOn,
-      recurring.endsOn,
-      recurring.mode,
-      recurring.nextOn,
-      at,
-      at,
-    ],
+       (id, ${RECURRING_COLUMNS.join(', ')}, version, created_at, updated_at)
+     VALUES (?, ${RECURRING_COLUMNS.map(() => '?').join(', ')}, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET
+       ${RECURRING_COLUMNS.map((column) => `${column} = excluded.${column}`).join(', ')},
+       version = excluded.version, created_at = excluded.created_at,
+       updated_at = excluded.updated_at, deleted_at = NULL`,
+    [recurring.id, ...recurringValues(recurring), recurring.version, at, at],
   );
 }
 
 async function saveRecurring(tx: Db, recurring: RecurringRow) {
-  await tx.run(
-    `UPDATE recurring SET name = ?, provider_account_id = ?,
-       source_bucket_id = ?, destination_account_id = ?,
-       destination_bucket_id = ?, transaction_amount = ?, category = ?,
-       frequency = ?, day = ?, starts_on = ?, ends_on = ?, mode = ?,
-       next_on = ?, updated_at = ?
-     WHERE id = ?`,
-    [
-      recurring.name,
-      ...sideValues(recurring),
-      recurring.amount,
-      recurring.category,
-      recurring.frequency,
-      recurring.day,
-      recurring.startsOn,
-      recurring.endsOn,
-      recurring.mode,
-      recurring.nextOn,
-      now(),
-      recurring.id,
-    ],
+  await save(
+    tx,
+    'recurring',
+    recurring.id,
+    RECURRING_COLUMNS,
+    recurringValues(recurring),
   );
 }
 
@@ -342,12 +412,79 @@ async function writeRecorded(tx: Db, recorded: Recorded) {
   await saveRecurring(tx, recorded.recurring);
 }
 
+// As for recurrings, a deleted goal's id can be created again.
 async function insertGoal(tx: Db, goal: GoalRow) {
   const at = now();
   await tx.run(
-    'INSERT INTO goals (id, bucket_id, goal_amount, goal_objective, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [goal.id, goal.bucketId, goal.amount, goal.objective, at, at],
+    `INSERT INTO goals (id, bucket_id, goal_amount, goal_objective, version, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET bucket_id = excluded.bucket_id,
+       goal_amount = excluded.goal_amount,
+       goal_objective = excluded.goal_objective, version = excluded.version,
+       created_at = excluded.created_at, updated_at = excluded.updated_at,
+       deleted_at = NULL`,
+    [goal.id, goal.bucketId, goal.amount, goal.objective, goal.version, at, at],
   );
+}
+
+// The record a stale edit is answered with, as the server's create
+// responses and RecurringResponse give it.
+async function accountView(tx: Db, account: AccountRow) {
+  return {
+    id: account.id,
+    userId: (await copyUser(tx)) ?? (await deviceId(tx)),
+    name: account.name,
+    currentAmount: toEuros(account.balance),
+    type: account.type,
+    version: account.version,
+  };
+}
+
+async function bucketView(tx: Db, bucket: BucketRow) {
+  return {
+    id: bucket.id,
+    userId: (await copyUser(tx)) ?? (await deviceId(tx)),
+    accountId: bucket.accountId,
+    name: bucket.name,
+    currentAmount: toEuros(bucket.balance),
+    version: bucket.version,
+  };
+}
+
+const goalView = (goal: GoalRow) => ({
+  id: goal.id,
+  bucketId: goal.bucketId,
+  goalAmount: toEuros(goal.amount),
+  goalObjective: goal.objective,
+  version: goal.version,
+});
+
+const recurringView = (recurring: RecurringRow) => ({
+  ...listRecurring([recurring])[0],
+  version: recurring.version,
+});
+
+// The client id a create names, or a new one.
+const idFor = (input: { id?: string }) =>
+  input.id == null ? uuidv7() : check(uuid(input.id));
+
+// How the occurrence a confirm or skip names was handled, if it was.
+async function handled(
+  tx: Db,
+  recurringId: string,
+  on: unknown,
+): Promise<Handled> {
+  if (typeof on !== 'string') return null;
+  const [recorded] = await tx.query(
+    'SELECT 1 FROM transactions WHERE recurring_id = ? AND occurrence_on = ? AND deleted_at IS NULL',
+    [recurringId, on],
+  );
+  if (recorded) return 'recorded';
+  const [skipped] = await tx.query(
+    'SELECT 1 FROM recurring_skips WHERE recurring_id = ? AND occurrence_on = ? AND deleted_at IS NULL',
+    [recurringId, on],
+  );
+  return skipped ? 'skipped' : null;
 }
 
 export type LocalStore = WealthStore & {
@@ -398,11 +535,36 @@ export async function openLocalStore(
 
     createTransaction: (input) =>
       inTransaction(async (tx) => {
+        const id = idFor(input);
+        if (input.id != null) {
+          const body = check(movementInput(input, today()));
+          const [stored] = await tx.query<
+            Omit<TransactionRow, 'from' | 'to'> &
+              SideColumns & { recurringId: string | null }
+          >(
+            `SELECT ${TRANSACTION}, recurring_id AS recurringId FROM transactions WHERE id = ? AND deleted_at IS NULL`,
+            [id],
+          );
+          // A reversal or a confirmed occurrence is never what a create made.
+          const outcome = repeated(
+            stored && withLegs(stored),
+            (row) =>
+              row.reversalOf === null &&
+              row.recurringId === null &&
+              sameSide(input.fromAccountId, input.fromBucketId, row.from) &&
+              sameSide(input.toAccountId, input.toBucketId, row.to) &&
+              row.amount === body.amount &&
+              row.category === body.category &&
+              row.occurredAt === body.occurredAt &&
+              row.description === body.description,
+          );
+          if (check(outcome) === 'repeat') return;
+        }
         const places = await loadPlaces(tx);
-        await writePosting(tx, check(record(input, places, today(), uuidv7())));
+        await writePosting(tx, check(record(input, places, today(), id)));
       }),
 
-    reverseTransaction: (id) =>
+    reverseTransaction: (id, body = {}) =>
       inTransaction(async (tx) => {
         const [original] = await loadTransactions(tx, 'AND id = ?', [id]);
         const reversals = await loadTransactions(tx, 'AND reversal_of = ?', [
@@ -414,6 +576,7 @@ export async function openLocalStore(
           check(
             reverse(
               id,
+              body,
               original,
               reversals.length > 0,
               places,
@@ -426,16 +589,30 @@ export async function openLocalStore(
 
     createAccount: (input) =>
       inTransaction(async (tx) => {
-        const made = check(createAccount(input, uuidv7()));
+        const id = idFor(input);
+        const made = check(createAccount(input, id, await newVersion(tx)));
+        if (input.id != null) {
+          const outcome = repeated(
+            (await loadPlaces(tx)).accounts.get(id),
+            (row) =>
+              row.name === made.account.name &&
+              row.balance === made.account.balance &&
+              row.type === made.account.type,
+          );
+          if (check(outcome) === 'repeat') return;
+        }
         await insertAccount(tx, made.account);
         await insertAdjustment(tx, made.adjustment);
       }),
 
     updateAccount: (id, body) =>
       inTransaction(async (tx) => {
+        const places = await loadPlaces(tx);
         await saveAccount(
           tx,
-          check(updateAccount(id, body, await loadPlaces(tx))),
+          await checkFresh(updateAccount(id, body, places), () =>
+            accountView(tx, places.accounts.get(id)!),
+          ),
         );
       }),
 
@@ -454,17 +631,36 @@ export async function openLocalStore(
     createValuation: (accountId, body) =>
       inTransaction(async (tx) => {
         const input = check(valuationInput(accountId, body, today()));
+        const id = idFor(body);
+        const places = await loadPlaces(tx);
+        // The account is looked up first; a repeat has the date the first
+        // send took, so it is checked before the one-per-date rule.
+        if (body.id != null && places.accounts.has(input.accountId)) {
+          const [stored] = await tx.query<ValuationRow>(
+            `SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt
+             FROM account_valuations WHERE id = ? AND deleted_at IS NULL`,
+            [id],
+          );
+          const outcome = repeated(
+            stored,
+            (row) =>
+              row.accountId === input.accountId &&
+              row.value === input.value &&
+              row.valuedAt === input.valuedAt,
+          );
+          if (check(outcome) === 'repeat') return valuationView(stored);
+        }
         const row = check(
           recordValuation(
             input,
-            await loadPlaces(tx),
+            places,
             await loadValuations(tx, input.accountId),
             await loadTransactions(
               tx,
               'AND (provider_account_id = ? OR destination_account_id = ?) AND occurred_at > ?',
               [input.accountId, input.accountId, input.valuedAt],
             ),
-            uuidv7(),
+            id,
           ),
         );
         const at = now();
@@ -487,7 +683,22 @@ export async function openLocalStore(
 
     createBucket: (input) =>
       inTransaction(async (tx) => {
-        const made = check(createBucket(input, await loadPlaces(tx), uuidv7()));
+        const id = idFor(input);
+        const places = await loadPlaces(tx);
+        if (input.id != null) {
+          const fields = check(bucketInput(input));
+          const outcome = repeated(
+            places.buckets.get(id),
+            (row) =>
+              row.accountId === fields.accountId &&
+              row.name === fields.name &&
+              row.balance === fields.balance,
+          );
+          if (check(outcome) === 'repeat') return { id };
+        }
+        const made = check(
+          createBucket(input, places, id, await newVersion(tx)),
+        );
         await insertBucket(tx, made.bucket);
         await insertAdjustment(tx, made.adjustment);
         return { id: made.bucket.id };
@@ -495,7 +706,10 @@ export async function openLocalStore(
 
     updateBucket: (id, body) =>
       inTransaction(async (tx) => {
-        const made = check(updateBucket(id, body, await loadPlaces(tx)));
+        const places = await loadPlaces(tx);
+        const made = await checkFresh(updateBucket(id, body, places), () =>
+          bucketView(tx, places.buckets.get(id)!),
+        );
         await saveBucket(tx, made.bucket);
         if (made.adjustment) await insertAdjustment(tx, made.adjustment);
       }),
@@ -508,18 +722,38 @@ export async function openLocalStore(
 
     createGoal: (input) =>
       inTransaction(async (tx) => {
+        const id = idFor(input);
+        if (input.id != null) {
+          const fields = check(goalInput(input));
+          const outcome = repeated(
+            await loadGoal(tx, id),
+            (row) =>
+              row.bucketId === fields.bucketId &&
+              row.amount === fields.amount &&
+              row.objective === fields.objective,
+          );
+          if (check(outcome) === 'repeat') return;
+        }
         await insertGoal(
           tx,
-          check(createGoal(input, await loadPlaces(tx), uuidv7())),
+          check(
+            createGoal(input, await loadPlaces(tx), id, await newVersion(tx)),
+          ),
         );
       }),
 
     updateGoal: (id, body) =>
       inTransaction(async (tx) => {
-        const goal = check(updateGoal(id, body, await loadGoal(tx, id)));
-        await tx.run(
-          'UPDATE goals SET goal_amount = ?, goal_objective = ?, updated_at = ? WHERE id = ?',
-          [goal.amount, goal.objective, now(), goal.id],
+        const stored = await loadGoal(tx, id);
+        const goal = await checkFresh(updateGoal(id, body, stored), async () =>
+          goalView(stored!),
+        );
+        await save(
+          tx,
+          'goals',
+          goal.id,
+          ['goal_amount', 'goal_objective'],
+          [goal.amount, goal.objective],
         );
       }),
 
@@ -544,25 +778,52 @@ export async function openLocalStore(
 
     createRecurring: (body) =>
       inTransaction(async (tx) => {
+        const id = idFor(body);
+        if (body.id != null) {
+          const input = check(recurringInput(body));
+          // The name as written: the service keeps it so.
+          const outcome = repeated(
+            await loadRecurring(tx, id),
+            (row) =>
+              row.name === input.name &&
+              sameSide(input.fromAccountId, input.fromBucketId, row.from) &&
+              sameSide(input.toAccountId, input.toBucketId, row.to) &&
+              row.amount === input.amount &&
+              row.category === input.category &&
+              row.frequency === input.frequency &&
+              row.day === input.day &&
+              row.startsOn === input.startsOn &&
+              row.endsOn === input.endsOn &&
+              row.mode === input.mode,
+          );
+          if (check(outcome) === 'repeat') return;
+        }
         await insertRecurring(
           tx,
-          check(createRecurring(body, await loadPlaces(tx), uuidv7())),
+          check(
+            createRecurring(
+              body,
+              await loadPlaces(tx),
+              id,
+              await newVersion(tx),
+            ),
+          ),
         );
       }),
 
     updateRecurring: (id, body) =>
       inTransaction(async (tx) => {
+        const stored = await loadRecurring(tx, id);
+        const updated = updateRecurring(
+          id,
+          body,
+          stored,
+          await loadPlaces(tx),
+          today(),
+        );
         await saveRecurring(
           tx,
-          check(
-            updateRecurring(
-              id,
-              body,
-              await loadRecurring(tx, id),
-              await loadPlaces(tx),
-              today(),
-            ),
-          ),
+          await checkFresh(updated, async () => recurringView(stored!)),
         );
       }),
 
@@ -586,24 +847,32 @@ export async function openLocalStore(
 
     confirmOccurrence: (id, body = {}) =>
       inTransaction(async (tx) => {
-        await writeRecorded(
-          tx,
-          check(
-            confirm(
-              id,
-              body,
-              await loadRecurring(tx, id),
-              await loadPlaces(tx),
-              today(),
-              uuidv7(),
-            ),
+        const recorded = check(
+          confirm(
+            id,
+            body,
+            await loadRecurring(tx, id),
+            await handled(tx, id, body.occurrenceOn),
+            await loadPlaces(tx),
+            today(),
+            uuidv7(),
           ),
         );
+        if (recorded) await writeRecorded(tx, recorded);
       }),
 
-    skipOccurrence: (id) =>
+    skipOccurrence: (id, body = {}) =>
       inTransaction(async (tx) => {
-        const skipped = check(skip(id, await loadRecurring(tx, id), today()));
+        const skipped = check(
+          skip(
+            id,
+            body,
+            await loadRecurring(tx, id),
+            await handled(tx, id, body.occurrenceOn),
+            today(),
+          ),
+        );
+        if (!skipped) return;
         const at = now();
         await tx.run(
           'INSERT INTO recurring_skips (id, recurring_id, occurrence_on, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',

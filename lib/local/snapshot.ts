@@ -21,6 +21,9 @@ import type {
  * its movements. So each account and bucket gets one adjustment for the part
  * of its balance the movements do not explain.
  *
+ * Accounts, buckets, goals and recurrings keep the server's version, so an
+ * edit made on the copy can say which version it is based on.
+ *
  * meta keeps whose data the copy holds (the server's user id) and when it
  * was pulled: a copy is shown only to the user it was pulled for.
  */
@@ -176,6 +179,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
     name: text(item, 'name'),
     type: text(item, 'type'),
     current_amount: cents(item, 'currentAmount'),
+    version: whole(item, 'version'),
     ...stamps,
   }));
   const buckets = items(value, 'buckets').map((item) => ({
@@ -184,6 +188,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
     name: text(item, 'name'),
     current_amount: cents(item, 'currentAmount'),
     archived: flag(item, 'archived'),
+    version: whole(item, 'version'),
     ...stamps,
   }));
   const transactions = items(value, 'transactions').map((item) => {
@@ -212,6 +217,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       bucket_id: text(item, 'bucketId'),
       goal_amount: cents(item, 'goalAmount'),
       goal_objective: textOrNull(item, 'goalObjective'),
+      version: whole(item, 'version'),
       ...stamps,
     })),
     recurring: items(value, 'recurring').map((item) => ({
@@ -226,6 +232,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       ends_on: textOrNull(item, 'endsOn'),
       mode: text(item, 'mode'),
       next_on: textOrNull(item, 'nextOn'),
+      version: whole(item, 'version'),
       ...stamps,
     })),
     // The server's skips have no id of their own here.

@@ -16,8 +16,8 @@
  *   current_amount always equals the sum of (amount - previous_amount) over
  *   its adjustments plus its transactions.
  * - One person per device and one writer at a time, so the service's users
- *   table, user_id columns and optimistic-locking version columns have no
- *   counterpart here.
+ *   table and user_id columns have no counterpart here. Its version columns
+ *   arrive in SCHEMA_V2, for a server copy.
  */
 
 // The data format's version, kept in meta beside the device id.
