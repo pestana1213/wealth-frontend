@@ -198,7 +198,7 @@ describe('useWealth on this device', () => {
     act(() => root.unmount());
   });
 
-  it('neverSyncsAndIsNeverReadOnly', async () => {
+  it('neverSyncs', async () => {
     vi.mocked(isNative).mockReturnValue(true);
     const root = await mount();
     await act(async () => {
@@ -210,7 +210,6 @@ describe('useWealth on this device', () => {
     expect(store.sync).not.toHaveBeenCalled();
     expect(store.outbox).not.toHaveBeenCalled();
     expect(w.sync).toEqual({ state: 'online' });
-    expect(w.readOnly).toBe(false);
     act(() => root.unmount());
   });
 

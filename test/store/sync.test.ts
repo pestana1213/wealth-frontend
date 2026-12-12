@@ -9,8 +9,8 @@ import type { Snapshot } from '@/lib/local/snapshot';
 import { queue, refused, waiting } from '@/lib/store/outbox';
 import { openServerStore, type ServerStore } from '@/lib/store/server';
 
-// The sender's tests. lib/store/explicit-stub.ts stands in for the local
-// slice's makeExplicit, so entries carry only the ids the tests give them.
+// The sender's tests. Entries are queued directly, with the ids the tests
+// give them.
 
 const MAIN = '00000000-0000-4000-8000-000000000001';
 const snapshotWith = (amount: string): Snapshot => ({
@@ -245,4 +245,23 @@ it('sendsAChangeOnItsOwnWithoutBeingAsked', async () => {
   await store.sync();
   expect(writes()).toEqual([`/accounts/${MAIN}`]);
   expect(await store.outbox()).toEqual({ waiting: 0, refused: 0 });
+});
+
+it('dropsTheOutboxWithTheCopy', async () => {
+  await store.pull('u1');
+  await queue(db, 'archiveBucket', ['B']);
+  await store.clear();
+  expect(await store.outbox()).toEqual({ waiting: 0, refused: 0 });
+});
+
+it('neverSendsAnotherUsersChanges', async () => {
+  await store.pull('u1');
+  await queue(db, 'archiveBucket', ['B']);
+  await store.pull('u2');
+  expect(await store.sync()).toEqual({
+    waiting: 0,
+    refused: 0,
+    offline: false,
+  });
+  expect(writes()).toEqual([]);
 });

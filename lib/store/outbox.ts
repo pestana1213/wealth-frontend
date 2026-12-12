@@ -1,6 +1,6 @@
 import type { Db } from '@/lib/local/db';
 import { uuidv7 } from '@/lib/local/schema';
-import type { WriteCall } from '@/lib/store/explicit-stub';
+import type { WriteCall } from '@/lib/local/explicit';
 
 // A change made in server mode that the server has not accepted yet: a
 // WealthStore write call with its arguments, already made explicit.
@@ -104,3 +104,6 @@ export async function counts(
   );
   return row;
 }
+
+// Forgets every entry, waiting or refused: the copy they were made on is gone.
+export const dropOutbox = (tx: Db) => tx.run('DELETE FROM outbox');

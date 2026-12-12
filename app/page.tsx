@@ -423,7 +423,6 @@ export default function Page() {
               type="button"
               className="dock-plus"
               aria-label={t().shell.recordOrCreate}
-              disabled={w.readOnly}
               onClick={() => open({ kind: 'quick' })}
             >
               <Plus />

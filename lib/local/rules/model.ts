@@ -81,18 +81,6 @@ export type Adjustment = {
 
 export type RefusalKey = keyof Messages['errors']['refused'];
 
-// Refusals of the fields F2 sends that the catalog may not word yet. Until it
-// does, the person reads the status's general message.
-export type NewRefusalKey =
-  | 'version'
-  | 'clientIdTaken'
-  | 'notAnOccurrence'
-  | 'occurrenceNotDue'
-  | 'occurrenceHandled'
-  | 'occurrenceOutOfOrder'
-  | 'occurrenceSkipped'
-  | 'occurrenceRecorded';
-
 // A change wealth-service would refuse, with the status it would answer and
 // why, as a key of the errors.refused catalog. `stale`: an edit based on a
 // version the record has moved past, which the server answers with the
@@ -100,7 +88,7 @@ export type NewRefusalKey =
 export class Refusal {
   constructor(
     readonly status: 400 | 404 | 409,
-    readonly key: RefusalKey | NewRefusalKey | 'stale',
+    readonly key: RefusalKey | 'stale',
   ) {}
 }
 

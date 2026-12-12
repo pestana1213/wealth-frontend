@@ -106,6 +106,16 @@ export const pt: Messages = {
         'Este recorrente é automático: não se confirma nem se salta.',
       recurringFinished: 'Este recorrente já terminou.',
       recurringNotDue: 'A próxima ocorrência ainda não chegou.',
+      version: 'Essa referência de versão não é válida.',
+      clientIdTaken: 'Este identificador já pertence a outro registo.',
+      notAnOccurrence: 'Essa data não é uma ocorrência deste recorrente.',
+      occurrenceNotDue: 'Essa ocorrência ainda não chegou.',
+      occurrenceHandled: 'Essa ocorrência já foi tratada.',
+      occurrenceOutOfOrder: 'Trata primeiro a ocorrência pendente mais antiga.',
+      occurrenceSkipped:
+        'Essa ocorrência foi saltada, por isso já não pode ser confirmada.',
+      occurrenceRecorded:
+        'Essa ocorrência foi registada, por isso já não pode ser saltada.',
     },
   },
   notices: {

@@ -9,10 +9,15 @@ import {
   type Snapshot,
 } from '@/lib/local/snapshot';
 import { openLocalStore } from '@/lib/local/store';
-import { makeExplicit, type WriteCall } from '@/lib/store/explicit-stub';
+import {
+  makeExplicit,
+  WRITE_CALLS,
+  type WriteCall,
+} from '@/lib/local/explicit';
 import { createHttpStore } from '@/lib/store/http';
 import {
   counts,
+  dropOutbox,
   queue,
   refuse,
   remove,
@@ -35,32 +40,13 @@ export type ServerStore = WealthStore & {
   // (Unreachable when there is no answer), leaving the copy as it was.
   pull(userId: string): Promise<void>;
   copy(): Promise<CopyState>;
-  // Empties the copy, as when its user signs out.
+  // Empties the copy and the outbox, as when its user signs out.
   clear(): Promise<void>;
   // Sends what waits in the outbox, then pulls once nothing waits. Rejects
   // with SignedOut when the session is gone; the entries stay.
   sync(): Promise<SyncResult>;
   outbox(): Promise<{ waiting: number; refused: number }>;
 };
-
-const WRITES: readonly WriteCall[] = [
-  'createTransaction',
-  'reverseTransaction',
-  'createAccount',
-  'updateAccount',
-  'createValuation',
-  'createBucket',
-  'updateBucket',
-  'archiveBucket',
-  'createGoal',
-  'updateGoal',
-  'deleteGoal',
-  'createRecurring',
-  'updateRecurring',
-  'deleteRecurring',
-  'confirmOccurrence',
-  'skipOccurrence',
-];
 
 const UPDATES = new Set<WriteCall>([
   'updateAccount',
@@ -144,6 +130,9 @@ export async function openServerStore(
     const pulled = pulling.then(async () => {
       const snapshot = await sendAs<Snapshot>('/v1/snapshot');
       await db.transaction(async (tx) => {
+        // Another user's changes are never sent under this one's session.
+        const before = await copyState(tx);
+        if (before && before.userId !== userId) await dropOutbox(tx);
         await importSnapshot(tx, snapshot, userId, new Date().toISOString());
         await rebase(tx);
       });
@@ -193,16 +182,16 @@ export async function openServerStore(
     return true;
   }
 
+  // Sends the waiting entries oldest first. False when the server stopped
+  // answering, which leaves the rest waiting.
+  async function deliverAll(): Promise<boolean> {
+    const [next] = await waiting(db);
+    if (!next) return true;
+    return (await deliver(next)) && deliverAll();
+  }
+
   async function round(): Promise<SyncResult> {
-    let offline = false;
-    for (;;) {
-      const [next] = await waiting(db);
-      if (!next) break;
-      if (!(await deliver(next))) {
-        offline = true;
-        break;
-      }
-    }
+    let offline = !(await deliverAll());
     const state = await copyState(db);
     if (!offline && state) {
       try {
@@ -250,7 +239,7 @@ export async function openServerStore(
       return result;
     };
   const writes = Object.fromEntries(
-    WRITES.map((call) => [call, write(call)]),
+    WRITE_CALLS.map((call) => [call, write(call)]),
   ) as unknown as Pick<WealthStore, WriteCall>;
 
   return {
@@ -270,7 +259,11 @@ export async function openServerStore(
     ...writes,
     pull,
     copy: () => copyState(db),
-    clear: () => clearCopy(db),
+    clear: () =>
+      db.transaction(async (tx) => {
+        await clearCopy(tx);
+        await dropOutbox(tx);
+      }),
     sync,
     outbox: () => counts(db),
   };

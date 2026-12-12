@@ -131,16 +131,6 @@ export type Sync =
   | { state: 'online'; waiting?: number }
   | { state: 'offline'; syncedAt: string; waiting?: number };
 
-// What the store slice adds to ServerStore for F2. A round sends the outbox
-// and, when the server answers, pulls. Replaced by ServerStore's own type on
-// merge.
-type Syncing = {
-  sync(): Promise<{ waiting: number; refused: number; offline: boolean }>;
-  outbox(): Promise<{ waiting: number; refused: number }>;
-};
-const syncing = (store: ServerStore | undefined) =>
-  store && 'sync' in store ? (store as ServerStore & Syncing) : undefined;
-
 // How often an offline app asks the server again.
 const RETRY_MS = 10_000;
 
@@ -151,11 +141,8 @@ export function useWealth() {
   // Server mode: the store over the server's copy, and the user it is
   // pulled for.
   const server = useRef<ServerStore | undefined>(undefined);
-  // Whether that store keeps changes in an outbox while the server is away.
-  const [queues, setQueues] = useState(false);
   function takeServer(store: ServerStore) {
     server.current = store;
-    setQueues(Boolean(syncing(store)));
     return store;
   }
   const user = useRef('');
@@ -357,10 +344,9 @@ export function useWealth() {
     if (store) {
       const pulledFor = user.current;
       try {
-        const outbox = syncing(store);
-        const copy = outbox && (await store.copy());
-        if (outbox && copy?.userId === pulledFor) {
-          const { offline, waiting } = await outbox.sync();
+        const copy = await store.copy();
+        if (copy?.userId === pulledFor) {
+          const { offline, waiting } = await store.sync();
           if (user.current !== pulledFor) return;
           setSync(
             offline
@@ -387,10 +373,10 @@ export function useWealth() {
   // shows at once, and the round the store started is followed meanwhile, so
   // a server that never answers holds nothing up.
   async function changed() {
-    const outbox = syncing(server.current);
-    if (!outbox) return refresh();
+    const store = server.current;
+    if (!store) return refresh();
     await show();
-    const { waiting } = await outbox.outbox();
+    const { waiting } = await store.outbox();
     setSync((current) => ({ ...current, waiting }));
     void refresh().catch(() => undefined);
   }
@@ -496,7 +482,7 @@ export function useWealth() {
     // A chance the server answers again: the network is back, or the person
     // is. What waits in the outbox goes then.
     const again = () => {
-      if (!current || !user.current || !syncing(server.current)) return;
+      if (!current || !user.current || !server.current) return;
       void refreshRef.current().catch(() => undefined);
     };
     const visible = () => {
@@ -695,9 +681,6 @@ export function useWealth() {
   return {
     mode,
     sync,
-    // Offline in server mode with no outbox to keep changes: nothing may be
-    // changed. Offline is only ever set over a copy of this user's.
-    readOnly: offline && !queues,
     elsewhere,
     me,
     restoring,

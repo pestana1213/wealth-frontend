@@ -256,7 +256,6 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                 type="button"
                 className="tx"
                 data-type={first.type.toLowerCase()}
-                disabled={w.readOnly}
                 onClick={() => open({ kind: 'due', id })}
               >
                 <DateTile date={first.dueOn} effect={effect} />
@@ -277,7 +276,7 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                 <button
                   type="button"
                   className="btn ghost compact"
-                  disabled={w.readOnly || w.busy}
+                  disabled={w.busy}
                   onClick={() => void act(id, 'skip')}
                 >
                   {working === `skip:${id}`
@@ -287,7 +286,7 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                 <button
                   type="button"
                   className="btn primary compact"
-                  disabled={w.readOnly || w.busy}
+                  disabled={w.busy}
                   onClick={() => void act(id, 'confirm')}
                 >
                   {working === `confirm:${id}`
@@ -331,12 +330,7 @@ export function UpcomingRail({
     )
       return null;
     return (
-      <button
-        type="button"
-        className="card nudge subtle"
-        disabled={w.readOnly}
-        onClick={create}
-      >
+      <button type="button" className="card nudge subtle" onClick={create}>
         <span className="nudge-icon">
           <Repeat />
         </span>
@@ -383,12 +377,7 @@ export function UpcomingRail({
             </span>
           </button>
         ))}
-        <button
-          type="button"
-          className="upcoming-card add"
-          disabled={w.readOnly}
-          onClick={create}
-        >
+        <button type="button" className="upcoming-card add" onClick={create}>
           <Plus />
           {t().common.newRecurring}
         </button>
@@ -512,7 +501,7 @@ export function RecurringList({ w, open }: { w: Wealth; open: Open }) {
           <button
             type="button"
             className="btn primary"
-            disabled={w.readOnly || !w.data.accounts.length}
+            disabled={!w.data.accounts.length}
             onClick={create}
           >
             <Plus /> {t().common.createRecurring}
