@@ -45,7 +45,7 @@ export const isApiError = (
   error instanceof ApiError &&
   (status === undefined || error.status === status);
 
-async function problemOf(response: Response): Promise<Problem> {
+export async function problemOf(response: Response): Promise<Problem> {
   try {
     const text = await response.text();
     const body = text ? (JSON.parse(text) as unknown) : {};

@@ -25,7 +25,7 @@ async function tokenFrom(realm: string, form: Record<string, string>) {
 
 // A Keycloak user made for one test, signed in through wealth-dev and
 // registered with the service, and a way to remove it after.
-async function freshUser() {
+export async function freshUser() {
   const admin = await tokenFrom('master', {
     grant_type: 'password',
     client_id: 'admin-cli',
