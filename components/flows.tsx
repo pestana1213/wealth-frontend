@@ -7,6 +7,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   CalendarClock,
+  Check,
   Download,
   Landmark,
   LogOut,
@@ -92,11 +93,15 @@ import {
   missing,
   outline,
   OUTSIDE,
+  parseSide,
   presetDraft,
   toMovement,
   type Draft,
+  type Effect,
   type Preset,
 } from '@/lib/movement';
+import { useKeyboardInset } from '@/lib/keyboard';
+import { recentSides, rememberSides } from '@/lib/recent';
 import { OVERFLOW, placeColor, purposeColor } from '@/lib/palette';
 import {
   blankSchedule,
@@ -294,9 +299,51 @@ const bucketChips = (w: Wealth): ChipOption[] =>
     color: purposeColor(index),
   }));
 
-function Footer({ children }: { children: ReactNode }) {
-  return <div className="sheet-foot">{children}</div>;
+// The save button's place. Once saved, it says what was done instead, for a
+// moment, and the sheet closes. It stays above the on-screen keyboard.
+function Footer({
+  children,
+  saved = '',
+}: {
+  children: ReactNode;
+  saved?: string;
+}) {
+  useKeyboardInset();
+  return (
+    <div className="sheet-foot">
+      {saved ? (
+        <output className="saved">
+          <Check aria-hidden="true" />
+          {saved}
+        </output>
+      ) : (
+        children
+      )}
+    </div>
+  );
 }
+
+// Long enough to read a short sentence, short enough not to wait for.
+const SAVED_MS = 900;
+
+// What a sheet says once saved; setting it closes the sheet a moment later.
+function useSaved(close: () => void) {
+  const [saved, setSaved] = useState('');
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => closeRef.current(), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
+  return [saved, setSaved] as const;
+}
+
+// "Expense of €10.00 recorded".
+export const recordedText = (effect: Effect, amount: string) =>
+  t().saved.recorded(t().effects[effect], money(amount));
 
 /* ================================================================== Quick add */
 export function QuickAdd({ w, open }: FlowProps) {
@@ -356,67 +403,110 @@ export function QuickAdd({ w, open }: FlowProps) {
 
 /* ================================================================== Movement */
 // One side of a movement: outside the app, an account, or one of its buckets,
-// listed under the account they belong to.
+// listed under the account they belong to. The sides used last come first.
+// Once chosen, the list folds down to the choice, so the form stays short.
 function SidePicker({
   w,
+  end,
   label,
   outside,
   value,
   exclude,
+  amount = '',
+  error = '',
   onChange,
 }: {
   w: Wealth;
+  end: 'from' | 'to';
   label: string;
   outside: string;
   value: string;
   exclude: string;
+  // Buckets holding less than this are marked, on the "from" side.
+  amount?: string;
+  error?: string;
   onChange: (key: string) => void;
 }) {
-  const chip = (option: ChipOption) =>
-    option.id === exclude ? null : (
-      <Chip
-        key={option.id}
-        option={option}
-        pressed={value === option.id}
-        onPick={onChange}
-      />
+  const [editing, setEditing] = useState(false);
+  const options = new Map<string, ChipOption>();
+  options.set(OUTSIDE, {
+    id: OUTSIDE,
+    label: t().common.outside,
+    sub: outside,
+    color: OVERFLOW,
+    hatched: true,
+  });
+  w.data.accounts.forEach((account, index) => {
+    options.set(accountSide(account.id), {
+      id: accountSide(account.id),
+      label: account.name,
+      sub: money(account.currentAmount),
+      color: placeColor(index),
+    });
+    for (const bucket of account.buckets)
+      options.set(bucketSide(bucket.id), {
+        id: bucketSide(bucket.id),
+        label: bucket.name,
+        sub: money(bucket.currentAmount),
+        color: bucketColor(w, bucket.id),
+        short: Boolean(amount) && Number(amount) > Number(bucket.currentAmount),
+      });
+  });
+  // Read once: the order should not shift while the person is choosing.
+  const [recent] = useState(() => recentSides(end, new Set(options.keys())));
+  const pick = (key: string) => {
+    setEditing(false);
+    onChange(key);
+  };
+  const chip = (key: string) => {
+    const option = options.get(key);
+    return !option || key === exclude ? null : (
+      <Chip key={key} option={option} pressed={value === key} onPick={pick} />
     );
+  };
+  const chosen = value && value !== exclude ? options.get(value) : undefined;
+  const folded = Boolean(chosen) && !editing;
+  const shown = recent.filter((key) => key !== exclude);
   return (
     <fieldset className="field side-picker">
       <legend className="field-label">{label}</legend>
-      <div className="chips">
-        {chip({
-          id: OUTSIDE,
-          label: t().common.outside,
-          sub: outside,
-          color: OVERFLOW,
-          hatched: true,
-        })}
-      </div>
-      {w.data.accounts.map((account, index) => (
-        <div className="side-group" key={account.id}>
-          <div className="chips">
-            {chip({
-              id: accountSide(account.id),
-              label: account.name,
-              sub: money(account.currentAmount),
-              color: placeColor(index),
-            })}
-          </div>
-          {account.buckets.length > 0 && (
-            <div className="chips side-buckets">
-              {account.buckets.map((bucket) =>
-                chip({
-                  id: bucketSide(bucket.id),
-                  label: bucket.name,
-                  sub: money(bucket.currentAmount),
-                  color: bucketColor(w, bucket.id),
-                }),
-              )}
+      {folded ? (
+        <div className="side-chosen">
+          {chip(value)}
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => setEditing(true)}
+          >
+            {t().movementForm.change}
+          </button>
+        </div>
+      ) : (
+        <>
+          {shown.length > 0 && (
+            <div className="side-recent">
+              <span>{t().movementForm.recent}</span>
+              <div className="chips">{shown.map(chip)}</div>
             </div>
           )}
-        </div>
-      ))}
+          <div className="chips">{chip(OUTSIDE)}</div>
+          {w.data.accounts.map((account) => (
+            <div className="side-group" key={account.id}>
+              <div className="chips">{chip(accountSide(account.id))}</div>
+              {account.buckets.length > 0 && (
+                <div className="chips side-buckets">
+                  {account.buckets.map((bucket) => chip(bucketSide(bucket.id)))}
+                </div>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {error && (
+        <p className="field-hint out" role="alert">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -469,10 +559,27 @@ export function MovementFlow({
   const needsAccount =
     !places.accounts.length ||
     (preset === 'TRANSFER' && places.accounts.length < 2);
+  const [saved, setSaved] = useSaved(close);
+  // A bucket cannot go below zero: say so under "from", with what to do.
+  const fromSide = parseSide(draft.from);
+  const fromBucket =
+    fromSide?.kind === 'bucket'
+      ? places.buckets.find((item) => item.id === fromSide.id)
+      : undefined;
+  const short =
+    !repeating &&
+    fromBucket &&
+    full.amount &&
+    Number(full.amount) > Number(fromBucket.currentAmount)
+      ? t().movement.bucketShort(
+          fromBucket.name,
+          money(fromBucket.currentAmount),
+        )
+      : '';
 
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (todo || blocked) return;
+    if (todo || blocked || saved) return;
     const ok = repeating
       ? await w.createRecurring(
           recurringBody(
@@ -485,7 +592,11 @@ export function MovementFlow({
           ),
         )
       : await w.record(toMovement(full), redo?.id);
-    if (ok) close();
+    if (!ok) return;
+    rememberSides(full.from, full.to);
+    if (repeating) setSaved(t().saved.recurring(name.trim()));
+    else if (effect) setSaved(recordedText(effect, full.amount));
+    else close();
   }
 
   if (blocked)
@@ -523,20 +634,29 @@ export function MovementFlow({
           t().movementForm.typeFollows
         )}
       </p>
-      <AmountInput value={raw} onChange={setRaw} focusOnMount={!start.amount} />
+      <AmountInput
+        hero
+        value={raw}
+        onChange={setRaw}
+        focusOnMount={!start.amount}
+      />
 
       <SidePicker
         w={w}
+        end="from"
         label={t().common.from}
         outside={t().common.newMoney}
         value={draft.from}
         exclude=""
+        amount={repeating ? '' : full.amount}
+        error={short}
         onChange={(from) =>
           patch({ from, to: draft.to === from ? '' : draft.to })
         }
       />
       <SidePicker
         w={w}
+        end="to"
         label={t().common.to}
         outside={t().common.spent}
         value={draft.to}
@@ -655,7 +775,7 @@ export function MovementFlow({
           : sentence}
       </p>
       {w.error && <Alert>{w.error}</Alert>}
-      <Footer>
+      <Footer saved={saved}>
         <button
           type="submit"
           className="btn primary wide"
@@ -676,9 +796,12 @@ export function NewAccount({ w, close }: FlowProps) {
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('SAVINGS');
   const [raw, setRaw] = useState('');
+  const [saved, setSaved] = useSaved(close);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await w.createAccount(name.trim(), type, parseAmount(raw))) close();
+    if (saved) return;
+    if (await w.createAccount(name.trim(), type, parseAmount(raw)))
+      setSaved(t().saved.account(name.trim()));
   }
   return (
     <form className="flow" onSubmit={submit}>
@@ -719,7 +842,7 @@ export function NewAccount({ w, close }: FlowProps) {
       />
       <p className="field-hint">{t().newAccount.alreadyYours}</p>
       {w.error && <Alert>{w.error}</Alert>}
-      <Footer>
+      <Footer saved={saved}>
         <button
           type="submit"
           className="btn primary wide"
@@ -754,16 +877,17 @@ export function NewBucket({
   // Claiming more than is free is allowed: the account then shows a warning.
   const over = Number(amount) - Math.max(0, free);
   const taken = new Set(w.buckets.map((item) => item.name));
+  const [saved, setSaved] = useSaved(close);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!accountId) return;
+    if (!accountId || saved) return;
     const ok = await w.createBucket(
       accountId,
       name.trim(),
       amount,
       goal ? { amount: parseAmount(goalRaw), date } : undefined,
     );
-    if (ok) close();
+    if (ok) setSaved(t().saved.bucket(name.trim()));
   }
   if (!accounts.length)
     return (
@@ -876,7 +1000,7 @@ export function NewBucket({
         </div>
       )}
       {w.error && <Alert>{w.error}</Alert>}
-      <Footer>
+      <Footer saved={saved}>
         <button
           type="submit"
           className="btn primary wide"
@@ -907,9 +1031,12 @@ export function NewGoal({
   const [bucket, setBucket] = useState(bucketId);
   const [raw, setRaw] = useState('');
   const [date, setDate] = useState('');
+  const [saved, setSaved] = useSaved(close);
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (await w.createGoal(bucket, parseAmount(raw), date)) close();
+    if (saved) return;
+    if (await w.createGoal(bucket, parseAmount(raw), date))
+      setSaved(t().saved.goal(money(parseAmount(raw))));
   }
   return (
     <form className="flow" onSubmit={submit}>
@@ -922,6 +1049,7 @@ export function NewGoal({
         />
       )}
       <AmountInput
+        hero
         label={t().common.wantToSave}
         value={raw}
         onChange={setRaw}
@@ -938,7 +1066,7 @@ export function NewGoal({
       </Field>
       <p className="field-hint">{t().newGoal.hint}</p>
       {w.error && <Alert>{w.error}</Alert>}
-      <Footer>
+      <Footer saved={saved}>
         <button
           type="submit"
           className="btn primary wide"
@@ -2005,6 +2133,7 @@ export function RecurringSheet({
         <AmountInput label={t().common.amount} value={raw} onChange={setRaw} />
         <SidePicker
           w={w}
+          end="from"
           label={t().common.from}
           outside={t().common.newMoney}
           value={from}
@@ -2016,6 +2145,7 @@ export function RecurringSheet({
         />
         <SidePicker
           w={w}
+          end="to"
           label={t().common.to}
           outside={t().common.spent}
           value={to}

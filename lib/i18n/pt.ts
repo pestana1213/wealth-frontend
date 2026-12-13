@@ -194,6 +194,8 @@ export const pt: Messages = {
     missingPlace: 'Escolhe uma conta ou finalidade',
     sameSides: 'A origem e o destino são iguais',
     onlyHas: (name, amount) => `${name} só tem ${amount}`,
+    bucketShort: (name, amount) =>
+      `${name} só tem ${amount}. Baixa o valor ou tira-o de outro sítio.`,
     outside: 'fora',
     theAmount: 'O montante',
     pickSides: 'Escolhe de onde sai e para onde vai o dinheiro.',
@@ -544,6 +546,8 @@ export const pt: Messages = {
     recurring: 'Recorrente',
   },
   movementForm: {
+    recent: 'Recentes',
+    change: 'Alterar',
     typeFollows: 'O tipo segue a origem e o destino',
     whatHappens: 'O que vai acontecer',
     repeat: 'Repetir',
@@ -805,7 +809,18 @@ export const pt: Messages = {
     searchLabel: 'Pesquisar movimentos',
     search: 'Pesquisar',
     filter: 'Filtrar por tipo',
-    noMatch: 'Nenhum movimento corresponde à pesquisa.',
+    incomeIn: (month) => `Entradas em ${month}`,
+    expensesIn: (month) => `Saídas em ${month}`,
+    transfersIn: (month) => `Transferências em ${month}`,
+    monthPartial: (month) =>
+      `Conta os movimentos de ${month} carregados até agora. Os mais antigos carregam ao deslizar.`,
+    dayNet: (amount) => `Saldo do dia ${amount}`,
+    noMatchFor: (query) => `Nada corresponde a “${query}”`,
+    noMatchType: 'Não há movimentos deste tipo',
+    noMatchText:
+      'A pesquisa procura nas descrições, categorias, contas e finalidades.',
+    clearSearch: 'Limpar pesquisa',
+    showMore: 'Mostrar mais',
     loadingMore: 'A carregar mais movimentos…',
     emptyTitle: 'Ainda não há movimentos',
     emptyText:
@@ -818,6 +833,7 @@ export const pt: Messages = {
     allocated: 'Alocado',
     overAllocated: 'Alocado a mais',
     unallocated: 'Por alocar',
+    more: (count) => `Mais ${count}`,
     accountShort: (amount) =>
       `As finalidades desta conta somam mais ${amount} do que o saldo. Retira de uma finalidade ou regista o dinheiro em falta.`,
   },
@@ -914,5 +930,12 @@ export const pt: Messages = {
     confirm: (name, amount) => `Confirmar «${name}» por ${amount}`,
     skip: (name) => `Saltar «${name}»`,
     unknown: '…',
+  },
+  saved: {
+    recorded: (what, amount) => `${what} de ${amount} registada`,
+    recurring: (name) => `Recorrente «${name}» criado`,
+    account: (name) => `Conta «${name}» criada`,
+    bucket: (name) => `Finalidade «${name}» criada`,
+    goal: (amount) => `Objetivo de ${amount} definido`,
   },
 };

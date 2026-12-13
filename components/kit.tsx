@@ -1,12 +1,32 @@
 'use client';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { X } from 'lucide-react';
-import { amountForInput, moneyParts } from '@/lib/format';
+import {
+  amountForInput,
+  amountSymbol,
+  caretFor,
+  moneyParts,
+  typedAmount,
+} from '@/lib/format';
 import { languages, t, useLanguage } from '@/lib/i18n';
+import {
+  dragOffset,
+  flickVelocity,
+  sheetRelease,
+  type DragSample,
+} from '@/lib/motion';
 
 /* ------------------------------------------------------------------ Sheet
    A bottom sheet on a native <dialog>: the browser gives focus trapping, the
-   top layer and Escape for free. Drag the grip down (or tap outside) to close. */
+   top layer and Escape for free. Drag the grip or the header down (or tap
+   outside) to close: the sheet follows the finger and, on release, closes
+   past a distance or on a flick, or springs back. */
 export function Sheet({
   open,
   onClose,
@@ -25,7 +45,12 @@ export function Sheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ y: number; dy: number } | null>(null);
+  const drag = useRef<{
+    y: number;
+    dy: number;
+    height: number;
+    samples: DragSample[];
+  } | null>(null);
   const titleId = useId();
   const close = () => {
     if (!locked) onClose();
@@ -40,6 +65,9 @@ export function Sheet({
     if (!dialog) return;
     if (open) {
       delete dialog.dataset.closing;
+      // Reopened mid-close after a drag: start from rest, not where it was let go.
+      if (panel.current) panel.current.style.transform = '';
+      dialog.style.removeProperty('--drag');
       if (!dialog.open) dialog.showModal();
       return;
     }
@@ -49,6 +77,7 @@ export function Sheet({
       dialog.close();
       delete dialog.dataset.closing;
       if (panel.current) panel.current.style.transform = '';
+      dialog.style.removeProperty('--drag');
     }, 220);
     return () => clearTimeout(timer);
   }, [open]);
@@ -65,24 +94,46 @@ export function Sheet({
   }, []);
 
   function onPointerDown(event: React.PointerEvent) {
-    if (locked) return;
-    drag.current = { y: event.clientY, dy: 0 };
+    if (locked || event.button !== 0 || !panel.current) return;
+    drag.current = {
+      y: event.clientY,
+      dy: 0,
+      height: panel.current.offsetHeight || 1,
+      samples: [{ y: event.clientY, t: event.timeStamp }],
+    };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
   function onPointerMove(event: React.PointerEvent) {
-    if (!drag.current || !panel.current) return;
-    const dy = Math.max(0, event.clientY - drag.current.y);
-    drag.current.dy = dy;
+    const current = drag.current;
+    if (!current || !panel.current) return;
+    const dy = dragOffset(event.clientY - current.y);
+    current.dy = dy;
+    current.samples.push({ y: event.clientY, t: event.timeStamp });
+    if (current.samples.length > 24) current.samples.shift();
     panel.current.style.transition = 'none';
     panel.current.style.transform = `translateY(${dy}px)`;
+    // The backdrop lightens as the sheet goes, read by ::backdrop in CSS.
+    ref.current?.style.setProperty(
+      '--drag',
+      String(Math.min(1, Math.max(0, dy) / current.height)),
+    );
   }
-  function onPointerUp() {
-    if (!drag.current || !panel.current) return;
-    const { dy } = drag.current;
+  function onPointerUp(event: React.PointerEvent) {
+    const current = drag.current;
+    if (!current || !panel.current) return;
     drag.current = null;
     panel.current.style.transition = '';
-    if (dy > 90) onClose();
-    else panel.current.style.transform = '';
+    const decision = sheetRelease({
+      dy: current.dy,
+      velocity: flickVelocity(current.samples, event.timeStamp),
+      height: current.height,
+    });
+    // Closing carries on from where the finger let go (sheet-out in CSS).
+    if (decision === 'close' && !locked) onClose();
+    else {
+      panel.current.style.transform = '';
+      ref.current?.style.removeProperty('--drag');
+    }
   }
 
   return (
@@ -156,6 +207,8 @@ export type ChipOption = {
   sub?: string;
   color?: string;
   hatched?: boolean;
+  // Holds less than the amount asked for.
+  short?: boolean;
 };
 export function Chip({
   option,
@@ -171,14 +224,11 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       className="chip"
+      data-short={option.short || undefined}
+      style={option.color ? { ['--c' as string]: option.color } : undefined}
       onClick={() => onPick(option.id)}
     >
-      {option.color && (
-        <i
-          className={option.hatched ? 'dot hatched' : 'dot'}
-          style={{ ['--c' as string]: option.color }}
-        />
-      )}
+      {option.color && <i className={option.hatched ? 'dot hatched' : 'dot'} />}
       <span>
         {option.label}
         {option.sub && <small>{option.sub}</small>}
@@ -290,44 +340,69 @@ export function Field({
   );
 }
 
-// A large, keyboard-friendly amount entry. Keeps the raw text; callers parse it.
+// A large, keyboard-friendly amount entry. It groups the digits as they are
+// typed, in the language's way; callers parse the text with parseAmount.
+// `hero`: the amount is what the sheet is about, so it is drawn big and
+// centred.
 export function AmountInput({
   value,
   onChange,
   focusOnMount,
   label = t().common.amount,
   name,
+  hero = false,
 }: {
   value: string;
   onChange: (raw: string) => void;
   focusOnMount?: boolean;
   label?: string;
   name?: string;
+  hero?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
   useEffect(() => {
     if (!focusOnMount) return;
     // After the sheet animation, so the keyboard does not fight it.
     const timer = setTimeout(() => ref.current?.focus(), 260);
     return () => clearTimeout(timer);
   }, [focusOnMount]);
+  // Regrouping rewrites the text: put the caret back among the same digits.
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (caret.current === null || !input) return;
+    if (document.activeElement === input)
+      input.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
+  const { symbol, before } = amountSymbol();
+  const sign = <span aria-hidden="true">{symbol}</span>;
   return (
-    <label className="amount">
+    <label className={hero ? 'amount amount-lead' : 'amount'}>
       <span className="field-label">{label}</span>
       <span className="amount-box">
+        {before && sign}
         <input
           ref={ref}
           name={name}
           inputMode="decimal"
+          enterKeyHint="done"
           autoComplete="off"
           placeholder={amountForInput(0)}
           value={value}
-          onChange={(event) =>
-            onChange(event.target.value.replace(/[^\d.,\s]/g, ''))
-          }
+          onChange={(event) => {
+            const raw = event.target.value;
+            const shown = typedAmount(raw);
+            caret.current = caretFor(
+              raw,
+              event.target.selectionStart ?? raw.length,
+              shown,
+            );
+            onChange(shown);
+          }}
           style={{ ['--len' as string]: Math.max(4, value.length || 4) }}
         />
-        <span aria-hidden="true">€</span>
+        {!before && sign}
       </span>
     </label>
   );
@@ -349,19 +424,25 @@ export function Ring({
   const length = 2 * Math.PI * r;
   const share = Math.max(0, Math.min(100, value));
   return (
-    <span className="progress-ring" style={{ width: size, height: size }}>
+    <span
+      className="progress-ring"
+      style={{ width: size, height: size, ['--c' as string]: color }}
+    >
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r={r} className="ring-track" />
-        <circle
-          cx="20"
-          cy="20"
-          r={r}
-          className="ring-fill"
-          style={{
-            stroke: color,
-            strokeDasharray: `${(share / 100) * length} ${length}`,
-          }}
-        />
+        {/* A round cap on an empty arc would draw a lone dot. */}
+        {share > 0 && (
+          <circle
+            cx="20"
+            cy="20"
+            r={r}
+            className="ring-fill"
+            style={{
+              stroke: color,
+              strokeDasharray: `${(share / 100) * length} ${length}`,
+            }}
+          />
+        )}
       </svg>
       {children && <span className="progress-ring-label">{children}</span>}
     </span>

@@ -508,7 +508,8 @@ it('saysWhichDeviceRecordedEachMovement', async () => {
     [...host.querySelectorAll('.tx')]
       .find((item) => item.querySelector('b')?.textContent === title)!
       .querySelector('small')!.textContent;
-  expect(row('Here')).toContain(t().history.thisDevice);
+  // This device's own say nothing: it would be on every row.
+  expect(row('Here')).toBe('Everyday');
   expect(row('There')).toContain(t().history.anotherDevice);
   expect(row('By the job')).not.toContain(t().history.thisDevice);
   expect(row('By the job')).not.toContain(t().history.anotherDevice);

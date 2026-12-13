@@ -464,12 +464,13 @@ it('redoesAGoalEdit', async () => {
   await mount();
   await openList();
   await act(async () => button(t().couldntSync.redo)!.click());
+  // The field groups thousands as it shows them; the body still sends 1200.00.
   await vi.waitFor(() =>
     expect(
       document.querySelector<HTMLInputElement>(
         'form input[inputmode="decimal"]',
       )?.value,
-    ).toBe('1200.00'),
+    ).toBe('1,200.00'),
   );
   await act(async () => button(t().common.save)!.click());
   expect(store.redo).toHaveBeenCalledWith('e5');
