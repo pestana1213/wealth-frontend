@@ -3970,9 +3970,10 @@ input[type='date'].input {
 }
 
 /* ---- tab changes: the new screen comes in from the side of the tab picked */
-/* The slide moves the screen past the right edge for a moment; without the
-   clip the WebView widens the page and the fixed dock jumps with it. */
-body {
+/* The slide moves the screen past the right edge for a moment. Without a
+   clip below the root, the WebView widens the page and the fixed dock jumps
+   with it; clip, unlike hidden, keeps the sticky bars sticking. */
+.app {
   overflow-x: clip;
 }
 .tab-view {
