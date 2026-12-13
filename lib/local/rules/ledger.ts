@@ -35,7 +35,7 @@ export type Posting = {
   transaction: TransactionRow;
 };
 
-type Side = { account: string } | { bucket: string } | null;
+export type Side = { account: string } | { bucket: string } | null;
 
 function side(accountId: unknown, bucketId: unknown): Side | Refusal {
   const account = optionalUuid(accountId);
@@ -57,14 +57,9 @@ function leg(side: Side, places: Places): Leg | null | Refusal {
     : new Refusal(400, 'bucketNotFound');
 }
 
-// POST /transactions: the body checked, its sides resolved, then posted.
-export function record(
-  body: MovementBody,
-  places: Places,
-  today: string,
-  id: string,
-): Posting | Refusal {
-  const input = all({
+// A movement's fields, as the request's validation checks them.
+export const movementInput = (body: MovementBody, today: string) =>
+  all({
     from: side(body.fromAccountId, body.fromBucketId),
     to: side(body.toAccountId, body.toBucketId),
     amount: amount(body.transactionAmount, 'positive'),
@@ -72,6 +67,15 @@ export function record(
     occurredAt: pastOrPresent(body.occurredAt, today),
     description: note(body.description),
   });
+
+// POST /transactions: the body checked, its sides resolved, then posted.
+export function record(
+  body: MovementBody,
+  places: Places,
+  today: string,
+  id: string,
+): Posting | Refusal {
+  const input = movementInput(body, today);
   if (input instanceof Refusal) return input;
   const from = leg(input.from, places);
   if (from instanceof Refusal) return from;

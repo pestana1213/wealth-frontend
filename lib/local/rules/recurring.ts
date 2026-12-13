@@ -8,19 +8,23 @@ import {
   optionalAmount,
   optionalDate,
   optionalUuid,
+  optionalVersion,
   pastOrPresent,
   uuid,
 } from '@/lib/local/rules/input';
 import { post, type Posting } from '@/lib/local/rules/ledger';
 import {
   Refusal,
+  stale,
   type Leg,
   type Places,
   type RefusalKey,
+  type Version,
 } from '@/lib/local/rules/model';
 import type {
   Category,
   ConfirmBody,
+  SkipBody,
   DueOccurrence,
   MovementType,
   Recurring,
@@ -36,8 +40,9 @@ import type {
  * 7 = Sunday), or monthly or yearly on a day of the month, clamped to the
  * month's last day; yearly takes its month from startsOn. nextOn is the first
  * occurrence not yet handled, and null once the schedule is past endsOn.
- * Confirm and skip always take the oldest occurrence that is due; confirm
- * posts through the ledger. Dates are yyyy-mm-dd.
+ * Confirm and skip take the oldest occurrence that is due, or the one the body
+ * names, which must be that same one; confirm posts through the ledger. Dates
+ * are yyyy-mm-dd.
  */
 
 export type Schedule = {
@@ -104,6 +109,10 @@ export function occurrenceOnOrAfter(
 const occurrenceAfter = (schedule: Schedule, on: string) =>
   occurrenceOnOrAfter(schedule, addDays(on, 1));
 
+// True for occurrences already handled too, as the service's isOccurrence.
+const isOccurrence = (schedule: Schedule, date: string) =>
+  occurrenceOnOrAfter(schedule, date) === date;
+
 // The occurrences from nextOn through `until`, oldest first.
 export function occurrencesThrough(
   recurring: Schedule & { nextOn: string | null },
@@ -128,6 +137,7 @@ export type RecurringRow = Schedule & {
   category: Category;
   mode: RecurringMode;
   nextOn: string | null;
+  version: Version;
 };
 
 // Which occurrence of which recurring a movement records.
@@ -225,12 +235,9 @@ function sides(
   return { from, to };
 }
 
-// POST /v1/recurring
-export function createRecurring(
-  body: RecurringInput,
-  places: Places,
-  id: string,
-): RecurringRow | Refusal {
+// A new recurring's fields, as the request's validation and the service's
+// first checks take them.
+export function recurringInput(body: RecurringInput) {
   const input = all({
     name: asWritten(body.name),
     fromAccountId: optionalUuid(body.fromAccountId),
@@ -245,6 +252,19 @@ export function createRecurring(
     endsOn: optionalDate(body.endsOn),
     mode: parseMode(body.mode),
   });
+  if (input instanceof Refusal) return input;
+  const repeats = schedule(input);
+  return repeats instanceof Refusal ? repeats : { ...input, ...repeats };
+}
+
+// POST /v1/recurring
+export function createRecurring(
+  body: RecurringInput,
+  places: Places,
+  id: string,
+  version: Version,
+): RecurringRow | Refusal {
+  const input = recurringInput(body);
   if (input instanceof Refusal) return input;
   const ends = sides(
     leg(input.fromAccountId, input.fromBucketId, places),
@@ -262,6 +282,7 @@ export function createRecurring(
     ...repeats,
     mode: input.mode,
     nextOn: occurrenceOnOrAfter(repeats, repeats.startsOn),
+    version,
   };
 }
 
@@ -283,9 +304,9 @@ function side(
 }
 
 // PATCH /v1/recurring/{id}: an omitted field stays, and sides or endsOn sent
-// as null are removed. A schedule change recomputes nextOn from today or
-// nextOn, whichever is later, so occurrences pending before today are
-// dropped.
+// as null are removed. A schedule change recomputes nextOn from asOf (today
+// when absent) or nextOn, whichever is later, so occurrences pending before
+// asOf are dropped.
 export function updateRecurring(
   recurringId: unknown,
   body: RecurringUpdate,
@@ -307,9 +328,12 @@ export function updateRecurring(
     startsOn: patch(body.startsOn, date),
     endsOn: patch(body.endsOn, date),
     mode: patch(body.mode, parseMode),
+    asOf: body.asOf == null ? today : pastOrPresent(body.asOf, today),
+    version: optionalVersion(body.version),
   });
   if (input instanceof Refusal) return input;
   if (!recurring) return new Refusal(404, 'recurringNotFound');
+  if (stale(input.version, recurring.version)) return new Refusal(409, 'stale');
   const ends = sides(
     side(recurring.from, input.fromAccountId, input.fromBucketId, places),
     side(recurring.to, input.toAccountId, input.toBucketId, places),
@@ -338,8 +362,8 @@ export function updateRecurring(
   });
   if (repeats instanceof Refusal) return repeats;
   const from =
-    recurring.nextOn === null || today > recurring.nextOn
-      ? today
+    recurring.nextOn === null || input.asOf > recurring.nextOn
+      ? input.asOf
       : recurring.nextOn;
   return { ...updated, ...repeats, nextOn: occurrenceOnOrAfter(repeats, from) };
 }
@@ -360,17 +384,57 @@ const movedPast = (recurring: RecurringRow, on: string): RecurringRow => ({
   nextOn: occurrenceAfter(recurring, on),
 });
 
-// The occurrence confirm and skip take: always the oldest that is due, and
-// only of a recurring the person confirms (the service's DueOccurrence).
-function oldestDue(
-  recurring: RecurringRow | undefined,
+// The occurrence confirm and skip take when the body names none: the oldest
+// that is due, and only of a recurring the person confirms (the service's
+// DueOccurrence.of).
+export function oldestDue(
+  recurring: RecurringRow,
   today: string,
-): { recurring: RecurringRow; on: string } | Refusal {
-  if (!recurring) return new Refusal(404, 'recurringNotFound');
+): string | Refusal {
   if (recurring.mode !== 'CONFIRM') return new Refusal(409, 'recurringAuto');
   if (recurring.nextOn === null) return new Refusal(409, 'recurringFinished');
   if (recurring.nextOn > today) return new Refusal(409, 'recurringNotDue');
-  return { recurring, on: recurring.nextOn };
+  return recurring.nextOn;
+}
+
+// The occurrence the body names, which must be the oldest pending, since
+// occurrences go in order (DueOccurrence.named). One already handled is the
+// caller's to answer first.
+function named(
+  recurring: RecurringRow,
+  on: string,
+  today: string,
+): string | Refusal {
+  if (recurring.mode !== 'CONFIRM') return new Refusal(409, 'recurringAuto');
+  if (!isOccurrence(recurring, on)) return new Refusal(400, 'notAnOccurrence');
+  if (on > today) return new Refusal(400, 'occurrenceNotDue');
+  if (recurring.nextOn === null || on < recurring.nextOn)
+    return new Refusal(409, 'occurrenceHandled');
+  if (on > recurring.nextOn) return new Refusal(409, 'occurrenceOutOfOrder');
+  return on;
+}
+
+// How the occurrence a body names was handled already, if it was.
+export type Handled = 'recorded' | 'skipped' | null;
+
+// The occurrence to take, or null for a repeat of what was done to it.
+function chosen(
+  recurring: RecurringRow | undefined,
+  on: string | null,
+  handled: Handled,
+  repeat: Handled,
+  today: string,
+): { recurring: RecurringRow; on: string } | null | Refusal {
+  if (!recurring) return new Refusal(404, 'recurringNotFound');
+  if (on === null) {
+    const due = oldestDue(recurring, today);
+    return due instanceof Refusal ? due : { recurring, on: due };
+  }
+  if (handled === repeat) return null;
+  if (handled === 'skipped') return new Refusal(409, 'occurrenceSkipped');
+  if (handled === 'recorded') return new Refusal(409, 'occurrenceRecorded');
+  const due = named(recurring, on, today);
+  return due instanceof Refusal ? due : { recurring, on: due };
 }
 
 // Posts the occurrence on `on` through the ledger, described by the
@@ -404,24 +468,31 @@ function record(
   };
 }
 
+const occurrenceOn = (value: unknown, today: string) =>
+  value == null ? null : pastOrPresent(value, today);
+
 // POST /v1/recurring/{id}/confirm: the recurring's amount, dated on the day
-// it was due, unless the body says otherwise.
+// it was due, unless the body says otherwise. `handled` is what was done to
+// the occurrence the body names. Confirming one confirmed before changes
+// nothing: null.
 export function confirm(
   recurringId: unknown,
   body: ConfirmBody,
   recurring: RecurringRow | undefined,
+  handled: Handled,
   places: Places,
   today: string,
   id: string,
-): Recorded | Refusal {
+): Recorded | null | Refusal {
   const input = all({
     id: uuid(recurringId),
     amount: optionalAmount(body.transactionAmount, 'positive'),
     occurredAt: patch(body.occurredAt, (value) => pastOrPresent(value, today)),
+    occurrenceOn: occurrenceOn(body.occurrenceOn, today),
   });
   if (input instanceof Refusal) return input;
-  const due = oldestDue(recurring, today);
-  if (due instanceof Refusal) return due;
+  const due = chosen(recurring, input.occurrenceOn, handled, 'recorded', today);
+  if (due === null || due instanceof Refusal) return due;
   return record(
     due.recurring,
     due.on,
@@ -433,16 +504,22 @@ export function confirm(
 }
 
 // POST /v1/recurring/{id}/skip: the occurrence to mark skipped, so it is
-// never due again, and the recurring moved past it.
+// never due again, and the recurring moved past it. Skipping one skipped
+// before changes nothing: null.
 export function skip(
   recurringId: unknown,
+  body: SkipBody,
   recurring: RecurringRow | undefined,
+  handled: Handled,
   today: string,
-): { occurrence: Occurrence; recurring: RecurringRow } | Refusal {
-  const id = uuid(recurringId);
-  if (id instanceof Refusal) return id;
-  const due = oldestDue(recurring, today);
-  if (due instanceof Refusal) return due;
+): { occurrence: Occurrence; recurring: RecurringRow } | null | Refusal {
+  const input = all({
+    id: uuid(recurringId),
+    occurrenceOn: occurrenceOn(body.occurrenceOn, today),
+  });
+  if (input instanceof Refusal) return input;
+  const due = chosen(recurring, input.occurrenceOn, handled, 'skipped', today);
+  if (due === null || due instanceof Refusal) return due;
   return {
     occurrence: { recurringId: due.recurring.id, on: due.on },
     recurring: movedPast(due.recurring, due.on),
@@ -566,7 +643,8 @@ export function catchUp(
         recurringId: recurring.id,
         name: recurring.name,
         dueOn: on,
-        reason: done.key,
+        // The ledger's refusals are all in the catalog.
+        reason: done.key as RefusalKey,
       });
       continue;
     }

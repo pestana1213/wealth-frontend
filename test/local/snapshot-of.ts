@@ -22,23 +22,28 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     name: string;
     type: 'SAVINGS' | 'INVESTMENT';
     amount: number;
-  }>('SELECT id, name, type, current_amount AS amount FROM accounts');
+    version: number;
+  }>(
+    'SELECT id, name, type, current_amount AS amount, COALESCE(version, 0) AS version FROM accounts',
+  );
   const buckets = await db.query<{
     id: string;
     accountId: string;
     name: string;
     amount: number;
     archived: number;
+    version: number;
   }>(
-    'SELECT id, account_id AS accountId, name, current_amount AS amount, archived FROM buckets',
+    'SELECT id, account_id AS accountId, name, current_amount AS amount, archived, COALESCE(version, 0) AS version FROM buckets',
   );
   const goals = await db.query<{
     id: string;
     bucketId: string;
     amount: number;
     goalObjective: string | null;
+    version: number;
   }>(
-    'SELECT id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS goalObjective FROM goals WHERE deleted_at IS NULL',
+    'SELECT id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS goalObjective, COALESCE(version, 0) AS version FROM goals WHERE deleted_at IS NULL',
   );
   const transactions = await db.query<
     Omit<Snapshot['transactions'][number], 'transactionAmount' | 'deviceId'> & {
@@ -61,14 +66,13 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     'SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt FROM account_valuations',
   );
   const recurring = await db.query<
-    Omit<
-      Snapshot['recurring'][number],
-      'transactionAmount' | 'type' | 'version'
-    > & { amount: number }
+    Omit<Snapshot['recurring'][number], 'transactionAmount' | 'type'> & {
+      amount: number;
+    }
   >(
     `SELECT id, name, ${SIDES}, transaction_amount AS amount, category,
        frequency, day, starts_on AS startsOn, ends_on AS endsOn, mode,
-       next_on AS nextOn
+       next_on AS nextOn, COALESCE(version, 0) AS version
      FROM recurring WHERE deleted_at IS NULL`,
   );
   const skips = await db.query<Snapshot['skips'][number]>(
@@ -77,18 +81,15 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
   return {
     accounts: accounts.map(({ amount, ...row }) => ({
       ...row,
-      version: 0,
       currentAmount: text(amount),
     })),
     buckets: buckets.map(({ amount, archived, ...row }) => ({
       ...row,
-      version: 0,
       currentAmount: text(amount),
       archived: archived === 1,
     })),
     goals: goals.map(({ amount, ...row }) => ({
       ...row,
-      version: 0,
       goalAmount: text(amount),
     })),
     transactions: transactions.map(({ amount, ...row }) => ({
@@ -103,7 +104,6 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     })),
     recurring: recurring.map(({ amount, ...row }) => ({
       ...row,
-      version: 0,
       transactionAmount: text(amount),
       type: !row.fromAccountId
         ? 'INCOME'

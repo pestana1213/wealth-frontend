@@ -1,5 +1,10 @@
 import type { Db } from '@/lib/local/db';
-import { FORMAT_VERSION, SCHEMA_V1, uuidv7 } from '@/lib/local/schema';
+import {
+  FORMAT_VERSION,
+  SCHEMA_V1,
+  SCHEMA_V2,
+  uuidv7,
+} from '@/lib/local/schema';
 
 export type Migration = { version: number; up: (tx: Db) => Promise<void> };
 
@@ -13,6 +18,12 @@ export const MIGRATIONS: readonly Migration[] = [
         "INSERT INTO meta (key, value) VALUES ('device_id', ?), ('format_version', ?)",
         [uuidv7(), String(FORMAT_VERSION)],
       );
+    },
+  },
+  {
+    version: 2,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V2) await tx.run(statement);
     },
   },
 ];

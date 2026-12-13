@@ -6,13 +6,16 @@ import {
   optionalAmount,
   optionalName,
   optionalUuid,
+  optionalVersion,
   uuid,
 } from '@/lib/local/rules/input';
 import {
   Refusal,
+  stale,
   type Adjustment,
   type BucketRow,
   type Places,
+  type Version,
 } from '@/lib/local/rules/model';
 import type { BucketUpdate } from '@/lib/types';
 
@@ -30,13 +33,11 @@ const set = (bucket: BucketRow, previous: BucketRow): Adjustment => ({
   previous: previous.balance,
 });
 
-// POST /buckets
-export function createBucket(
-  input: { accountId: string; name: string; currentAmount?: string },
-  places: Places,
-  id: string,
-): { bucket: BucketRow; adjustment: Adjustment } | Refusal {
-  const fields = all({
+type BucketInput = { accountId: string; name: string; currentAmount?: string };
+
+// A new bucket's fields, as the request's validation checks them.
+export const bucketInput = (input: BucketInput) =>
+  all({
     accountId: uuid(input.accountId),
     name: name(input.name),
     balance:
@@ -44,10 +45,19 @@ export function createBucket(
         ? ZERO
         : amount(input.currentAmount, 'notNegative'),
   });
+
+// POST /buckets
+export function createBucket(
+  input: BucketInput,
+  places: Places,
+  id: string,
+  version: Version,
+): { bucket: BucketRow; adjustment: Adjustment } | Refusal {
+  const fields = bucketInput(input);
   if (fields instanceof Refusal) return fields;
   if (!places.accounts.has(fields.accountId))
     return new Refusal(404, 'accountNotFound');
-  const bucket = { id, ...fields, archived: false };
+  const bucket = { id, ...fields, archived: false, version };
   return {
     bucket,
     adjustment: set(bucket, { ...bucket, balance: ZERO }),
@@ -66,10 +76,12 @@ export function updateBucket(
     accountId: optionalUuid(body.accountId),
     name: optionalName(body.name),
     balance: optionalAmount(body.currentAmount, 'notNegative'),
+    version: optionalVersion(body.version),
   });
   if (input instanceof Refusal) return input;
   const bucket = places.buckets.get(input.id);
   if (!bucket) return new Refusal(404, 'bucketNotFound');
+  if (stale(input.version, bucket.version)) return new Refusal(409, 'stale');
   if (bucket.archived) return new Refusal(409, 'bucketArchived');
   let next = bucket;
   if (input.accountId !== null && input.accountId !== bucket.accountId) {

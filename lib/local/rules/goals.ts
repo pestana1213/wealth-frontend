@@ -3,27 +3,45 @@ import {
   amount,
   optionalAmount,
   optionalDate,
+  optionalVersion,
   uuid,
 } from '@/lib/local/rules/input';
-import { Refusal, type GoalRow, type Places } from '@/lib/local/rules/model';
+import {
+  Refusal,
+  stale,
+  type GoalRow,
+  type Places,
+  type Version,
+} from '@/lib/local/rules/model';
 import type { GoalUpdate } from '@/lib/types';
 
-// POST /goals. A goal on an archived bucket would never be shown.
-export function createGoal(
-  input: { bucketId: string; goalAmount: string; goalObjective: string | null },
-  places: Places,
-  id: string,
-): GoalRow | Refusal {
-  const fields = all({
+type GoalInput = {
+  bucketId: string;
+  goalAmount: string;
+  goalObjective: string | null;
+};
+
+// A new goal's fields, as the request's validation checks them.
+export const goalInput = (input: GoalInput) =>
+  all({
     bucketId: uuid(input.bucketId),
     amount: amount(input.goalAmount, 'positive'),
     objective: optionalDate(input.goalObjective),
   });
+
+// POST /goals. A goal on an archived bucket would never be shown.
+export function createGoal(
+  input: GoalInput,
+  places: Places,
+  id: string,
+  version: Version,
+): GoalRow | Refusal {
+  const fields = goalInput(input);
   if (fields instanceof Refusal) return fields;
   const bucket = places.buckets.get(fields.bucketId);
   if (!bucket) return new Refusal(404, 'bucketNotFound');
   if (bucket.archived) return new Refusal(409, 'bucketArchived');
-  return { id, ...fields };
+  return { id, ...fields, version };
 }
 
 // PATCH /goals/{id}, a JSON Merge Patch: an omitted field stays, and
@@ -37,9 +55,11 @@ export function updateGoal(
     id: uuid(goalId),
     amount: optionalAmount(body.goalAmount, 'positive'),
     objective: optionalDate(body.goalObjective),
+    version: optionalVersion(body.version),
   });
   if (input instanceof Refusal) return input;
   if (!goal) return new Refusal(404, 'goalNotFound');
+  if (stale(input.version, goal.version)) return new Refusal(409, 'stale');
   return {
     ...goal,
     amount: input.amount ?? goal.amount,

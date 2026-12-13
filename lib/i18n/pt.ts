@@ -106,6 +106,16 @@ export const pt: Messages = {
         'Este recorrente é automático: não se confirma nem se salta.',
       recurringFinished: 'Este recorrente já terminou.',
       recurringNotDue: 'A próxima ocorrência ainda não chegou.',
+      version: 'Essa referência de versão não é válida.',
+      clientIdTaken: 'Este identificador já pertence a outro registo.',
+      notAnOccurrence: 'Essa data não é uma ocorrência deste recorrente.',
+      occurrenceNotDue: 'Essa ocorrência ainda não chegou.',
+      occurrenceHandled: 'Essa ocorrência já foi tratada.',
+      occurrenceOutOfOrder: 'Trata primeiro a ocorrência pendente mais antiga.',
+      occurrenceSkipped:
+        'Essa ocorrência foi saltada, por isso já não pode ser confirmada.',
+      occurrenceRecorded:
+        'Essa ocorrência foi registada, por isso já não pode ser saltada.',
     },
   },
   notices: {
@@ -327,7 +337,11 @@ export const pt: Messages = {
     settingsAndSession: 'Definições e sessão',
     navigation: 'Navegação',
     recordOrCreate: 'Registar ou criar',
-    offline: 'Sem ligação, só leitura',
+    offline: 'Sem ligação',
+    offlineKept:
+      'As tuas alterações ficam guardadas neste dispositivo e são enviadas quando o servidor responder.',
+    offlineWaiting: (count) =>
+      `${count} ${count === 1 ? 'alteração está' : 'alterações estão'} à espera de envio.`,
     offlineSince: (when) => `A mostrar os teus dados de ${when}.`,
   },
   welcome: {

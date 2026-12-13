@@ -10,8 +10,11 @@ import type {
   Recurring,
   RecurringInput,
   RecurringUpdate,
+  ReverseBody,
+  SkipBody,
   TransactionPage,
   Valuation,
+  WithId,
 } from '@/lib/types';
 
 // Everything the app reads and writes. Screens talk to this, never to the
@@ -20,9 +23,10 @@ export interface WealthStore {
   register(): Promise<{ id: string }>;
   dashboard(): Promise<Dashboard>; // already normalized
   transactions(page: number): Promise<TransactionPage>;
-  createTransaction(input: Movement): Promise<void>;
-  reverseTransaction(id: string): Promise<void>;
+  createTransaction(input: WithId<Movement>): Promise<void>;
+  reverseTransaction(id: string, body?: ReverseBody): Promise<void>;
   createAccount(input: {
+    id?: string;
     name: string;
     type: AccountType;
     currentAmount: string;
@@ -31,9 +35,10 @@ export interface WealthStore {
   valuations(accountId: string, from?: string): Promise<Valuation[]>;
   createValuation(
     accountId: string,
-    input: { value: string; valuedAt: string },
+    input: { id?: string; value: string; valuedAt: string },
   ): Promise<Valuation>;
   createBucket(input: {
+    id?: string;
     accountId: string;
     name: string;
     currentAmount: string;
@@ -41,6 +46,7 @@ export interface WealthStore {
   updateBucket(id: string, body: BucketUpdate): Promise<void>;
   archiveBucket(id: string): Promise<void>;
   createGoal(input: {
+    id?: string;
     bucketId: string;
     goalAmount: string;
     goalObjective: string | null;
@@ -49,9 +55,9 @@ export interface WealthStore {
   deleteGoal(id: string): Promise<void>;
   recurring(): Promise<Recurring[]>;
   dueOccurrences(): Promise<DueOccurrence[]>;
-  createRecurring(body: RecurringInput): Promise<void>;
+  createRecurring(body: WithId<RecurringInput>): Promise<void>;
   updateRecurring(id: string, body: RecurringUpdate): Promise<void>;
   deleteRecurring(id: string): Promise<void>;
   confirmOccurrence(id: string, body?: ConfirmBody): Promise<void>;
-  skipOccurrence(id: string): Promise<void>;
+  skipOccurrence(id: string, body?: SkipBody): Promise<void>;
 }

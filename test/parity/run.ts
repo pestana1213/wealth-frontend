@@ -137,6 +137,7 @@ export async function runScenario(scenario: Scenario, target: Target) {
     return resolve(resolveDates(all, today)) as unknown[];
   };
   // What the store returned, with every id it knows written as its reference.
+  // Versions are left out: the server counts them and local mode has none.
   const normalize = (value: unknown): unknown => {
     if (typeof value === 'string') {
       let text = value;
@@ -146,7 +147,9 @@ export async function runScenario(scenario: Scenario, target: Target) {
     if (Array.isArray(value)) return value.map(normalize);
     if (value && typeof value === 'object')
       return Object.fromEntries(
-        Object.entries(value).map(([k, v]) => [k, normalize(v)]),
+        Object.entries(value)
+          .filter(([k]) => k !== 'version')
+          .map(([k, v]) => [k, normalize(v)]),
       );
     return value;
   };

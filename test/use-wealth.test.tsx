@@ -20,6 +20,9 @@ const store = vi.hoisted(() => ({
   pull: vi.fn(async (_userId: string) => {}),
   copy: vi.fn(async (): Promise<CopyState> => null),
   clear: vi.fn(async () => {}),
+  // The outbox's rounds (F2).
+  sync: vi.fn(async () => ({ waiting: 0, refused: 0, offline: false })),
+  outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
 }));
 vi.mock('@/lib/store', () => ({
   currentStore: () => store,
@@ -109,6 +112,7 @@ afterEach(() => {
   localStorage.clear();
   listeners.clear();
   store.catchUpAuto.mockResolvedValue([]);
+  store.copy.mockResolvedValue(null);
   vi.clearAllMocks();
   vi.mocked(isNative).mockReturnValue(false);
   vi.mocked(auth.readSession).mockResolvedValue(null);
@@ -149,6 +153,21 @@ describe('useWealth', () => {
     act(() => root.unmount());
   });
 
+  it('syncsWhenAndroidBringsTheAppBack', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    vi.mocked(auth.readSession).mockResolvedValue(session({ userId: 'u1' }));
+    store.copy.mockResolvedValue({
+      userId: 'u1',
+      syncedAt: '2026-12-05T09:30:00.000Z',
+    });
+    const root = await mount();
+    await vi.waitFor(() => expect(store.sync).toHaveBeenCalledOnce());
+    await act(async () => listeners.get('resume')!());
+    await vi.waitFor(() => expect(store.sync).toHaveBeenCalledTimes(2));
+    expect(store.pull).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+
   it('asksWhereToKeepTheDataOnAFreshInstall', async () => {
     localStorage.clear();
     const root = await mount();
@@ -176,6 +195,21 @@ describe('useWealth on this device', () => {
     expect(store.catchUpAuto).toHaveBeenCalledOnce();
     expect(store.dashboard).toHaveBeenCalled();
     expect(w.me).toEqual({ userId: 'u1' });
+    act(() => root.unmount());
+  });
+
+  it('neverSyncs', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    const root = await mount();
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      listeners.get('resume')!();
+    });
+    await vi.waitFor(() => expect(store.catchUpAuto).toHaveBeenCalledTimes(2));
+    expect(store.sync).not.toHaveBeenCalled();
+    expect(store.outbox).not.toHaveBeenCalled();
+    expect(w.sync).toEqual({ state: 'online' });
     act(() => root.unmount());
   });
 

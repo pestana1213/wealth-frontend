@@ -118,6 +118,16 @@ export const en = {
         'This recurring transaction is automatic: it cannot be confirmed or skipped.',
       recurringFinished: 'This recurring transaction has finished.',
       recurringNotDue: 'Its next occurrence is not due yet.',
+      version: 'That version reference is not valid.',
+      clientIdTaken: 'This id already belongs to a different record.',
+      notAnOccurrence: 'That date is not an occurrence of this schedule.',
+      occurrenceNotDue: 'That occurrence is not due yet.',
+      occurrenceHandled: 'That occurrence was already handled.',
+      occurrenceOutOfOrder: 'Handle the oldest pending occurrence first.',
+      occurrenceSkipped:
+        'That occurrence was skipped, so it can no longer be confirmed.',
+      occurrenceRecorded:
+        'That occurrence was recorded, so it can no longer be skipped.',
     },
   },
   notices: {
@@ -343,7 +353,11 @@ export const en = {
     settingsAndSession: 'Settings and session',
     navigation: 'Navigation',
     recordOrCreate: 'Record or create',
-    offline: 'Offline, read only',
+    offline: 'Offline',
+    offlineKept:
+      'Your changes are kept on this device and sent when the server answers.',
+    offlineWaiting: (count: number) =>
+      `${count} ${count === 1 ? 'change is' : 'changes are'} waiting to be sent.`,
     offlineSince: (when: string) => `Showing your data as of ${when}.`,
   },
   welcome: {

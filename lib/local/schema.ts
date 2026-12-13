@@ -16,8 +16,8 @@
  *   current_amount always equals the sum of (amount - previous_amount) over
  *   its adjustments plus its transactions.
  * - One person per device and one writer at a time, so the service's users
- *   table, user_id columns and optimistic-locking version columns have no
- *   counterpart here.
+ *   table and user_id columns have no counterpart here. Its version columns
+ *   arrive in SCHEMA_V2, for a server copy.
  */
 
 // The data format's version, kept in meta beside the device id.
@@ -137,6 +137,27 @@ export const SCHEMA_V1: readonly string[] = [
     previous_amount INTEGER NOT NULL,
     ${timestamps},
     CHECK ((account_id IS NULL) <> (bucket_id IS NULL))
+  )`,
+];
+
+// Offline sync, plan 3 F2. `version` mirrors the server's optimistic-locking
+// version: set by a snapshot, raised by every local change the server would
+// raise it for, null in local mode. The outbox holds the changes made in
+// server mode that the server has not accepted yet, oldest first.
+export const SCHEMA_V2: readonly string[] = [
+  `ALTER TABLE accounts ADD COLUMN version INTEGER`,
+  `ALTER TABLE buckets ADD COLUMN version INTEGER`,
+  `ALTER TABLE goals ADD COLUMN version INTEGER`,
+  `ALTER TABLE recurring ADD COLUMN version INTEGER`,
+  `CREATE TABLE outbox (
+    id TEXT PRIMARY KEY,
+    call TEXT NOT NULL,
+    args TEXT NOT NULL,
+    queued_at TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'refused')),
+    status INTEGER,
+    reason TEXT,
+    current TEXT
   )`,
 ];
 

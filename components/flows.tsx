@@ -271,7 +271,6 @@ export function QuickAdd({ w, open }: FlowProps) {
               type="button"
               className="tile"
               data-kind={preset.toLowerCase()}
-              disabled={w.readOnly}
               onClick={() => open({ kind: 'movement', preset })}
             >
               <span className="tile-icon">
@@ -285,30 +284,26 @@ export function QuickAdd({ w, open }: FlowProps) {
       </div>
       <p className="sheet-section-label">{t().quickAdd.create}</p>
       <div className="create-list">
-        <button
-          type="button"
-          disabled={w.readOnly}
-          onClick={() => open({ kind: 'new-account' })}
-        >
+        <button type="button" onClick={() => open({ kind: 'new-account' })}>
           <Landmark /> {t().quickAdd.account}
         </button>
         <button
           type="button"
-          disabled={w.readOnly || !w.data.accounts.length}
+          disabled={!w.data.accounts.length}
           onClick={() => open({ kind: 'new-bucket' })}
         >
           <PieChart /> {t().quickAdd.bucket}
         </button>
         <button
           type="button"
-          disabled={w.readOnly || !w.buckets.length}
+          disabled={!w.buckets.length}
           onClick={() => open({ kind: 'new-goal' })}
         >
           <Target /> {t().quickAdd.goal}
         </button>
         <button
           type="button"
-          disabled={w.readOnly || !w.data.accounts.length}
+          disabled={!w.data.accounts.length}
           onClick={() => open({ kind: 'movement', repeat: true })}
         >
           <Repeat /> {t().quickAdd.recurring}
@@ -614,7 +609,7 @@ export function MovementFlow({
         <button
           type="submit"
           className="btn primary wide"
-          disabled={w.readOnly || w.busy || Boolean(todo)}
+          disabled={w.busy || Boolean(todo)}
         >
           {w.busy
             ? t().common.saving
@@ -678,7 +673,7 @@ export function NewAccount({ w, close }: FlowProps) {
         <button
           type="submit"
           className="btn primary wide"
-          disabled={w.readOnly || w.busy || !name.trim()}
+          disabled={w.busy || !name.trim()}
         >
           {w.busy ? t().common.creating : t().newAccount.create}
         </button>
@@ -728,7 +723,6 @@ export function NewBucket({
           <button
             type="button"
             className="btn primary"
-            disabled={w.readOnly}
             onClick={() => open({ kind: 'new-account' })}
           >
             <Plus /> {t().common.addAccount}
@@ -837,7 +831,6 @@ export function NewBucket({
           type="submit"
           className="btn primary wide"
           disabled={
-            w.readOnly ||
             w.busy ||
             !name.trim() ||
             !accountId ||
@@ -899,7 +892,7 @@ export function NewGoal({
         <button
           type="submit"
           className="btn primary wide"
-          disabled={w.readOnly || w.busy || !bucket || !parseAmount(raw)}
+          disabled={w.busy || !bucket || !parseAmount(raw)}
         >
           {w.busy ? t().common.saving : t().newGoal.create}
         </button>
@@ -971,7 +964,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
       <div className="action-row">
         <button
           type="button"
-          disabled={w.readOnly}
           onClick={() =>
             open({
               kind: 'movement',
@@ -983,7 +975,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
         </button>
         <button
           type="button"
-          disabled={w.readOnly}
           onClick={() =>
             open({
               kind: 'movement',
@@ -995,9 +986,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
         </button>
         <button
           type="button"
-          disabled={
-            w.readOnly || (w.data.accounts.length < 2 && !w.buckets.length)
-          }
+          disabled={w.data.accounts.length < 2 && !w.buckets.length}
           onClick={() =>
             open({
               kind: 'movement',
@@ -1015,7 +1004,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
           <button
             type="button"
             className="text-btn"
-            disabled={w.readOnly}
             onClick={() => open({ kind: 'new-bucket', accountId: account.id })}
           >
             <Plus /> {t().accountSheet.newBucket}
@@ -1043,7 +1031,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
           <button
             type="button"
             className="card nudge subtle"
-            disabled={w.readOnly}
             onClick={() => open({ kind: 'new-bucket', accountId: account.id })}
           >
             <span className="nudge-icon">
@@ -1091,7 +1078,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               <button
                 type="submit"
                 className="btn primary"
-                disabled={w.readOnly || w.busy || !raw.trim()}
+                disabled={w.busy || !raw.trim()}
               >
                 {t().accountSheet.record}
               </button>
@@ -1127,7 +1114,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
         <button
           type="button"
           className="card nudge subtle"
-          disabled={w.readOnly}
           onClick={() => setTracking(true)}
         >
           <span className="nudge-icon">
@@ -1214,11 +1200,7 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
               >
                 {t().common.cancel}
               </button>
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={w.readOnly || w.busy}
-              >
+              <button type="submit" className="btn primary" disabled={w.busy}>
                 {t().common.save}
               </button>
             </div>
@@ -1227,7 +1209,6 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
           <button
             type="button"
             className="btn ghost wide"
-            disabled={w.readOnly}
             onClick={() => setEditing(true)}
           >
             <Pencil /> {t().accountSheet.edit}
@@ -1286,7 +1267,6 @@ export function BucketSheet({
       <div className="action-row">
         <button
           type="button"
-          disabled={w.readOnly}
           onClick={() =>
             open({
               kind: 'movement',
@@ -1302,16 +1282,12 @@ export function BucketSheet({
         >
           <Plus /> {t().bucketSheet.allocateHere}
         </button>
-        <button
-          type="button"
-          disabled={w.readOnly || !holdsMoney}
-          onClick={takeOut}
-        >
+        <button type="button" disabled={!holdsMoney} onClick={takeOut}>
           <ArrowLeftRight /> {t().bucketSheet.move}
         </button>
         <button
           type="button"
-          disabled={w.readOnly || !holdsMoney}
+          disabled={!holdsMoney}
           onClick={() =>
             open({
               kind: 'movement',
@@ -1335,7 +1311,6 @@ export function BucketSheet({
           <button
             type="button"
             className="text-btn"
-            disabled={w.readOnly}
             onClick={() => open({ kind: 'new-goal', bucketId: bucket.id })}
           >
             <Plus /> {t().bucketSheet.newGoal}
@@ -1389,7 +1364,7 @@ export function BucketSheet({
                       <button
                         type="submit"
                         className="btn primary"
-                        disabled={w.readOnly || w.busy}
+                        disabled={w.busy}
                       >
                         {t().common.save}
                       </button>
@@ -1424,7 +1399,6 @@ export function BucketSheet({
                     type="button"
                     className="icon-btn"
                     aria-label={t().bucketSheet.editGoal}
-                    disabled={w.readOnly}
                     onClick={() => {
                       setGoalRaw(amountForInput(goal.goalAmount));
                       setGoalDate(goal.goalObjective ?? '');
@@ -1437,7 +1411,7 @@ export function BucketSheet({
                     type="button"
                     className="icon-btn danger"
                     aria-label={t().bucketSheet.removeGoal}
-                    disabled={w.readOnly || w.busy}
+                    disabled={w.busy}
                     onClick={() => void w.deleteGoal(goal.id)}
                   >
                     <Trash2 />
@@ -1450,7 +1424,6 @@ export function BucketSheet({
           <button
             type="button"
             className="card nudge subtle"
-            disabled={w.readOnly}
             onClick={() => open({ kind: 'new-goal', bucketId: bucket.id })}
           >
             <span className="nudge-icon">
@@ -1518,7 +1491,6 @@ export function BucketSheet({
                     <button
                       type="button"
                       className="text-btn inline"
-                      disabled={w.readOnly}
                       onClick={takeOut}
                     >
                       {t().bucketSheet.moveMoney}
@@ -1543,11 +1515,7 @@ export function BucketSheet({
               >
                 {t().common.cancel}
               </button>
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={w.readOnly || w.busy}
-              >
+              <button type="submit" className="btn primary" disabled={w.busy}>
                 {t().common.save}
               </button>
             </div>
@@ -1556,7 +1524,6 @@ export function BucketSheet({
           <button
             type="button"
             className="btn ghost wide"
-            disabled={w.readOnly}
             onClick={() => setEditing(true)}
           >
             <Pencil /> {t().bucketSheet.edit}
@@ -1579,7 +1546,7 @@ export function BucketSheet({
               <button
                 type="button"
                 className="btn danger"
-                disabled={w.readOnly || w.busy}
+                disabled={w.busy}
                 onClick={async () => {
                   if (await w.archiveBucket(bucket.id)) close();
                 }}
@@ -1593,7 +1560,7 @@ export function BucketSheet({
             <button
               type="button"
               className="btn ghost danger wide"
-              disabled={w.readOnly || holdsMoney}
+              disabled={holdsMoney}
               onClick={() => setConfirming(true)}
             >
               <Archive /> {t().bucketSheet.archiveBucket}
@@ -1672,7 +1639,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
             <button
               type="button"
               className="btn danger"
-              disabled={w.readOnly || w.busy}
+              disabled={w.busy}
               onClick={async () => {
                 if (await w.reverse(item.transactionId)) close();
               }}
@@ -1685,7 +1652,6 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
         <button
           type="button"
           className="btn ghost danger wide"
-          disabled={w.readOnly}
           onClick={() => setConfirming(true)}
         >
           <Undo2 /> {t().transactionSheet.reverseTransaction}
@@ -1832,7 +1798,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
           <button
             type="button"
             className="btn ghost"
-            disabled={w.readOnly || w.busy}
+            disabled={w.busy}
             onClick={() => void act('skip')}
           >
             {working === 'skip' ? t().common.skipping : t().common.skip}
@@ -1840,9 +1806,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
           <button
             type="button"
             className="btn primary"
-            disabled={
-              w.readOnly || w.busy || !amount || (when === 'other' && !date)
-            }
+            disabled={w.busy || !amount || (when === 'other' && !date)}
             onClick={() => void act('confirm')}
           >
             {working === 'confirm' ? t().common.confirming : t().common.confirm}
@@ -1963,7 +1927,7 @@ export function RecurringSheet({
           <button
             type="submit"
             className="btn primary"
-            disabled={w.readOnly || w.busy || Boolean(todo)}
+            disabled={w.busy || Boolean(todo)}
           >
             {w.busy ? t().common.saving : todo || t().common.save}
           </button>
@@ -1995,7 +1959,6 @@ export function RecurringSheet({
         <button
           type="button"
           className="card nudge"
-          disabled={w.readOnly}
           onClick={() => open({ kind: 'due', id: item.id })}
         >
           <span className="nudge-icon">
@@ -2049,12 +2012,7 @@ export function RecurringSheet({
         </div>
       </dl>
 
-      <button
-        type="button"
-        className="btn ghost wide"
-        disabled={w.readOnly}
-        onClick={startEditing}
-      >
+      <button type="button" className="btn ghost wide" onClick={startEditing}>
         <Pencil /> {t().recurringSheet.edit}
       </button>
 
@@ -2074,7 +2032,7 @@ export function RecurringSheet({
               <button
                 type="button"
                 className="btn danger"
-                disabled={w.readOnly || w.busy}
+                disabled={w.busy}
                 onClick={async () => {
                   if (await w.deleteRecurring(item.id)) close();
                 }}
@@ -2087,7 +2045,6 @@ export function RecurringSheet({
           <button
             type="button"
             className="btn ghost danger wide"
-            disabled={w.readOnly}
             onClick={() => setDeleting(true)}
           >
             <Trash2 /> {t().recurringSheet.deleteRecurring}

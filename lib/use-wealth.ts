@@ -125,8 +125,11 @@ export type Resource = 'history' | 'recurring' | 'valuations';
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
 // How server mode last found the server. Offline, the screens show the copy
-// pulled at `syncedAt`, read only. Local mode is always online.
-export type Sync = { state: 'online' } | { state: 'offline'; syncedAt: string };
+// pulled at `syncedAt`, and changes wait in the outbox; `waiting` counts
+// them. Local mode is always online.
+export type Sync =
+  | { state: 'online'; waiting?: number }
+  | { state: 'offline'; syncedAt: string; waiting?: number };
 
 // How often an offline app asks the server again.
 const RETRY_MS = 10_000;
@@ -138,6 +141,10 @@ export function useWealth() {
   // Server mode: the store over the server's copy, and the user it is
   // pulled for.
   const server = useRef<ServerStore | undefined>(undefined);
+  function takeServer(store: ServerStore) {
+    server.current = store;
+    return store;
+  }
   const user = useRef('');
   // In local mode in the browser: another tab of the app keeps the data.
   const [elsewhere, setElsewhere] = useState(false);
@@ -329,14 +336,27 @@ export function useWealth() {
       setSync({ state: 'offline', syncedAt: copy.syncedAt });
     else setError((error as Error).message);
   }
-  // Server mode brings its copy in step with the server first.
+  // Server mode brings its copy in step with the server first. Over a copy of
+  // this user's, a round sends what waits and pulls; with none yet, only a
+  // pull can bring one.
   async function refresh() {
     const store = server.current;
     if (store) {
       const pulledFor = user.current;
       try {
-        await store.pull(pulledFor);
-        setSync({ state: 'online' });
+        const copy = await store.copy();
+        if (copy?.userId === pulledFor) {
+          const { offline, waiting } = await store.sync();
+          if (user.current !== pulledFor) return;
+          setSync(
+            offline
+              ? { state: 'offline', syncedAt: copy.syncedAt, waiting }
+              : { state: 'online', waiting },
+          );
+        } else {
+          await store.pull(pulledFor);
+          setSync({ state: 'online' });
+        }
       } catch (e) {
         await fallBack(store, e);
       }
@@ -349,6 +369,17 @@ export function useWealth() {
   useEffect(() => {
     refreshRef.current = refresh;
   });
+  // After a change. With an outbox the change is in the copy already: it
+  // shows at once, and the round the store started is followed meanwhile, so
+  // a server that never answers holds nothing up.
+  async function changed() {
+    const store = server.current;
+    if (!store) return refresh();
+    await show();
+    const { waiting } = await store.outbox();
+    setSync((current) => ({ ...current, waiting }));
+    void refresh().catch(() => undefined);
+  }
   function forget() {
     user.current = '';
     setSync({ state: 'online' });
@@ -371,7 +402,7 @@ export function useWealth() {
   // The first start after a login: registering is idempotent and brings the
   // id wealth-service knows this user by.
   async function enter(session: auth.Session) {
-    server.current = await openServerStore();
+    takeServer(await openServerStore());
     const registered = await currentStore()
       .register()
       .catch((e: unknown) => {
@@ -430,7 +461,7 @@ export function useWealth() {
         email: session.email,
       });
       if (!session.userId) return enter(session);
-      const store = (server.current = await openServerStore());
+      const store = takeServer(await openServerStore());
       user.current = session.userId;
       // A copy of this user's shows at once, and is pulled meanwhile.
       if ((await store.copy())?.userId !== session.userId) return refresh();
@@ -448,10 +479,27 @@ export function useWealth() {
     // server changed.
     const signedOut = () => forget();
     window.addEventListener(SIGNED_OUT_EVENT, signedOut);
+    // A chance the server answers again: the network is back, or the person
+    // is. What waits in the outbox goes then.
+    const again = () => {
+      if (!current || !user.current || !server.current) return;
+      void refreshRef.current().catch(() => undefined);
+    };
+    const visible = () => {
+      if (document.visibilityState === 'visible') again();
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', visible);
+    const resumed = isNative()
+      ? NativeApp.addListener('resume', again)
+      : undefined;
     return () => {
       current = false;
       void opened?.then((handle) => handle.remove());
+      void resumed?.then((handle) => handle.remove());
       window.removeEventListener(SIGNED_OUT_EVENT, signedOut);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', visible);
     };
   }
 
@@ -558,7 +606,8 @@ export function useWealth() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [kind]);
 
-  // Offline: the server is asked again until it answers.
+  // Offline: the server is asked again until it answers; with an outbox,
+  // each time is a round.
   const offline = sync.state === 'offline';
   useEffect(() => {
     if (!offline) return;
@@ -601,7 +650,7 @@ export function useWealth() {
       await task();
       if (done) setNotice(done);
       try {
-        await refresh();
+        await changed();
       } catch {
         setNotice(t().notices.pullToRefresh(done ?? t().notices.saved));
       }
@@ -632,8 +681,6 @@ export function useWealth() {
   return {
     mode,
     sync,
-    // Offline in server mode: nothing may be changed.
-    readOnly: offline,
     elsewhere,
     me,
     restoring,
@@ -757,7 +804,7 @@ export function useWealth() {
         }));
         setNotice(t().notices.valueRecorded);
         // The dashboard's market value moves with it.
-        await refresh().catch(() => undefined);
+        await changed().catch(() => undefined);
         return true;
       } catch (e) {
         setError((e as Error).message);

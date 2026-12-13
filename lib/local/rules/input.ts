@@ -93,6 +93,14 @@ export function pastOrPresent(value: unknown, today: string): string | Refusal {
   return day > today ? invalid('futureDate') : day;
 }
 
+// The version an edit is based on: a whole number, or null to skip the check.
+export const optionalVersion = (value: unknown): number | null | Refusal =>
+  value == null
+    ? null
+    : Number.isSafeInteger(value)
+      ? (value as number)
+      : invalid('version');
+
 export const category = (value: unknown): Category | Refusal =>
   CATEGORIES.find((known) => known === value) ?? invalid('category');
 

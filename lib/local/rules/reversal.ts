@@ -1,27 +1,33 @@
-import { uuid } from '@/lib/local/rules/input';
+import { all, pastOrPresent, uuid } from '@/lib/local/rules/input';
 import { post, type Posting } from '@/lib/local/rules/ledger';
 import {
   Refusal,
   type Places,
   type TransactionRow,
 } from '@/lib/local/rules/model';
+import type { ReverseBody } from '@/lib/types';
 
 /*
- * Undoes a movement by posting its mirror, dated today, so the history keeps
- * both the mistake and the correction (wealth-service's
- * ReverseTransactionAction). A movement is reversed at most once, and a
- * reversal never.
+ * Undoes a movement by posting its mirror, dated on the day the body names
+ * (not after today) or today, so the history keeps both the mistake and the
+ * correction (wealth-service's ReverseTransactionAction). A movement is
+ * reversed at most once, and a reversal never.
  */
 export function reverse(
   transactionId: unknown,
+  body: ReverseBody,
   original: TransactionRow | undefined,
   reversed: boolean,
   places: Places,
   today: string,
   id: string,
 ): Posting | Refusal {
-  const checked = uuid(transactionId);
-  if (checked instanceof Refusal) return checked;
+  const input = all({
+    id: uuid(transactionId),
+    occurredAt:
+      body.occurredAt == null ? today : pastOrPresent(body.occurredAt, today),
+  });
+  if (input instanceof Refusal) return input;
   if (!original) return new Refusal(404, 'transactionNotFound');
   if (original.reversalOf !== null)
     return new Refusal(409, 'reversalOfReversal');
@@ -42,7 +48,7 @@ export function reverse(
       to: original.from,
       amount: original.amount,
       category: original.category,
-      occurredAt: today,
+      occurredAt: input.occurredAt,
       description: `Reversal of ${original.id}`,
       reversalOf: original.id,
     },
