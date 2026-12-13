@@ -375,6 +375,51 @@ export const pt: Messages = {
     autoOnDevice:
       'Registado automaticamente no dia certo, da próxima vez que abrires a app. Se não puder ser registado, a app avisa-te.',
   },
+  move: {
+    offer: 'Mover os meus dados para o meu servidor',
+    offerHint:
+      'Entra, vê o que vai ser enviado e envia. Este dispositivo fica com a sua cópia.',
+    title: 'Mover os teus dados para o teu servidor',
+    signInHint:
+      'Entra na conta do servidor que vai guardar os teus dados. Tem de estar vazia.',
+    signIn: 'Entrar',
+    checking: 'A verificar o teu servidor…',
+    preview: 'Vai ser enviado para o teu servidor:',
+    accounts: 'Contas',
+    buckets: 'Finalidades',
+    goals: 'Objetivos',
+    recurrings: 'Movimentos recorrentes',
+    movements: 'Movimentos',
+    valuations: 'Valorizações',
+    dates: 'Datas',
+    resumes: (done, total) =>
+      `Já começaste a mover os dados: ${done} de ${total} passos estão copiados. Continua a partir daí.`,
+    keep: 'Os dados deste dispositivo ficam aqui, intactos.',
+    start: 'Mover os meus dados',
+    copying: (done, total) => `A copiar ${done} de ${total} alterações…`,
+    sending: (done, total) => `A enviar ${done} de ${total} alterações…`,
+    doNotClose:
+      'Mantém a app aberta. Se parar, começa outra vez: continua onde estava.',
+    done: 'Os teus dados estão no teu servidor.',
+    doneHint:
+      'A partir de agora a app usa o teu servidor. Os dados deste dispositivo ficam aqui.',
+    useServer: 'Usar o meu servidor agora',
+    differs:
+      'Foi tudo enviado, mas o teu servidor não mostra os mesmos dados que este dispositivo:',
+    tryAgain: 'Tentar outra vez',
+    cancel: 'Agora não',
+    interrupted:
+      'O teu servidor deixou de responder. O que foi copiado fica guardado: tenta outra vez para continuares.',
+    refused: {
+      notEmpty:
+        'Esta conta do servidor já tem dados. Os teus dados só podem ir para uma conta vazia: entra com outra.',
+      unbalanced:
+        'Alguns saldos deste dispositivo não batem certo com o seu histórico, por isso não podem ser refeitos no servidor:',
+      differs:
+        'Não foi possível refazer os teus dados no servidor exatamente como estão aqui:',
+      refused: 'O teu servidor recusou parte dos teus dados:',
+    },
+  },
   backup: {
     title: 'Cópia de segurança',
     export: 'Exportar uma cópia',

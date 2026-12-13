@@ -105,5 +105,12 @@ export async function counts(
   return row;
 }
 
+// Kept in meta under this prefix: what tracks the outbox's entries, such as
+// a move's progress (lib/move.ts), and so goes with them.
+export const OUTBOX_META = 'outbox:';
+
 // Forgets every entry, waiting or refused: the copy they were made on is gone.
-export const dropOutbox = (tx: Db) => tx.run('DELETE FROM outbox');
+export async function dropOutbox(tx: Db) {
+  await tx.run('DELETE FROM outbox');
+  await tx.run('DELETE FROM meta WHERE key LIKE ?', [`${OUTBOX_META}%`]);
+}
