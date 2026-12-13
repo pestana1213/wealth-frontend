@@ -27,9 +27,11 @@ import type {
  * in server mode does, and each create carries the device's id. The device's
  * database is only read.
  *
+ * Accounts (at the sum of their adjustments), buckets (at their opening
+ * amount, in the account they started in), goals and recurrings come first.
  * The server checks each change against balances as they stand, not as of a
- * date. So history is replayed in the order the device accepted it (when
- * each row was created), each movement on its own date: every state the
+ * date, so history follows in the order the device accepted it (when each
+ * row was created), each movement on its own date: every state the
  * replay passes through is one the device passed through, and the rules the
  * device applied are the server's. Bucket corrections replay at their place
  * in that order, and a bucket that moved between accounts moves at a point
@@ -873,18 +875,19 @@ export type Progress = {
 const BATCH = 250;
 
 // Sends what the outbox holds until nothing waits. Stops on no answer and
-// on a refusal, which the server's account then lacks.
-async function sendAll(server: ServerStore) {
+// on a refusal beyond the `before` refused already, which the server's
+// account then lacks.
+async function sendAll(server: ServerStore, before: number) {
   const result = await server.sync();
   if (result.offline) throw new MoveInterrupted();
-  if (result.refused > 0) {
+  if (result.refused > before) {
     const reasons = await server.rehearse([], refused);
     throw new MoveRefused(
       'refused',
-      reasons.map((entry) => `${entry.call}: ${entry.reason}`),
+      reasons.slice(before).map((entry) => `${entry.call}: ${entry.reason}`),
     );
   }
-  if (result.waiting > 0) await sendAll(server);
+  if (result.waiting > 0) await sendAll(server, before);
 }
 
 // Queues the steps not yet queued, a batch per transaction with the count
@@ -901,13 +904,14 @@ export async function runMove(
   const { steps } = prepared;
   const total = steps.length;
   let done = prepared.done;
+  const before = (await server.outbox()).refused;
   onProgress({ phase: 'copying', done, total });
   while (done < total) {
     // A step that needs the server's id goes after a sync, at a batch's head.
     let end = Math.min(done + batch, total);
     const lazy = steps.slice(done + 1, end).findIndex(isLazy);
     if (lazy !== -1) end = done + 1 + lazy;
-    if (isLazy(steps[done])) await sendAll(server);
+    if (isLazy(steps[done])) await sendAll(server, before);
     const start = done;
     await server.writeAll(steps.slice(start, end).map(toChange), async (tx) => {
       if (start === 0) await keep(tx, PLAN, JSON.stringify(steps));
@@ -917,17 +921,20 @@ export async function runMove(
     onProgress({ phase: 'copying', done, total });
   }
 
-  const waiting = async () => (await server.outbox()).waiting;
-  const queued = await waiting();
-  onProgress({ phase: 'sending', done: total - queued, total });
+  // What waits is this move's, but for any change made before it.
+  const sent = async () => Math.max(0, total - (await server.outbox()).waiting);
+  onProgress({ phase: 'sending', done: await sent(), total });
+  let sending = true;
   const timer = setInterval(() => {
-    void waiting().then((left) =>
-      onProgress({ phase: 'sending', done: total - left, total }),
-    );
+    void sent().then((done) => {
+      // A count read as the sending ended must not follow its end.
+      if (sending) onProgress({ phase: 'sending', done, total });
+    });
   }, 300);
   try {
-    await sendAll(server);
+    await sendAll(server, before);
   } finally {
+    sending = false;
     clearInterval(timer);
   }
   onProgress({ phase: 'sending', done: total, total });
