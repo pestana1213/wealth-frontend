@@ -850,6 +850,7 @@ export const en = {
     allocated: 'Allocated',
     overAllocated: 'Over-allocated',
     unallocated: 'Unallocated',
+    more: (count: number) => `${count} more`,
     accountShort: (amount: string) =>
       `This account's buckets add up to ${amount} more than its balance. Take money out of a bucket or record the missing money.`,
   },
