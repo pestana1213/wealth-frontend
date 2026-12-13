@@ -3,6 +3,7 @@ import {
   FORMAT_VERSION,
   SCHEMA_V1,
   SCHEMA_V2,
+  SCHEMA_V3,
   uuidv7,
 } from '@/lib/local/schema';
 
@@ -24,6 +25,12 @@ export const MIGRATIONS: readonly Migration[] = [
     version: 2,
     up: async (tx) => {
       for (const statement of SCHEMA_V2) await tx.run(statement);
+    },
+  },
+  {
+    version: 3,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V3) await tx.run(statement);
     },
   },
 ];

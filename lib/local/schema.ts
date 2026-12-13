@@ -161,6 +161,13 @@ export const SCHEMA_V2: readonly string[] = [
   )`,
 ];
 
+// Plan 3 F3. Why the server's AUTO job could not record a recurring's
+// occurrence at next_on (S5's pending_reason), so the copy can list it as
+// due with its reason. Null in local mode, which records AUTO itself.
+export const SCHEMA_V3: readonly string[] = [
+  `ALTER TABLE recurring ADD COLUMN pending_reason TEXT`,
+];
+
 let lastMs = 0;
 let counter = 0;
 

@@ -190,6 +190,10 @@ export type DueOccurrence = {
   toBucketId: string | null;
   type: MovementType;
   category: string;
+  // Why wealth-service's AUTO job could not record this occurrence; null or
+  // absent for one that waits to be confirmed. Nobody can confirm or skip
+  // an automatic one: it is tried again until it is recorded.
+  reason?: string | null;
 };
 
 // The body of POST /v1/recurring. Each side is an account or a bucket, never

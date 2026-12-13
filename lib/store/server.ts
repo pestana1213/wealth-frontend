@@ -17,14 +17,19 @@ import {
 import { createHttpStore } from '@/lib/store/http';
 import {
   counts,
+  dependantOf,
+  discard,
   dropOutbox,
   queue,
   refuse,
+  refused,
   remove,
   waiting,
   type Entry,
+  type Refused,
 } from '@/lib/store/outbox';
 import type { WealthStore } from '@/lib/store/types';
+import type { DueOccurrence } from '@/lib/types';
 
 // What a sync round leaves: entries still waiting, entries refused, and
 // whether it stopped because the server did not answer.
@@ -46,6 +51,14 @@ export type ServerStore = WealthStore & {
   // with SignedOut when the session is gone; the entries stay.
   sync(): Promise<SyncResult>;
   outbox(): Promise<{ waiting: number; refused: number }>;
+  // The "Couldn't sync" list: what the server refused, oldest first.
+  refusedChanges(): Promise<Refused[]>;
+  // Drops the refused change `id` and the refused changes that depend on it.
+  discard(id: string): Promise<void>;
+  // The writes, each of which also drops the refused change `id` (as discard
+  // does) in the same transaction, so a redo replaces what it redoes. A write
+  // the copy refuses leaves the refused change in the list.
+  redo(id: string): Pick<WealthStore, WriteCall>;
 };
 
 const UPDATES = new Set<WriteCall>([
@@ -106,7 +119,16 @@ export async function openServerStore(
   // its savepoint undoes whatever part of it was written.
   async function rebase(tx: Db) {
     const local = await openLocalStore(tx, today);
+    // The ids refused creates were to make, by the entry that made them.
+    const missing = new Map<string, string>();
     for (const entry of await waiting(tx)) {
+      const [named] = names(entry.args, missing);
+      if (named !== undefined) {
+        await refuse(tx, entry, null, dependantOf(missing.get(named)!));
+        const own = created(entry);
+        if (own !== undefined) missing.set(own, entry.id);
+        continue;
+      }
       await tx.run('SAVEPOINT entry');
       try {
         await callOf(local, entry.call)(...entry.args);
@@ -118,9 +140,43 @@ export async function openServerStore(
           isApiError(error) ? error.status : null,
           (error as Error).message,
         );
+        const own = created(entry);
+        if (own !== undefined) missing.set(own, entry.id);
       }
       await tx.run('RELEASE entry');
     }
+  }
+
+  // Why the AUTO job could not record an occurrence (S5) is in
+  // /v1/recurring/due, and in the snapshot only once the server puts it
+  // there. Until then the due list is asked too, and only when an AUTO
+  // occurrence is due, since only then can there be a reason.
+  async function withPendingReasons(snapshot: Snapshot): Promise<Snapshot> {
+    const recurring: unknown[] = Array.isArray(snapshot?.recurring)
+      ? snapshot.recurring
+      : [];
+    const unsaid = (item: unknown): item is Snapshot['recurring'][number] =>
+      typeof item === 'object' && item !== null && !('pendingReason' in item);
+    const asks = recurring.some(
+      (item) =>
+        unsaid(item) &&
+        item.mode === 'AUTO' &&
+        item.nextOn !== null &&
+        item.nextOn <= today(),
+    );
+    if (!asks) return snapshot;
+    const due = await sendAs<DueOccurrence[]>('/v1/recurring/due');
+    const reasons = new Map(
+      due.map((item) => [item.recurringId, item.reason ?? null]),
+    );
+    return {
+      ...snapshot,
+      recurring: recurring.map((item) =>
+        unsaid(item)
+          ? { ...item, pendingReason: reasons.get(item.id) ?? null }
+          : item,
+      ) as Snapshot['recurring'],
+    };
   }
 
   // One pull at a time, each started after the last ended, so an answer
@@ -128,7 +184,9 @@ export async function openServerStore(
   let pulling: Promise<unknown> = Promise.resolve();
   const pull = (userId: string): Promise<void> => {
     const pulled = pulling.then(async () => {
-      const snapshot = await sendAs<Snapshot>('/v1/snapshot');
+      const snapshot = await withPendingReasons(
+        await sendAs<Snapshot>('/v1/snapshot'),
+      );
       await db.transaction(async (tx) => {
         // Another user's changes are never sent under this one's session.
         const before = await copyState(tx);
@@ -150,7 +208,7 @@ export async function openServerStore(
     for (const later of await waiting(db)) {
       const [named] = names(later.args, ids);
       if (named === undefined) continue;
-      await refuse(db, later, null, `depends on ${ids.get(named)}`);
+      await refuse(db, later, null, dependantOf(ids.get(named)!));
       const own = created(later);
       if (own !== undefined) ids.set(own, later.id);
     }
@@ -222,22 +280,25 @@ export async function openServerStore(
   // Applies the change to the copy, where a refusal throws at once for the
   // person to see, and queues it in the same transaction.
   const write =
-    (call: WriteCall): Call =>
+    (call: WriteCall, replaces?: string): Call =>
     async (...args) => {
       const result = await db.transaction(async (tx) => {
         const explicit = await makeExplicit(tx, call, args, today());
         const local = await openLocalStore(tx, today);
         const done = await callOf(local, call)(...explicit);
         await queue(tx, call, explicit);
+        if (replaces !== undefined) await discard(tx, replaces);
         return done;
       });
       // The change is saved; the person need not wait for the server.
       sync().catch(() => undefined);
       return result;
     };
-  const writes = Object.fromEntries(
-    WRITE_CALLS.map((call) => [call, write(call)]),
-  ) as unknown as Pick<WealthStore, WriteCall>;
+  const writesFor = (replaces?: string) =>
+    Object.fromEntries(
+      WRITE_CALLS.map((call) => [call, write(call, replaces)]),
+    ) as unknown as Pick<WealthStore, WriteCall>;
+  const writes = writesFor();
 
   return {
     register: () => server.register(),
@@ -263,5 +324,8 @@ export async function openServerStore(
       }),
     sync,
     outbox: () => counts(db),
+    refusedChanges: () => refused(db),
+    discard: (id) => db.transaction((tx) => discard(tx, id)),
+    redo: (id) => writesFor(id),
   };
 }
