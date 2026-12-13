@@ -112,12 +112,14 @@ describe('the movement form', () => {
     act(() => button('Bank')!.click());
     await act(async () => button('Save')!.click());
     expect(record).toHaveBeenCalled();
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+    expect(host.querySelector('output')?.textContent).toBe(
       'Expense of €10.00 recorded',
     );
     expect(button('Save')).toBeUndefined();
     expect(close).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -173,10 +175,12 @@ describe('the new account form', () => {
       name.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => button('Create account')!.click());
-    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+    expect(host.querySelector('output')?.textContent).toBe(
       'Account “Piggy bank” created',
     );
-    act(() => vi.advanceTimersByTime(1000));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
     expect(close).toHaveBeenCalledOnce();
   });
 });

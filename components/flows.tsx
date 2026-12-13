@@ -312,10 +312,10 @@ function Footer({
   return (
     <div className="sheet-foot">
       {saved ? (
-        <p className="saved" role="status">
+        <output className="saved">
           <Check aria-hidden="true" />
           {saved}
-        </p>
+        </output>
       ) : (
         children
       )}
@@ -407,7 +407,7 @@ export function QuickAdd({ w, open }: FlowProps) {
 // Once chosen, the list folds down to the choice, so the form stays short.
 function SidePicker({
   w,
-  role,
+  end,
   label,
   outside,
   value,
@@ -417,7 +417,7 @@ function SidePicker({
   onChange,
 }: {
   w: Wealth;
-  role: 'from' | 'to';
+  end: 'from' | 'to';
   label: string;
   outside: string;
   value: string;
@@ -453,7 +453,7 @@ function SidePicker({
       });
   });
   // Read once: the order should not shift while the person is choosing.
-  const [recent] = useState(() => recentSides(role, new Set(options.keys())));
+  const [recent] = useState(() => recentSides(end, new Set(options.keys())));
   const pick = (key: string) => {
     setEditing(false);
     onChange(key);
@@ -643,7 +643,7 @@ export function MovementFlow({
 
       <SidePicker
         w={w}
-        role="from"
+        end="from"
         label={t().common.from}
         outside={t().common.newMoney}
         value={draft.from}
@@ -656,7 +656,7 @@ export function MovementFlow({
       />
       <SidePicker
         w={w}
-        role="to"
+        end="to"
         label={t().common.to}
         outside={t().common.spent}
         value={draft.to}
@@ -2133,7 +2133,7 @@ export function RecurringSheet({
         <AmountInput label={t().common.amount} value={raw} onChange={setRaw} />
         <SidePicker
           w={w}
-          role="from"
+          end="from"
           label={t().common.from}
           outside={t().common.newMoney}
           value={from}
@@ -2145,7 +2145,7 @@ export function RecurringSheet({
         />
         <SidePicker
           w={w}
-          role="to"
+          end="to"
           label={t().common.to}
           outside={t().common.spent}
           value={to}
