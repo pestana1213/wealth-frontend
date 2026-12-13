@@ -46,6 +46,7 @@ import { isNative } from '@/lib/platform';
 import { serverUrl } from '@/lib/server';
 import { useTheme } from '@/lib/theme';
 import { back } from '@/lib/back';
+import { tabDirection } from '@/lib/motion';
 import { dropMove, moveWanted, wantMove } from '@/lib/use-move';
 import { useWealth, type Wealth } from '@/lib/use-wealth';
 
@@ -65,6 +66,14 @@ const tabFromHash = (): Tab => {
   return TABS.some((item) => item.id === hash) ? (hash as Tab) : 'inicio';
 };
 const viewFromHash = () => hashParts()[1] ?? '';
+const TAB_ORDER = TABS.map((item) => item.id);
+type Nav = { tab: Tab; dir: -1 | 0 | 1 };
+const moveTo =
+  (next: Tab) =>
+  (previous: Nav): Nav =>
+    previous.tab === next
+      ? previous
+      : { tab: next, dir: tabDirection(TAB_ORDER, previous.tab, next) };
 
 // Drag down from the top of the page to reload, as phones have taught everyone.
 function usePullToRefresh(enabled: boolean, onRefresh: () => Promise<void>) {
@@ -175,7 +184,9 @@ export default function Page() {
   const [theme, setTheme] = useTheme();
   // Subscribed here, at the root, so a new language renders the whole tree.
   const [language] = useLanguage();
-  const [tab, setTab] = useState<Tab>('inicio');
+  // The tab and the way the dock moved to reach it, for the slide in.
+  const [nav, setNav] = useState<Nav>({ tab: 'inicio', dir: 0 });
+  const tab = nav.tab;
   const [view, setView] = useState('');
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -189,12 +200,12 @@ export default function Page() {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      setTab(tabFromHash());
+      setNav({ tab: tabFromHash(), dir: 0 });
       setView(viewFromHash());
       setIntro(!introSeen());
     });
     const follow = () => {
-      setTab(tabFromHash());
+      setNav(moveTo(tabFromHash()));
       setView(viewFromHash());
       window.scrollTo({ top: 0 });
     };
@@ -433,7 +444,7 @@ export default function Page() {
               {w.error}
             </p>
           )}
-          <main key={tab} className="tab-view">
+          <main key={tab} className="tab-view" data-dir={nav.dir}>
             {tab === 'inicio' && <HomeScreen w={w} open={open} go={go} />}
             {tab === 'contas' && <AccountsScreen w={w} open={open} go={go} />}
             {tab === 'finalidades' && (
@@ -443,7 +454,12 @@ export default function Page() {
               <HistoryScreen w={w} open={open} go={go} view={view} />
             )}
           </main>
-          <nav className="dock" aria-label={t().shell.navigation}>
+          <nav
+            className="dock"
+            aria-label={t().shell.navigation}
+            style={{ ['--tab' as string]: TAB_ORDER.indexOf(tab) }}
+          >
+            <span className="dock-dot" aria-hidden="true" />
             {TABS.slice(0, 2).map((item) => (
               <DockTab key={item.id} item={item} tab={tab} go={go} />
             ))}
