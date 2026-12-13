@@ -206,6 +206,9 @@ export const en = {
     missingPlace: 'Choose an account or bucket',
     sameSides: 'From and to are the same',
     onlyHas: (name: string, amount: string) => `${name} only has ${amount}`,
+    // Under the "from" picker: what is wrong and what to do about it.
+    bucketShort: (name: string, amount: string) =>
+      `${name} only has ${amount}. Lower the amount or take it from somewhere else.`,
     outside: 'outside',
     theAmount: 'The amount',
     pickSides: 'Choose where the money comes from and where it goes.',
@@ -565,6 +568,8 @@ export const en = {
     recurring: 'Recurring',
   },
   movementForm: {
+    recent: 'Recent',
+    change: 'Change',
     typeFollows: 'The type follows from and to',
     whatHappens: 'What will happen',
     repeat: 'Repeat',
@@ -963,5 +968,13 @@ export const en = {
       `Confirm “${name}” for ${amount}`,
     skip: (name: string) => `Skip “${name}”`,
     unknown: '…',
+  },
+  // Shown in place of the save button for a moment after it worked.
+  saved: {
+    recorded: (what: string, amount: string) => `${what} of ${amount} recorded`,
+    recurring: (name: string) => `Recurring “${name}” created`,
+    account: (name: string) => `Account “${name}” created`,
+    bucket: (name: string) => `Bucket “${name}” created`,
+    goal: (amount: string) => `Goal of ${amount} set`,
   },
 };

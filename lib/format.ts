@@ -8,6 +8,7 @@ const FORMATS = {
     notation: 'compact',
     maximumFractionDigits: 1,
   },
+  whole: { maximumFractionDigits: 0 },
 } satisfies Record<string, Intl.NumberFormatOptions>;
 
 // One formatter per locale and kind, built on first use: the language can
@@ -97,9 +98,70 @@ export function parseAmount(raw: string): string {
   return Number.isFinite(value) && value > 0 ? value.toFixed(2) : '';
 }
 
+// Where the language puts the currency symbol, for the amount field.
+export function amountSymbol() {
+  const parts = formatter('currency').formatToParts(1);
+  const at = (type: string) => parts.findIndex((part) => part.type === type);
+  return {
+    symbol: parts[at('currency')]?.value ?? '€',
+    before: at('currency') < at('integer'),
+  };
+}
+
+// Where the decimal mark of what was typed sits, or -1. The other mark counts
+// only when it was just typed last: a keypad may offer only that one.
+function decimalAt(text: string) {
+  const decimal = decimalMark();
+  const at = text.indexOf(decimal);
+  if (at >= 0) return at;
+  const other = decimal === ',' ? '.' : ',';
+  return text.endsWith(other) ? text.length - 1 : -1;
+}
+
+// Most digits a whole part takes, so it stays an exact number.
+const WHOLE_DIGITS = 12;
+
+// What the amount field shows as a person types: the whole part grouped as
+// the language groups it, the language's decimal mark, at most two decimals.
+// parseAmount reads it back.
+export function typedAmount(raw: string): string {
+  const text = raw.replace(/[^\d.,]/g, '');
+  const at = decimalAt(text);
+  const whole = (at < 0 ? text : text.slice(0, at))
+    .replace(/\D/g, '')
+    .replace(/^0+(?=\d)/, '')
+    .slice(0, WHOLE_DIGITS);
+  const grouped = whole ? formatter('whole').format(Number(whole)) : '';
+  if (at < 0) return grouped;
+  const cents = text
+    .slice(at + 1)
+    .replace(/\D/g, '')
+    .slice(0, 2);
+  return `${grouped || '0'}${decimalMark()}${cents}`;
+}
+
+// Where the caret goes once typedAmount has reshaped the text: after the same
+// digits, and after the decimal mark if it was before the caret.
+export function caretFor(raw: string, caret: number, shown: string): number {
+  if (caret >= raw.length) return shown.length;
+  const before = raw.slice(0, caret);
+  const digits = before.replace(/\D/g, '').replace(/^0+(?=\d)/, '').length;
+  const pastMark =
+    decimalAt(raw.replace(/[^\d.,]/g, '')) >= 0 &&
+    decimalAt(before.replace(/[^\d.,]/g, '')) >= 0;
+  const mark = decimalMark();
+  let seen = 0;
+  for (let index = 0; index < shown.length; index++) {
+    if (seen === digits && (!pastMark || shown.slice(0, index).includes(mark)))
+      return index;
+    if (/\d/.test(shown[index])) seen++;
+  }
+  return shown.length;
+}
+
 // An amount as the person would type it, to start an input with.
 export const amountForInput = (value: number | string) =>
-  Number(value).toFixed(2).replace('.', decimalMark());
+  typedAmount(Number(value).toFixed(2).replace('.', decimalMark()));
 
 export const initial = (name?: string) =>
   (name || '?').trim().slice(0, 1).toUpperCase();

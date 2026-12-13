@@ -1,7 +1,19 @@
 'use client';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react';
 import { X } from 'lucide-react';
-import { amountForInput, moneyParts } from '@/lib/format';
+import {
+  amountForInput,
+  amountSymbol,
+  caretFor,
+  moneyParts,
+  typedAmount,
+} from '@/lib/format';
 import { languages, t, useLanguage } from '@/lib/i18n';
 import {
   dragOffset,
@@ -195,6 +207,8 @@ export type ChipOption = {
   sub?: string;
   color?: string;
   hatched?: boolean;
+  // Holds less than the amount asked for.
+  short?: boolean;
 };
 export function Chip({
   option,
@@ -210,14 +224,11 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       className="chip"
+      data-short={option.short || undefined}
+      style={option.color ? { ['--c' as string]: option.color } : undefined}
       onClick={() => onPick(option.id)}
     >
-      {option.color && (
-        <i
-          className={option.hatched ? 'dot hatched' : 'dot'}
-          style={{ ['--c' as string]: option.color }}
-        />
-      )}
+      {option.color && <i className={option.hatched ? 'dot hatched' : 'dot'} />}
       <span>
         {option.label}
         {option.sub && <small>{option.sub}</small>}
@@ -329,44 +340,69 @@ export function Field({
   );
 }
 
-// A large, keyboard-friendly amount entry. Keeps the raw text; callers parse it.
+// A large, keyboard-friendly amount entry. It groups the digits as they are
+// typed, in the language's way; callers parse the text with parseAmount.
+// `hero`: the amount is what the sheet is about, so it is drawn big and
+// centred.
 export function AmountInput({
   value,
   onChange,
   focusOnMount,
   label = t().common.amount,
   name,
+  hero = false,
 }: {
   value: string;
   onChange: (raw: string) => void;
   focusOnMount?: boolean;
   label?: string;
   name?: string;
+  hero?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
   useEffect(() => {
     if (!focusOnMount) return;
     // After the sheet animation, so the keyboard does not fight it.
     const timer = setTimeout(() => ref.current?.focus(), 260);
     return () => clearTimeout(timer);
   }, [focusOnMount]);
+  // Regrouping rewrites the text: put the caret back among the same digits.
+  useLayoutEffect(() => {
+    const input = ref.current;
+    if (caret.current === null || !input) return;
+    if (document.activeElement === input)
+      input.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [value]);
+  const { symbol, before } = amountSymbol();
+  const sign = <span aria-hidden="true">{symbol}</span>;
   return (
-    <label className="amount">
+    <label className={hero ? 'amount hero' : 'amount'}>
       <span className="field-label">{label}</span>
       <span className="amount-box">
+        {before && sign}
         <input
           ref={ref}
           name={name}
           inputMode="decimal"
+          enterKeyHint="done"
           autoComplete="off"
           placeholder={amountForInput(0)}
           value={value}
-          onChange={(event) =>
-            onChange(event.target.value.replace(/[^\d.,\s]/g, ''))
-          }
+          onChange={(event) => {
+            const raw = event.target.value;
+            const shown = typedAmount(raw);
+            caret.current = caretFor(
+              raw,
+              event.target.selectionStart ?? raw.length,
+              shown,
+            );
+            onChange(shown);
+          }}
           style={{ ['--len' as string]: Math.max(4, value.length || 4) }}
         />
-        <span aria-hidden="true">€</span>
+        {!before && sign}
       </span>
     </label>
   );

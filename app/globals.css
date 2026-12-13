@@ -3145,6 +3145,15 @@ input[type='date'].input {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* flows: the save confirmation and the amount rule. :root outranks the
+     flows block at the end of the file. */
+  :root .sheet-foot .saved,
+  :root .sheet-foot .saved svg {
+    animation: none;
+  }
+  :root .amount.hero .amount-box::after {
+    transition: none;
+  }
 }
 
 @layer base {
@@ -4177,5 +4186,182 @@ dialog.sheet::backdrop {
   .dock-plus:active,
   .sheet-grip:active > span {
     transform: none;
+  }
+}
+
+/* ===== SLICE: flows (amount entry, side picker, save confirmation, + menu) ===== */
+
+/* The amount a sheet is about: big, centred, the symbol where the language
+   puts it, a short rule under it that darkens while typing. */
+.amount.hero {
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0 6px;
+  text-align: center;
+}
+.amount.hero .field-label {
+  color: var(--ink-3);
+}
+.amount.hero .amount-box {
+  position: relative;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.amount.hero .amount-box::before,
+.amount.hero .amount-box::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 64px;
+  height: 3px;
+  margin-left: -32px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.amount.hero .amount-box::after {
+  background: var(--ink);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity 0.18s ease-out,
+    transform 0.24s var(--ease);
+}
+.amount.hero .amount-box:focus-within::after {
+  opacity: 1;
+  transform: scaleX(1.5);
+}
+.amount.hero .amount-box input {
+  flex: 0 1 auto;
+  /* Digits are tabular, so ch tracks the text; field-sizing does it exactly
+     where the WebView knows it. */
+  width: calc(var(--len) * 1ch + 0.15em);
+  font-size: clamp(32px, calc(640px / (var(--len) + 3)), 56px);
+  line-height: 1.1;
+  text-align: center;
+  caret-color: var(--ink);
+}
+@supports (field-sizing: content) {
+  .amount.hero .amount-box input {
+    field-sizing: content;
+    width: auto;
+    min-width: 1ch;
+  }
+}
+.amount.hero .amount-box > span {
+  font-size: clamp(22px, calc(380px / (var(--len) + 3)), 32px);
+}
+.flow > .effect-tag:has(+ .amount.hero) {
+  align-self: center;
+}
+.amount-box input::placeholder {
+  color: var(--ink-3);
+  opacity: 0.45;
+}
+
+/* Side picker: the sides used last on top, a chosen side folded to itself. */
+.side-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.side-recent > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.side-chosen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.side-chosen .text-btn {
+  align-self: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.side-picker .chip[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--c, var(--ink)) 9%, var(--surface));
+}
+.side-picker .dot {
+  width: 12px;
+  height: 12px;
+}
+.chip[data-short] small {
+  color: var(--out);
+}
+.side-picker > .field-hint.out {
+  font-weight: 500;
+}
+
+/* After saving: the button's place says what was done, then the sheet goes. */
+.sheet-foot .saved {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--in-wash);
+  color: var(--in);
+  font-weight: 650;
+  font-size: 15px;
+  text-align: center;
+  animation: saved-in 0.2s ease-out both;
+}
+.sheet-foot .saved svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.6;
+  animation: saved-check 0.28s var(--spring) both;
+}
+@keyframes saved-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes saved-check {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-12deg);
+  }
+}
+
+/* The + menu: the four actions in the colours of the home quick actions. */
+.quick-sheet .tile {
+  gap: 2px;
+  padding: 14px 14px 16px;
+}
+.quick-sheet .tile-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
+}
+.quick-sheet .tile b {
+  margin-top: 10px;
+}
+
+/* Keep the sheet, and so its save button, above the on-screen keyboard
+   (--keyboard comes from lib/keyboard.ts; 0 when the page shrinks itself). */
+dialog.sheet {
+  bottom: var(--keyboard, 0px);
+}
+@media (max-width: 699px) {
+  dialog.sheet,
+  .sheet-panel {
+    max-height: calc(100dvh - var(--safe-top) - 16px - var(--keyboard, 0px));
   }
 }
