@@ -378,15 +378,18 @@ export function useWealth() {
               : { ...current, state: 'syncing' },
           );
           const { offline, waiting, refused } = await store.sync();
+          const [pulled, list] = await Promise.all([
+            offline ? copy : store.copy(),
+            store.refusedChanges(),
+          ]);
           if (user.current !== pulledFor) return;
-          const pulled = offline ? copy : await store.copy();
           setSync({
             state: offline ? 'offline' : 'online',
             waiting,
             refused,
             lastSyncedAt: pulled?.syncedAt,
           });
-          setCouldntSync(await store.refusedChanges());
+          setCouldntSync(list);
         } else {
           await store.pull(pulledFor);
           const pulled = await store.copy();
