@@ -23,6 +23,7 @@ function render(mode: Mode) {
     me: { userId: 'u1', name: 'Ana Lima', email: 'ana@example.com' },
     data: { userId: 'u1' },
     chooseMode,
+    sync: { state: 'online', waiting: 0, refused: 0 },
   } as unknown as Wealth;
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

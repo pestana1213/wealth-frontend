@@ -181,7 +181,7 @@ async function loadTransactions(
 
 const RECURRING = `id, name, ${SIDES}, transaction_amount AS amount, category,
   frequency, day, starts_on AS startsOn, ends_on AS endsOn, mode,
-  next_on AS nextOn, version`;
+  next_on AS nextOn, version, pending_reason AS pendingReason`;
 
 // Recurrings are deleted softly: a deleted one is never loaded.
 async function loadRecurrings(

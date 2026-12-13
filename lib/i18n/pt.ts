@@ -346,6 +346,15 @@ export const pt: Messages = {
     offlineWaiting: (count) =>
       `${count} ${count === 1 ? 'alteração está' : 'alterações estão'} à espera de envio.`,
     offlineSince: (when) => `A mostrar os teus dados de ${when}.`,
+    syncing: 'A sincronizar',
+    syncState: (state, waiting, refused) =>
+      [
+        state,
+        waiting ? `${waiting} à espera` : '',
+        refused ? `${refused} por sincronizar` : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
   welcome: {
     hello: (name) => (name ? `Olá, ${name}.` : 'Olá.'),
@@ -479,6 +488,7 @@ export const pt: Messages = {
     newGoal: 'Novo objetivo',
     newGoalHint: 'Quanto queres juntar.',
     settings: 'Definições',
+    sync: 'Sincronização',
   },
   quickAdd: {
     create: 'Criar',
@@ -601,6 +611,9 @@ export const pt: Messages = {
         : `Depois desta ficam mais ${count} por confirmar, uma de cada vez, da mais antiga para a mais recente.`,
     title: 'A confirmar',
     overdue: (count) => ` · +${count} em atraso`,
+    notRecorded: (reason) => `Não foi registado automaticamente: ${reason}`,
+    triedAgain:
+      'O servidor volta a tentar mais tarde. Resolve o que o impede ou muda o recorrente.',
   },
   recurringSheet: {
     gone: 'Este recorrente já não existe.',
@@ -780,6 +793,10 @@ export const pt: Messages = {
     signOutHere: 'Terminar sessão neste dispositivo?',
     signOut: 'Sair',
     signOutHint: 'Sai da tua conta. Tens de voltar a entrar.',
+    signOutLoses: (count) =>
+      count === 1
+        ? 'Uma alteração ainda não chegou ao servidor. Se saíres, é apagada deste dispositivo.'
+        : `${count} alterações ainda não chegaram ao servidor. Se saíres, são apagadas deste dispositivo.`,
     appearance: 'Aparência',
     language: 'Idioma',
     theme: 'Tema',
@@ -804,5 +821,52 @@ export const pt: Messages = {
     push: 'Notificações push',
     pushNotSetUp: 'Ainda não configuradas nesta versão da app.',
     turnOnPush: 'Ativar notificações push',
+  },
+  couldntSync: {
+    online: 'Com ligação',
+    lastSynced: (when) => `Última sincronização ${when}.`,
+    allSent: 'Todas as alterações chegaram ao servidor.',
+    title: 'Por sincronizar',
+    hint: 'O servidor recusou estas alterações, por isso não contam nos teus saldos. Refaz uma para a mudares e guardares outra vez, ou descarta-a.',
+    redo: 'Refazer',
+    discard: 'Descartar',
+    discardThis: 'Descartar esta alteração?',
+    discardAll: (count) =>
+      count === 1
+        ? 'Descartar esta alteração e a que depende dela?'
+        : `Descartar esta alteração e as ${count} que dependem dela?`,
+    discarded: 'Alteração descartada',
+    dependants:
+      'Estas dependem dela e vão com ela quando a refazes ou descartas:',
+    dependsOn: 'Depende de uma alteração que não sincronizou.',
+    stale: 'Mudou noutro dispositivo depois de fazeres esta alteração.',
+    field: 'Campo',
+    yours: 'A tua alteração',
+    theirs: 'No servidor',
+    noReason: 'O servidor não deu motivo.',
+    onlyDiscard:
+      'Aqui não há nada para mudar: se ainda a queres, faz outra vez no ecrã dela.',
+    redoing:
+      'A refazer uma alteração que não sincronizou. Ao guardar, substitui-a.',
+    on: (day) => `Em ${day}`,
+    reverse: 'Reverter um movimento',
+    createAccount: (name, amount) => `Criar a conta «${name}» com ${amount}`,
+    updateAccount: (name) => `Editar a conta «${name}»`,
+    createValuation: (value, account) =>
+      `Registar ${value} como valor de «${account}»`,
+    createBucket: (name, account, amount) =>
+      `Criar a finalidade «${name}» em «${account}» com ${amount}`,
+    updateBucket: (name) => `Editar a finalidade «${name}»`,
+    archiveBucket: (name) => `Arquivar a finalidade «${name}»`,
+    createGoal: (amount, bucket) =>
+      `Definir um objetivo de ${amount} para «${bucket}»`,
+    updateGoal: (bucket) => `Editar um objetivo de «${bucket}»`,
+    deleteGoal: (bucket) => `Remover um objetivo de «${bucket}»`,
+    createRecurring: (name) => `Criar o recorrente «${name}»`,
+    updateRecurring: (name) => `Editar o recorrente «${name}»`,
+    deleteRecurring: (name) => `Apagar o recorrente «${name}»`,
+    confirm: (name, amount) => `Confirmar «${name}» por ${amount}`,
+    skip: (name) => `Saltar «${name}»`,
+    unknown: '…',
   },
 };

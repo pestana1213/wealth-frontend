@@ -138,6 +138,9 @@ export type RecurringRow = Schedule & {
   mode: RecurringMode;
   nextOn: string | null;
   version: Version;
+  // Server mode: why the server's AUTO job could not record the occurrence
+  // at nextOn. Null or absent otherwise.
+  pendingReason?: string | null;
 };
 
 // Which occurrence of which recurring a movement records.
@@ -584,19 +587,24 @@ const dueThrough = (rows: RecurringRow[], today: string) =>
     );
 
 // GET /v1/recurring/due: each CONFIRM occurrence due through today and not
-// yet confirmed or skipped. One late by three periods is there three times.
+// yet confirmed or skipped, and each AUTO one the server's job could not
+// record, with its reason. One late by three periods is there three times.
 export const dueOccurrences = (
   rows: RecurringRow[],
   today: string,
 ): DueOccurrence[] =>
   dueThrough(
-    rows.filter((recurring) => recurring.mode === 'CONFIRM'),
+    rows.filter(
+      (recurring) => recurring.mode === 'CONFIRM' || recurring.pendingReason,
+    ),
     today,
   ).map(({ recurring, on }) => ({
     recurringId: recurring.id,
     name: recurring.name,
     dueOn: on,
     ...movement(recurring),
+    reason:
+      recurring.mode === 'AUTO' ? (recurring.pendingReason ?? null) : null,
   }));
 
 // An AUTO recurring the ledger refused to record: its oldest occurrence

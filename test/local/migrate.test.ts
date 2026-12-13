@@ -34,9 +34,8 @@ const meta = async () =>
     ),
   );
 
-// One past the last migration this app has.
-const NEXT = MIGRATIONS.length + 1;
-
+// One past the app's latest migration.
+const NEXT = MIGRATIONS.at(-1)!.version + 1;
 const failing: Migration = {
   version: NEXT,
   up: async (tx) => {

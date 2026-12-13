@@ -362,6 +362,16 @@ export const en = {
     offlineWaiting: (count: number) =>
       `${count} ${count === 1 ? 'change is' : 'changes are'} waiting to be sent.`,
     offlineSince: (when: string) => `Showing your data as of ${when}.`,
+    syncing: 'Syncing',
+    // The header's connection indicator, read aloud.
+    syncState: (state: string, waiting: number, refused: number) =>
+      [
+        state,
+        waiting ? `${waiting} waiting` : '',
+        refused ? `${refused} could not sync` : '',
+      ]
+        .filter(Boolean)
+        .join(', '),
   },
   welcome: {
     hello: (name?: string) => (name ? `Hi, ${name}.` : 'Hi.'),
@@ -496,6 +506,7 @@ export const en = {
     newGoal: 'New goal',
     newGoalHint: 'How much you want to save.',
     settings: 'Settings',
+    sync: 'Sync',
   },
   quickAdd: {
     create: 'Create',
@@ -624,6 +635,11 @@ export const en = {
         : `After this one, there are ${count} more to confirm, one at a time, oldest first.`,
     title: 'To confirm',
     overdue: (count: number) => ` · +${count} overdue`,
+    // An automatic recurring wealth-service could not record. Nobody can
+    // confirm it by hand; the server tries again.
+    notRecorded: (reason: string) => `Not recorded automatically: ${reason}`,
+    triedAgain:
+      'The server tries again later. Fix what stops it, or change the recurring transaction.',
   },
   recurringSheet: {
     gone: 'This recurring transaction no longer exists.',
@@ -805,6 +821,10 @@ export const en = {
     signOutHere: 'Sign out on this device?',
     signOut: 'Sign out',
     signOutHint: 'Leaves your account. You will need to sign in again.',
+    signOutLoses: (count: number) =>
+      count === 1
+        ? 'One change has not reached the server. Signing out deletes it from this device.'
+        : `${count} changes have not reached the server. Signing out deletes them from this device.`,
     appearance: 'Appearance',
     language: 'Language',
     theme: 'Theme',
@@ -829,5 +849,58 @@ export const en = {
     push: 'Push notifications',
     pushNotSetUp: 'Not set up in this version of the app yet.',
     turnOnPush: 'Turn on push notifications',
+  },
+  // Server mode's connection state and the changes the server refused.
+  couldntSync: {
+    online: 'Online',
+    lastSynced: (when: string) => `Last synced ${when}.`,
+    allSent: 'Every change has reached the server.',
+    title: "Couldn't sync",
+    hint: 'The server refused these changes, so they are not in your balances. Redo one to change it and save it again, or discard it.',
+    redo: 'Redo',
+    discard: 'Discard',
+    discardThis: 'Discard this change?',
+    discardAll: (count: number) =>
+      count === 1
+        ? 'Discard this change and the one that depends on it?'
+        : `Discard this change and the ${count} that depend on it?`,
+    discarded: 'Change discarded',
+    dependants:
+      'These depend on it, and go with it when you redo or discard it:',
+    dependsOn: 'Depends on a change that could not sync.',
+    stale: 'Changed on another device after you made this change.',
+    field: 'Field',
+    yours: 'Your change',
+    theirs: 'On the server',
+    noReason: 'The server gave no reason.',
+    onlyDiscard:
+      'Nothing here to change: do it again from its screen if you still want it.',
+    redoing: "Redoing a change that couldn't sync. Saving replaces it.",
+    on: (day: string) => `On ${day}`,
+    // What each change was, in plain words.
+    reverse: 'Reverse a transaction',
+    createAccount: (name: string, amount: string) =>
+      `Create the account “${name}” with ${amount}`,
+    updateAccount: (name: string) => `Edit the account “${name}”`,
+    createValuation: (value: string, account: string) =>
+      `Record ${value} as the value of “${account}”`,
+    createBucket: (name: string, account: string, amount: string) =>
+      `Create the bucket “${name}” in “${account}” with ${amount}`,
+    updateBucket: (name: string) => `Edit the bucket “${name}”`,
+    archiveBucket: (name: string) => `Archive the bucket “${name}”`,
+    createGoal: (amount: string, bucket: string) =>
+      `Set a goal of ${amount} for “${bucket}”`,
+    updateGoal: (bucket: string) => `Edit a goal of “${bucket}”`,
+    deleteGoal: (bucket: string) => `Remove a goal of “${bucket}”`,
+    createRecurring: (name: string) =>
+      `Create the recurring transaction “${name}”`,
+    updateRecurring: (name: string) =>
+      `Edit the recurring transaction “${name}”`,
+    deleteRecurring: (name: string) =>
+      `Delete the recurring transaction “${name}”`,
+    confirm: (name: string, amount: string) =>
+      `Confirm “${name}” for ${amount}`,
+    skip: (name: string) => `Skip “${name}”`,
+    unknown: '…',
   },
 };
