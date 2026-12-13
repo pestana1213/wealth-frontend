@@ -7,6 +7,7 @@ import { uuidv7 } from '@/lib/local/schema';
 import { openLocalStore } from '@/lib/local/store';
 import {
   differences,
+  finishMove,
   MoveInterrupted,
   MoveRefused,
   planMove,
@@ -306,6 +307,44 @@ describe('a move into the fake server', () => {
     // Done: a later look at the server finds no move under way, and data.
     await expect(
       prepareMove(local.db, third, 'server-user', TODAY),
+    ).rejects.toMatchObject({ reason: 'notEmpty' });
+  });
+
+  // Everything is queued, then the device changes before the sending ends.
+  // Opened again, the move goes on and reports the change instead of
+  // refusing at the preview, so the person can still take the server.
+  it('aMoveQueuedInFullFinishesAndReportsWhatDiffers', async () => {
+    const local = await withHistory();
+    const fake = await fakeServer(today);
+    const db = openNodeDb();
+    const first = await serverFor(fake.send, db);
+    const prepared = await prepareMove(local.db, first, 'server-user', TODAY);
+    // The last change is not sent; the ones that wait for an id from the
+    // server went before it.
+    fake.state.failAfter = prepared.steps.length - 1;
+    await expect(runMove(local.db, first, prepared)).rejects.toBeInstanceOf(
+      MoveInterrupted,
+    );
+    await local.store.createTransaction({
+      ...none,
+      fromAccountId: local.ids.main,
+      transactionAmount: '1.00',
+      category: 'OTHER',
+      occurredAt: TODAY,
+      description: 'After the plan',
+    });
+
+    fake.state.failAfter = Infinity;
+    const second = await serverFor(fake.send, db);
+    const resumed = await prepareMove(local.db, second, 'server-user', TODAY);
+    expect(resumed.done).toBe(resumed.steps.length);
+    const left = await runMove(local.db, second, resumed);
+    expect(left).toContainEqual(expect.stringContaining('After the plan'));
+
+    // Taken as it is: the plan is forgotten, and the account holds data.
+    await finishMove(second);
+    await expect(
+      prepareMove(local.db, second, 'server-user', TODAY),
     ).rejects.toMatchObject({ reason: 'notEmpty' });
   });
 

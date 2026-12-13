@@ -416,6 +416,7 @@ export const pt: Messages = {
     doneHint:
       'A partir de agora a app usa o teu servidor. Os dados deste dispositivo ficam aqui.',
     useServer: 'Usar o meu servidor agora',
+    useAnyway: 'Usar o meu servidor mesmo assim',
     differs:
       'Foi tudo enviado, mas o teu servidor não mostra os mesmos dados que este dispositivo:',
     tryAgain: 'Tentar outra vez',

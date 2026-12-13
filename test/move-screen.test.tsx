@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Move } from '@/components/move';
+import { back } from '@/lib/back';
 import { MoveRefused, type Prepared, type Progress } from '@/lib/move';
 
 // The screen over a fake move: lib/move.ts and its stores are tested in
@@ -30,10 +31,12 @@ vi.mock('@/lib/platform', () => ({
 }));
 const prepareMove = vi.fn();
 const runMove = vi.fn();
+const finishMove = vi.fn(async () => {});
 vi.mock('@/lib/move', async (actual) => ({
   ...(await actual<typeof import('@/lib/move')>()),
   prepareMove: (...args: unknown[]) => prepareMove(...args),
   runMove: (...args: unknown[]) => runMove(...args),
+  finishMove: () => finishMove(),
 }));
 
 const prepared: Prepared = {
@@ -145,4 +148,29 @@ it('showsWhatStillDiffersAfterSending', async () => {
   await act(async () => button('Move my data')!.click());
   expect(host.textContent).toContain('does not show the same data');
   expect(host.textContent).toContain('movements: missing');
+  // Comparing again would find the same: the person takes the server as
+  // it is, or stays on this device.
+  expect(button('Try again')).toBeUndefined();
+  await act(async () => button('Use my server anyway')!.click());
+  expect(finishMove).toHaveBeenCalled();
+  expect(onUseServer).toHaveBeenCalled();
+});
+
+// Android's back button, which the page would otherwise take to leave the app.
+it('takesBackAsNotNowButNotWhileItSends', async () => {
+  const leave = vi.fn();
+  await render();
+  runMove.mockReturnValue(new Promise(() => {}));
+  await act(async () => button('Move my data')!.click());
+  act(() => back(leave));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(leave).not.toHaveBeenCalled();
+});
+
+it('closesOnBackFromThePreview', async () => {
+  const leave = vi.fn();
+  await render();
+  act(() => back(leave));
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(leave).not.toHaveBeenCalled();
 });

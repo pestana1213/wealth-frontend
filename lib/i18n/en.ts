@@ -439,6 +439,7 @@ export const en = {
     doneHint:
       'From now on the app uses your server. The data on this device stays here.',
     useServer: 'Use my server now',
+    useAnyway: 'Use my server anyway',
     differs:
       'Everything was sent, but your server does not show the same data as this device:',
     tryAgain: 'Try again',

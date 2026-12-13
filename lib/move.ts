@@ -860,7 +860,9 @@ export async function prepareMove(
       `${describe(left[error.index])}: ${error.message}`,
     ]);
   }
-  if (found.length) throw new MoveRefused('differs', found);
+  // With every step queued, what differs is for runMove to report once it
+  // has sent them: refusing here would leave no way to take the server.
+  if (found.length && left.length) throw new MoveRefused('differs', found);
   return { preview: plan.preview, steps, done };
 }
 
@@ -942,9 +944,13 @@ export async function runMove(
   const found = await server.rehearse([], async (copy) =>
     differences(await readData(device), await readData(copy)),
   );
-  if (!found.length)
-    await server.writeAll([], (tx) =>
-      tx.run('DELETE FROM meta WHERE key IN (?, ?)', [PLAN, DONE]),
-    );
+  if (!found.length) await finishMove(server);
   return found;
 }
+
+// Forgets the move's plan: the server's account is the person's now, so a
+// later move into it is refused as not empty instead of resumed.
+export const finishMove = (server: ServerStore) =>
+  server.writeAll([], (tx) =>
+    tx.run('DELETE FROM meta WHERE key IN (?, ?)', [PLAN, DONE]),
+  );

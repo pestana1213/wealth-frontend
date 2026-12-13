@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { RefreshCw, Server } from 'lucide-react';
 import { Alert } from '@/components/kit';
+import { useBack } from '@/lib/back';
 import { ServerInput } from '@/components/server-settings';
 import { day } from '@/lib/format';
 import { t } from '@/lib/i18n';
@@ -22,6 +23,10 @@ export function Move({
   const { state } = move;
   const [server, setServer] = useState(serverUrl);
   const say = t().move;
+  // Back is "Not now", but never while the server is asked or sent to.
+  useBack(() => {
+    if (state.step !== 'checking' && state.step !== 'moving') onClose();
+  });
 
   const cancel = (
     <button type="button" className="text-btn logout-link" onClick={onClose}>
@@ -110,12 +115,12 @@ export function Move({
       </>
     );
   else {
-    const [message, details] =
-      state.step === 'differs'
-        ? [say.differs, state.details]
-        : state.step === 'refused'
-          ? [state.message, state.details]
-          : [state.message, []];
+    const sent = state.step === 'differs';
+    const [message, details] = sent
+      ? [say.differs, state.details]
+      : state.step === 'refused'
+        ? [state.message, state.details]
+        : [state.message, []];
     body = (
       <>
         <Alert>{message}</Alert>
@@ -126,7 +131,18 @@ export function Move({
             ))}
           </ul>
         )}
-        {again}
+        {/* Everything was sent: comparing again would find the same. */}
+        {sent ? (
+          <button
+            type="button"
+            className="btn primary wide"
+            onClick={() => void move.accept().then(onUseServer)}
+          >
+            <Server /> {say.useAnyway}
+          </button>
+        ) : (
+          again
+        )}
         {cancel}
       </>
     );
