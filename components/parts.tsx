@@ -69,11 +69,14 @@ export function TxRow({
   item,
   status,
   accountOf,
+  recorded,
   onOpen,
 }: {
   item: Transaction;
   status?: 'reversal' | 'reversed';
   accountOf: AccountOf;
+  // Which device recorded it (lib/history recordedOn); empty says nothing.
+  recorded?: string;
   onOpen: () => void;
 }) {
   const value = Number(item.transactionAmount) || 0;
@@ -92,6 +95,7 @@ export function TxRow({
         <small>
           {status === 'reversed' ? t().parts.reversed : ''}
           {movementRoute(item)}
+          {recorded ? ` · ${recorded}` : ''}
         </small>
       </span>
       <span className="tx-amount">

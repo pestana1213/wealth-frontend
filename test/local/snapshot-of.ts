@@ -46,14 +46,14 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     'SELECT id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS goalObjective, COALESCE(version, 0) AS version FROM goals WHERE deleted_at IS NULL',
   );
   const transactions = await db.query<
-    Omit<Snapshot['transactions'][number], 'transactionAmount' | 'deviceId'> & {
+    Omit<Snapshot['transactions'][number], 'transactionAmount'> & {
       amount: number;
     }
   >(
     `SELECT id, ${SIDES}, transaction_amount AS amount, type, category,
        occurred_at AS occurredAt, description, reversal_of AS reversalOf,
        recurring_id AS recurringId, occurrence_on AS occurrenceOn,
-       created_at AS createdAt
+       device_id AS deviceId, created_at AS createdAt
      FROM transactions`,
   );
   const valuations = await db.query<{
@@ -95,7 +95,6 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     transactions: transactions.map(({ amount, ...row }) => ({
       ...row,
       transactionAmount: text(amount),
-      deviceId: null,
     })),
     valuations: valuations.map(({ value, invested, ...row }) => ({
       ...row,

@@ -44,5 +44,6 @@ function historyItem(row: TransactionRow, places: Places): Transaction {
     occurredAt: row.occurredAt,
     description: row.description,
     reversalOf: row.reversalOf,
+    deviceId: row.deviceId ?? null,
   };
 }

@@ -3,7 +3,7 @@ import {
   FORMAT_VERSION,
   SCHEMA_V1,
   SCHEMA_V2,
-  SCHEMA_V3,
+  SCHEMA_V4,
   uuidv7,
 } from '@/lib/local/schema';
 
@@ -28,9 +28,18 @@ export const MIGRATIONS: readonly Migration[] = [
     },
   },
   {
+    // Plan 3 F4: the device that recorded each movement, as the server's
+    // snapshot names it. Null for one recorded before devices were tracked
+    // and for one the AUTO job recorded.
     version: 3,
     up: async (tx) => {
-      for (const statement of SCHEMA_V3) await tx.run(statement);
+      await tx.run('ALTER TABLE transactions ADD COLUMN device_id TEXT');
+    },
+  },
+  {
+    version: 4,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V4) await tx.run(statement);
     },
   },
 ];

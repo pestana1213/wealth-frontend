@@ -134,6 +134,9 @@ export type Transaction = {
   description: string | null;
   // Set on a reversal: the movement it undoes.
   reversalOf?: string | null;
+  // The device that recorded it (X-Device-Id); null when none did, as for
+  // the AUTO job or a movement from before devices were tracked.
+  deviceId?: string | null;
 };
 // One page of GET /transactions?page=N, newest first. `page` is zero-based.
 export type TransactionPage = {

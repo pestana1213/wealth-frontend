@@ -145,3 +145,61 @@ it('forgetsTheCopyOnClear', async () => {
   expect(await store.copy()).toBeNull();
   expect((await store.dashboard()).accounts).toEqual([]);
 });
+
+it('keepsWhichDeviceRecordedEachMovement', async () => {
+  const main = '00000000-0000-4000-8000-000000000001';
+  const movement = (id: string, deviceId: string | null) => ({
+    id,
+    fromAccountId: null,
+    fromBucketId: null,
+    toAccountId: main,
+    toBucketId: null,
+    transactionAmount: '1.00',
+    type: 'INCOME' as const,
+    category: 'OTHER' as const,
+    occurredAt: '2026-12-01',
+    description: null,
+    reversalOf: null,
+    recurringId: null,
+    occurrenceOn: null,
+    deviceId,
+    createdAt: `2026-12-01T10:00:0${id.at(-1)}Z`,
+  });
+  const [{ value: device }] = await db.query<{ value: string }>(
+    "SELECT value FROM meta WHERE key = 'device_id'",
+  );
+  expect(store.device).toBe(device);
+  answer = async () => ({
+    ...snapshotWith('Main', '3.00'),
+    transactions: [
+      movement('00000000-0000-4000-8000-000000000011', device),
+      movement('00000000-0000-4000-8000-000000000012', 'other-device'),
+      movement('00000000-0000-4000-8000-000000000013', null),
+    ],
+  });
+  await store.pull('u1');
+  const pulled = (await store.transactions(0)).content;
+  expect(
+    Object.fromEntries(pulled.map((t) => [t.transactionId.at(-1), t.deviceId])),
+  ).toEqual({ '1': device, '2': 'other-device', '3': null });
+
+  // Recorded here: this device's id at once, before the server has it.
+  answer = async () => {
+    throw new Unreachable('down');
+  };
+  await store.createTransaction({
+    fromAccountId: main,
+    fromBucketId: null,
+    toAccountId: null,
+    toBucketId: null,
+    transactionAmount: '1',
+    category: 'OTHER',
+    occurredAt: '2026-12-05',
+    description: 'here',
+  });
+  await store.reverseTransaction('00000000-0000-4000-8000-000000000012');
+  const mine = (await store.transactions(0)).content.filter(
+    (t) => t.description === 'here' || t.reversalOf,
+  );
+  expect(mine.map((t) => t.deviceId)).toEqual([device, device]);
+});

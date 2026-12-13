@@ -40,6 +40,9 @@ export type SyncResult = { waiting: number; refused: number; offline: boolean };
 // wealth-service oldest first. Every read comes from the copy, so the
 // screens work the same whether or not the server answers.
 export type ServerStore = WealthStore & {
+  // This device's id, which every request names in X-Device-Id and the
+  // history names for the movements recorded here.
+  device: string;
   // Replaces the copy with the server's data, pulled for `userId`, then
   // applies the changes still waiting on top. Rejects as the request does
   // (Unreachable when there is no answer), leaving the copy as it was.
@@ -301,6 +304,7 @@ export async function openServerStore(
   const writes = writesFor();
 
   return {
+    device,
     register: () => server.register(),
     // The copy's dashboard, under the id the server knows its user by.
     dashboard: async () => {

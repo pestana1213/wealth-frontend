@@ -207,6 +207,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       reversal_of: textOrNull(item, 'reversalOf'),
       recurring_id: textOrNull(item, 'recurringId'),
       occurrence_on: textOrNull(item, 'occurrenceOn'),
+      device_id: textOrNull(item, 'deviceId'),
       created_at: createdAt,
       updated_at: createdAt,
       deleted_at: null,
