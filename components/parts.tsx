@@ -2,13 +2,16 @@
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowDownToDot,
+  ArrowDownUp,
   ArrowLeftRight,
+  ArrowUpFromDot,
   ArrowUpRight,
   Check,
   ChevronRight,
   Landmark,
-  PieChart,
   TrendingUp,
+  Undo2,
 } from 'lucide-react';
 import { Money, Ring } from '@/components/kit';
 import { Sparkline } from '@/components/valuation-chart';
@@ -31,12 +34,23 @@ import { gainOf } from '@/lib/use-wealth';
 // Finds the account a bucket is in, to tell an allocation from a transfer.
 export type AccountOf = (bucketId: string) => string | undefined;
 
+// One family of arrows: in and out of the wealth on the diagonal, between
+// accounts sideways, into and out of a bucket onto a dot (the bucket).
+const EFFECT_ICONS = {
+  INCOME: ArrowDownLeft,
+  EXPENSE: ArrowUpRight,
+  TRANSFER: ArrowLeftRight,
+  ALLOCATE: ArrowDownToDot,
+  DEALLOCATE: ArrowUpFromDot,
+  REALLOCATE: ArrowDownUp,
+} satisfies Record<Effect, unknown>;
+
 export function EffectIcon({ effect }: { effect: Effect }) {
-  if (effect === 'INCOME') return <ArrowDownLeft />;
-  if (effect === 'EXPENSE') return <ArrowUpRight />;
-  return effect === 'TRANSFER' ? <ArrowLeftRight /> : <PieChart />;
+  const Icon = EFFECT_ICONS[effect];
+  return <Icon />;
 }
 
+// A reversal undoes another movement, so it is drawn as that.
 export function MovementIcon({
   item,
   accountOf,
@@ -44,6 +58,7 @@ export function MovementIcon({
   item: Transaction;
   accountOf: AccountOf;
 }) {
+  if (item.reversalOf) return <Undo2 />;
   return <EffectIcon effect={historyEffect(item, accountOf)} />;
 }
 
@@ -85,6 +100,7 @@ export function TxRow({
       type="button"
       className={`tx${status ? ' is-muted' : ''}`}
       data-type={item.type.toLowerCase()}
+      data-effect={historyEffect(item, accountOf).toLowerCase()}
       onClick={onOpen}
     >
       <span className="tx-icon" aria-hidden="true">
