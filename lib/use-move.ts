@@ -4,6 +4,7 @@ import { App as NativeApp } from '@capacitor/app';
 import * as auth from '@/lib/auth';
 import { today } from '@/lib/format';
 import {
+  finishMove,
   MoveRefused,
   prepareMove,
   runMove,
@@ -125,6 +126,11 @@ export function useMove() {
       } catch (error) {
         setState({ step: 'failed', message: (error as Error).message });
       }
+    },
+    // Takes the server as it is after a move that differs: the device keeps
+    // its own copy either way.
+    async accept() {
+      if (server.current) await finishMove(server.current);
     },
     async start(prepared: Prepared) {
       const store = server.current;

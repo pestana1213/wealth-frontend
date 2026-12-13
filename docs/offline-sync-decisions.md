@@ -55,6 +55,14 @@ Plan 3 (offline sync) gave the frontend items F2 to F5. On 2026-12-13 the owner 
   - The sender reads only the oldest waiting change. It used to load every waiting change to take one, which made a 5 000-change backlog take 16.7 s instead of 1.7 s.
   - A pull drops a movement's link to a recurring the snapshot lacks. The service database has no foreign keys, so a deleted recurring left its id behind and every later pull failed.
 
+## F9: device checks after F5 (plan 5)
+
+- **Back on the move screen is "Not now", and does nothing while the app checks the server or sends.** The page keeps Android's one back listener, because Capacitor calls every listener, so a second one could not stop the page from leaving the app. A screen that replaces the page takes the button with `useBack` (`lib/back.ts`). Ordering by mount was rejected: React runs a child's effects before its parent's, so a cold start into a move would put the page's handler on top.
+- **A move that sent everything but still differs can end on the server.** Before, "Try again" compared the same data again, and reopening the app refused the move at the preview, so the person could only stay on the device. Now a plan with every step queued goes on to send and compare, and a difference after sending offers "Use my server anyway", which forgets the plan. The device keeps its copy either way. Differences found before sending still stop the move.
+- **A move crossing midnight needs no rule of its own.** The window is the few seconds between the last switch to AUTO and the final comparison. If the server's job records an occurrence in that window, it shows as a difference, and "Use my server anyway" covers it.
+- **Measured on the emulator, 5 000 movements (5 025 steps):** checking the server, which plans and rehearses the move, took about 8 s. Copying took about 27 s. Sending took about 5 minutes: one request per step, about 60 ms each. In Node against the local service, sending took 31.5 s. Killing the app at 2 750 copied steps and reopening it went on from 2 750, and the server ended with each movement once.
+- **Not measured: the same move in a browser,** where each batch saves the whole database to IndexedDB. This machine has no browser to drive.
+
 ## Found on the device
 
 - **The pull-to-refresh circle sat over the header on Android** (on main since before F2). Its CSS multiplied a length by an angle, so Android's WebView dropped the whole transform. `--pull` is now a plain number.

@@ -45,6 +45,7 @@ import { readReminders, syncReminders } from '@/lib/notifications';
 import { isNative } from '@/lib/platform';
 import { serverUrl } from '@/lib/server';
 import { useTheme } from '@/lib/theme';
+import { back } from '@/lib/back';
 import { dropMove, moveWanted, wantMove } from '@/lib/use-move';
 import { useWealth, type Wealth } from '@/lib/use-wealth';
 
@@ -219,18 +220,21 @@ export default function Page() {
   }
   const close = () => setSheetOpen(false);
 
-  // The Android back button closes the sheet, then returns home, then leaves.
+  // The Android back button closes the sheet, then returns home, then leaves,
+  // unless a screen in the page's place took it (lib/back.ts).
   const state = useRef({ sheetOpen, tab });
   useEffect(() => {
     state.current = { sheetOpen, tab };
   }, [sheetOpen, tab]);
   useEffect(() => {
     if (!isNative()) return;
-    const back = NativeApp.addListener('backButton', () => {
-      if (state.current.sheetOpen) setSheetOpen(false);
-      else if (state.current.tab !== 'inicio') location.hash = 'inicio';
-      else void NativeApp.exitApp();
-    });
+    const button = NativeApp.addListener('backButton', () =>
+      back(() => {
+        if (state.current.sheetOpen) setSheetOpen(false);
+        else if (state.current.tab !== 'inicio') location.hash = 'inicio';
+        else void NativeApp.exitApp();
+      }),
+    );
     // Tapping a reminder jumps to the tab it is about.
     const tapped = LocalNotifications.addListener(
       'localNotificationActionPerformed',
@@ -240,7 +244,7 @@ export default function Page() {
       },
     );
     return () => {
-      void back.then((handle) => handle.remove());
+      void button.then((handle) => handle.remove());
       void tapped.then((handle) => handle.remove());
     };
   }, []);
