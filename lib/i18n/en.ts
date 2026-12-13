@@ -409,6 +409,8 @@ export const en = {
     // An AUTO recurring in local mode: the device records it, not a server.
     autoOnDevice:
       'Recorded automatically on its day, the next time you open the app. If it cannot be recorded, the app tells you.',
+    autoOnServer:
+      'Your server records it on its day, within the hour, with the app open or not. If it cannot be recorded, the app tells you.',
   },
   // Moving the data on this device into an empty account on a server.
   move: {
@@ -708,8 +710,6 @@ export const en = {
         ? '1 occurrence to confirm'
         : `${count} occurrences to confirm`,
     oldestFrom: (day: string) => `The oldest is from ${day}.`,
-    autoNotActive:
-      'It is automatic, but automatic recording is not active on the server yet: for now, nothing is recorded on its own.',
     started: 'Started',
     starts: 'Starts',
     ends: 'Ends',
@@ -741,8 +741,6 @@ export const en = {
     autoMode: 'Automatic',
     confirmHint:
       'When the day comes, it shows up on Home for you to confirm or skip.',
-    autoNotActive:
-      'Automatic recording is not active on the server yet: until then, an automatic recurring transaction records nothing on its own.',
   },
   recurringList: {
     seeAll: 'See all',

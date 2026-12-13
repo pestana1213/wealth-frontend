@@ -388,6 +388,8 @@ export const pt: Messages = {
     useHere: 'Usar aqui',
     autoOnDevice:
       'Registado automaticamente no dia certo, da próxima vez que abrires a app. Se não puder ser registado, a app avisa-te.',
+    autoOnServer:
+      'O teu servidor regista-o no dia certo, dentro de uma hora, com a app aberta ou não. Se não puder ser registado, a app avisa-te.',
   },
   move: {
     offer: 'Mover os meus dados para o meu servidor',
@@ -680,8 +682,6 @@ export const pt: Messages = {
         ? '1 ocorrência por confirmar'
         : `${count} ocorrências por confirmar`,
     oldestFrom: (day) => `A mais antiga é de ${day}.`,
-    autoNotActive:
-      'É automático, mas o registo automático ainda não está ativo no servidor: por agora, nada é registado sozinho.',
     started: 'Começou',
     starts: 'Começa',
     ends: 'Termina',
@@ -713,8 +713,6 @@ export const pt: Messages = {
     autoMode: 'Automático',
     confirmHint:
       'Quando chegar o dia, aparece no Início para confirmares ou saltares.',
-    autoNotActive:
-      'O registo automático ainda não está ativo no servidor: até lá, um recorrente automático não regista nada sozinho.',
   },
   recurringList: {
     seeAll: 'Ver todos',

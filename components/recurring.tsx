@@ -207,13 +207,12 @@ export function ScheduleFields({
         />
         {mode === 'CONFIRM' ? (
           <small className="field-hint">{t().schedule.confirmHint}</small>
-        ) : storedMode()?.kind === 'local' ? (
-          <small className="field-hint">{t().mode.autoOnDevice}</small>
         ) : (
-          <p className="field-hint warn">
-            <AlertTriangle aria-hidden="true" />
-            {t().schedule.autoNotActive}
-          </p>
+          <small className="field-hint">
+            {storedMode()?.kind === 'local'
+              ? t().mode.autoOnDevice
+              : t().mode.autoOnServer}
+          </small>
         )}
       </fieldset>
     </>
