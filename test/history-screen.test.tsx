@@ -130,8 +130,13 @@ it('saysThePeriodOfTheTotalsAndFollowsTheFilterAndSearch', () => {
   ]);
   type('lunch');
   expect(cards()).toEqual([
-    `${t().historyScreen.incomeIn(month())}+€0.00`,
+    `${t().historyScreen.incomeIn(month())}€0.00`,
     `${t().historyScreen.expensesIn(month())}−€70.00`,
+  ]);
+  type('salary');
+  expect(cards()).toEqual([
+    `${t().historyScreen.incomeIn(month())}+€250.00`,
+    `${t().historyScreen.expensesIn(month())}€0.00`,
   ]);
   type('');
   act(() => button(t().historyScreen.transfers).click());

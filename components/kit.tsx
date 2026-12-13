@@ -378,7 +378,7 @@ export function AmountInput({
   const { symbol, before } = amountSymbol();
   const sign = <span aria-hidden="true">{symbol}</span>;
   return (
-    <label className={hero ? 'amount hero' : 'amount'}>
+    <label className={hero ? 'amount amount-lead' : 'amount'}>
       <span className="field-label">{label}</span>
       <span className="amount-box">
         {before && sign}

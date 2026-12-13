@@ -839,13 +839,16 @@ function MovementHistory({ w, open }: ScreenProps) {
     return () => observer.disconnect();
   }, [moreToShow, fetchable, shown, w.transactions.length]);
   if (!w.loaded.history && !w.historyError) return <SkeletonList rows={5} />;
+  // Nothing counted has no direction: '€0.00', not '+€0.00' or '−€0.00'.
+  const signed = (sign: string, value: number) =>
+    value ? `${sign}${money(value)}` : money(value);
   const cards: { key: string; label: string; value: string; tone: string }[] =
     type === 'INCOME'
       ? [
           {
             key: 'in',
             label: say.incomeIn(monthName),
-            value: `+${money(sum.income)}`,
+            value: signed('+', sum.income),
             tone: 'in',
           },
         ]
@@ -854,7 +857,7 @@ function MovementHistory({ w, open }: ScreenProps) {
             {
               key: 'out',
               label: say.expensesIn(monthName),
-              value: `−${money(sum.expense)}`,
+              value: signed('−', sum.expense),
               tone: 'out',
             },
           ]
@@ -871,13 +874,13 @@ function MovementHistory({ w, open }: ScreenProps) {
               {
                 key: 'in',
                 label: say.incomeIn(monthName),
-                value: `+${money(sum.income)}`,
+                value: signed('+', sum.income),
                 tone: 'in',
               },
               {
                 key: 'out',
                 label: say.expensesIn(monthName),
-                value: `−${money(sum.expense)}`,
+                value: signed('−', sum.expense),
                 tone: 'out',
               },
             ];
