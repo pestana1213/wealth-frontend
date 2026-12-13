@@ -256,3 +256,29 @@ it('names a recurring whose bucket was archived', async () => {
   ]);
   expect(await history()).toEqual([]);
 });
+
+// As the server's AUTO job, which runs on no device.
+it('records an AUTO occurrence on no device, and a movement on this one', async () => {
+  await create({ startsOn: '2026-11-01' });
+  await store.catchUpAuto();
+  await store.createTransaction({
+    fromAccountId: null,
+    fromBucketId: null,
+    toAccountId: main,
+    toBucketId: null,
+    transactionAmount: '1.00',
+    category: 'OTHER',
+    occurredAt: today,
+    description: 'by hand',
+  });
+  const { id: device } = await store.register();
+  expect(
+    (await store.transactions(0)).content.map((item) => [
+      item.description,
+      item.deviceId,
+    ]),
+  ).toEqual([
+    ['by hand', device],
+    ['Salary', null],
+  ]);
+});

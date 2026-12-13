@@ -34,11 +34,14 @@ const meta = async () =>
     ),
   );
 
+// One past the last migration this app has.
+const NEXT = MIGRATIONS.length + 1;
+
 const failing: Migration = {
-  version: 3,
+  version: NEXT,
   up: async (tx) => {
     await tx.run('CREATE TABLE half_done (id TEXT)');
-    throw new Error('migration 3 failed');
+    throw new Error('the next migration failed');
   },
 };
 
@@ -61,7 +64,7 @@ describe('migrate', () => {
     ]);
     expect(
       await db.query('SELECT version FROM schema_version ORDER BY version'),
-    ).toEqual([{ version: 1 }, { version: 2 }]);
+    ).toEqual(MIGRATIONS.map(({ version }) => ({ version })));
     expect(await meta()).toEqual({
       device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
       format_version: '1',
@@ -77,7 +80,7 @@ describe('migrate', () => {
 
   it('leaves an empty database empty when a migration fails', async () => {
     await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
-      'migration 3 failed',
+      'the next migration failed',
     );
     expect(await tables()).toEqual([]);
   });
@@ -86,15 +89,24 @@ describe('migrate', () => {
     await migrate(db);
     const before = await snapshot();
     await expect(migrate(db, [...MIGRATIONS, failing])).rejects.toThrow(
-      'migration 3 failed',
+      'the next migration failed',
     );
     expect(await snapshot()).toEqual(before);
   });
 
   it('refuses a database newer than the app and leaves it alone', async () => {
-    await migrate(db, [...MIGRATIONS, { version: 3, up: async () => {} }]);
+    await migrate(db, [...MIGRATIONS, { version: NEXT, up: async () => {} }]);
     const before = await snapshot();
-    await expect(migrate(db)).rejects.toThrow(/version 3/);
+    await expect(migrate(db)).rejects.toThrow(`version ${NEXT}`);
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('adds the recording device to the movements of a database at version 2', async () => {
+    await migrate(db, MIGRATIONS.slice(0, 2));
+    await migrate(db);
+    const columns = await db.query<{ name: string }>(
+      'PRAGMA table_info(transactions)',
+    );
+    expect(columns.map((column) => column.name)).toContain('device_id');
   });
 });

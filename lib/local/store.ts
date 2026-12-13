@@ -161,7 +161,8 @@ const sideValues = ({ from, to }: { from: Leg | null; to: Leg | null }) => [
 ];
 
 const TRANSACTION = `id, ${SIDES}, transaction_amount AS amount, type, category,
-  occurred_at AS occurredAt, description, reversal_of AS reversalOf`;
+  occurred_at AS occurredAt, description, reversal_of AS reversalOf,
+  device_id AS deviceId`;
 
 // `rest` follows the WHERE: more conditions, an ORDER BY, a LIMIT.
 async function loadTransactions(
@@ -319,10 +320,12 @@ async function saveBucket(tx: Db, bucket: BucketRow) {
   );
 }
 
-// `occurrence` links a movement to the recurring occurrence it records.
+// `occurrence` links a movement to the recurring occurrence it records;
+// `device` is the device that recorded it, null for the AUTO job.
 async function writePosting(
   tx: Db,
   posting: Posting,
+  device: string | null,
   occurrence: Occurrence | null = null,
 ) {
   for (const account of posting.accounts) await saveAccount(tx, account);
@@ -333,9 +336,9 @@ async function writePosting(
     `INSERT INTO transactions
        (id, provider_account_id, source_bucket_id, destination_account_id,
         destination_bucket_id, transaction_amount, type, category, occurred_at,
-        description, reversal_of, recurring_id, occurrence_on, created_at,
-        updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        description, reversal_of, recurring_id, occurrence_on, device_id,
+        created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       row.id,
       ...sideValues(row),
@@ -347,6 +350,7 @@ async function writePosting(
       row.reversalOf,
       occurrence?.recurringId ?? null,
       occurrence?.on ?? null,
+      device,
       at,
       at,
     ],
@@ -407,8 +411,12 @@ async function saveRecurring(tx: Db, recurring: RecurringRow) {
   );
 }
 
-async function writeRecorded(tx: Db, recorded: Recorded) {
-  await writePosting(tx, recorded.posting, recorded.occurrence);
+async function writeRecorded(
+  tx: Db,
+  recorded: Recorded,
+  device: string | null,
+) {
+  await writePosting(tx, recorded.posting, device, recorded.occurrence);
   await saveRecurring(tx, recorded.recurring);
 }
 
@@ -561,7 +569,11 @@ export async function openLocalStore(
           if (check(outcome) === 'repeat') return;
         }
         const places = await loadPlaces(tx);
-        await writePosting(tx, check(record(input, places, today(), id)));
+        await writePosting(
+          tx,
+          check(record(input, places, today(), id)),
+          await deviceId(tx),
+        );
       }),
 
     reverseTransaction: (id, body = {}) =>
@@ -584,6 +596,7 @@ export async function openLocalStore(
               uuidv7(),
             ),
           ),
+          await deviceId(tx),
         );
       }),
 
@@ -858,7 +871,7 @@ export async function openLocalStore(
             uuidv7(),
           ),
         );
-        if (recorded) await writeRecorded(tx, recorded);
+        if (recorded) await writeRecorded(tx, recorded, await deviceId(tx));
       }),
 
     skipOccurrence: (id, body = {}) =>
@@ -897,7 +910,7 @@ export async function openLocalStore(
           today(),
           uuidv7,
         );
-        for (const item of recorded) await writeRecorded(tx, item);
+        for (const item of recorded) await writeRecorded(tx, item, null);
         return stuck;
       }),
   };

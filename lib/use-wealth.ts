@@ -133,6 +133,10 @@ export type Sync =
 
 // How often an offline app asks the server again.
 const RETRY_MS = 10_000;
+// How often an online app in sight runs a round, so what other devices
+// recorded shows without the person asking. Each round downloads the whole
+// snapshot, so not more often.
+const SYNC_MS = 60_000;
 
 export function useWealth() {
   // undefined while it is read, null until the person picks one.
@@ -141,8 +145,13 @@ export function useWealth() {
   // Server mode: the store over the server's copy, and the user it is
   // pulled for.
   const server = useRef<ServerStore | undefined>(undefined);
+  // Server mode: this device's id, to tell the movements recorded here from
+  // those recorded on another device. Null in local mode, where every one
+  // is this device's.
+  const [device, setDevice] = useState<string | null>(null);
   function takeServer(store: ServerStore) {
     server.current = store;
+    setDevice(store.device ?? null);
     return store;
   }
   const user = useRef('');
@@ -630,6 +639,33 @@ export function useWealth() {
     };
   }, [offline]);
 
+  // Server mode, signed in and online: a round a minute while the page is
+  // in sight. Hidden, it waits; the return itself runs a round (openServer).
+  // Offline, the retry above runs instead.
+  const polling = kind === 'server' && me !== null && !offline;
+  useEffect(() => {
+    if (!polling) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      clearTimeout(timer);
+      if (stopped || document.visibilityState !== 'visible') return;
+      timer = setTimeout(() => {
+        void refreshRef
+          .current()
+          .catch(() => undefined)
+          .finally(later);
+      }, SYNC_MS);
+    };
+    later();
+    document.addEventListener('visibilitychange', later);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', later);
+    };
+  }, [polling]);
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3200);
@@ -681,6 +717,7 @@ export function useWealth() {
   return {
     mode,
     sync,
+    device,
     elsewhere,
     me,
     restoring,
