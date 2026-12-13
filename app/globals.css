@@ -3961,6 +3961,11 @@ input[type='date'].input {
 }
 
 /* ---- tab changes: the new screen comes in from the side of the tab picked */
+/* The slide moves the screen past the right edge for a moment; without the
+   clip the WebView widens the page and the fixed dock jumps with it. */
+body {
+  overflow-x: clip;
+}
 .tab-view {
   --tab-from: 0px;
   animation: tab-in 0.26s var(--ease) backwards;
@@ -3991,23 +3996,22 @@ input[type='date'].input {
   bottom: 7.5px;
   height: 4px;
   pointer-events: none;
-  transform: translateX(
-    calc(
-      (var(--tab, 0) + 0.5) * (25% - 16px) + clamp(0, var(--tab, 0) - 1, 1) *
-        64px
-    )
-  );
-  transition: transform 0.32s var(--spring-soft);
 }
+/* The dot moves, not the track: a track translated past the dock's edge
+   widens the page while it moves, and the fixed dock jumps with it. */
 .dock-dot::after {
   content: '';
   position: absolute;
   top: 0;
-  left: -2px;
+  left: calc(
+    (var(--tab, 0) + 0.5) * (25% - 16px) + clamp(0, var(--tab, 0) - 1, 1) *
+      64px - 2px
+  );
   width: 4px;
   height: 4px;
   border-radius: 50%;
   background: var(--lime);
+  transition: left 0.32s var(--spring-soft);
 }
 
 /* ---- sheets: one pair of keyframes; the start point is a custom property so
