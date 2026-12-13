@@ -121,12 +121,16 @@ import {
   categoryLabel,
   type Account,
   type AccountType,
+  type AccountUpdate,
   type BucketUpdate,
   type ConfirmBody,
   type GoalUpdate,
 } from '@/lib/types';
+import type { Refused } from '@/lib/store/outbox';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
 
+// `redo`: the refused change the sheet's form redoes, filled in from its
+// args. Saving replaces it (components/sync.tsx).
 export type SheetState =
   | { kind: 'quick' }
   // repeat opens the form as a recurring movement.
@@ -135,17 +139,20 @@ export type SheetState =
       preset?: Preset;
       draft?: Partial<Draft>;
       repeat?: boolean;
+      redo?: Refused;
     }
   | { kind: 'recurring'; id: string }
   // The oldest waiting occurrence of one recurring.
-  | { kind: 'due'; id: string }
-  | { kind: 'account'; id: string }
-  | { kind: 'bucket'; id: string }
+  | { kind: 'due'; id: string; redo?: Refused }
+  | { kind: 'account'; id: string; redo?: Refused }
+  | { kind: 'bucket'; id: string; redo?: Refused }
   | { kind: 'transaction'; id: string }
   | { kind: 'new-account' }
   | { kind: 'new-bucket'; accountId?: string }
   | { kind: 'new-goal'; bucketId?: string }
-  | { kind: 'settings' };
+  | { kind: 'settings' }
+  // Server mode's connection state and "Couldn't sync" list.
+  | { kind: 'sync' };
 export type Open = (state: SheetState) => void;
 
 type FlowProps = { w: Wealth; open: Open; close: () => void };
@@ -233,8 +240,41 @@ export function sheetTitle(
       return { title: say.newGoal, subtitle: say.newGoalHint };
     case 'settings':
       return { title: say.settings };
+    case 'sync':
+      return { title: say.sync };
   }
 }
+
+// Says the form redoes a refused change.
+function Redoing() {
+  return (
+    <p className="field-hint warn">
+      <AlertTriangle aria-hidden="true" />
+      {t().couldntSync.redoing}
+    </p>
+  );
+}
+
+// Saves an edit, or redoes a refused one. An edit that changes nothing
+// saves nothing; redoing one, the refused change goes, as there is nothing
+// left of it to send.
+async function saveEdit(
+  w: Wealth,
+  redo: Refused | undefined,
+  body: object,
+  save: (replaces?: string) => Promise<boolean>,
+) {
+  if (Object.keys(body).length) return save(redo?.id);
+  return redo ? w.discard(redo.id) : true;
+}
+
+// A redo's form sits low in its sheet: it is brought into view.
+const showForm = (node: HTMLElement | null) =>
+  node?.scrollIntoView?.({ block: 'center' });
+
+// The date chip a movement's date starts on.
+const dateModeOf = (date: string) =>
+  date === today() ? 'today' : date === yesterday() ? 'yesterday' : 'other';
 
 const categoryChips = (): ChipOption[] =>
   CATEGORIES.map((value) => ({ id: value, label: categoryLabel(value) }));
@@ -387,10 +427,12 @@ export function MovementFlow({
   preset,
   initial: start = {},
   repeat = false,
+  redo,
 }: FlowProps & {
   preset?: Preset;
   initial?: Partial<Draft>;
   repeat?: boolean;
+  redo?: Refused;
 }) {
   const places = w.places;
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -402,9 +444,12 @@ export function MovementFlow({
     start.amount ? amountForInput(start.amount) : '',
   );
   const [dateMode, setDateMode] = useState<'today' | 'yesterday' | 'other'>(
-    'today',
+    () => dateModeOf(start.occurredAt ?? today()),
   );
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(
+    Boolean(start.description) ||
+      (start.category !== undefined && start.category !== 'OTHER'),
+  );
   // A recurring is the same movement on a schedule, with a name of its own.
   const [repeating, setRepeating] = useState(repeat);
   const [schedule, setSchedule] = useState<Schedule>(() =>
@@ -438,7 +483,7 @@ export function MovementFlow({
             schedule,
           ),
         )
-      : await w.record(toMovement(full));
+      : await w.record(toMovement(full), redo?.id);
     if (ok) close();
   }
 
@@ -463,6 +508,7 @@ export function MovementFlow({
 
   return (
     <form className="flow" onSubmit={submit}>
+      {redo && <Redoing />}
       <p
         className="effect-tag"
         data-kind={effect?.toLowerCase()}
@@ -497,17 +543,20 @@ export function MovementFlow({
         onChange={(to) => patch({ to })}
       />
 
-      <div className="toggle-row">
-        <span>
-          <b id="movement-repeat">{t().movementForm.repeat}</b>
-          <small>{t().movementForm.repeatHint}</small>
-        </span>
-        <Switch
-          labelledBy="movement-repeat"
-          checked={repeating}
-          onChange={setRepeating}
-        />
-      </div>
+      {/* A redo replaces one movement: it cannot become a recurring. */}
+      {!redo && (
+        <div className="toggle-row">
+          <span>
+            <b id="movement-repeat">{t().movementForm.repeat}</b>
+            <small>{t().movementForm.repeatHint}</small>
+          </span>
+          <Switch
+            labelledBy="movement-repeat"
+            checked={repeating}
+            onChange={setRepeating}
+          />
+        </div>
+      )}
 
       {repeating ? (
         <div className="nested">
@@ -902,12 +951,20 @@ export function NewGoal({
 }
 
 /* ================================================================== Account */
-export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
+export function AccountSheet({
+  w,
+  open,
+  id,
+  redo,
+}: FlowProps & { id: string; redo?: Refused }) {
   useNeed(w, 'valuations', 'history', 'recurring');
   const account = w.data.accounts.find((item) => item.id === id);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(account?.name ?? '');
-  const [type, setType] = useState<AccountType | ''>('');
+  // A refused edit to redo opens the form with what it asked for.
+  const asked =
+    redo?.call === 'updateAccount' ? (redo.args[1] as AccountUpdate) : null;
+  const [editing, setEditing] = useState(Boolean(asked));
+  const [name, setName] = useState(asked?.name ?? account?.name ?? '');
+  const [type, setType] = useState<AccountType | ''>(asked?.type ?? '');
   const [raw, setRaw] = useState('');
   const [date, setDate] = useState(today());
   const [tracking, setTracking] = useState(false);
@@ -1164,12 +1221,15 @@ export function AccountSheet({ w, open, id }: FlowProps & { id: string }) {
                 body.name = name.trim();
               if (type) body.type = type;
               if (
-                !Object.keys(body).length ||
-                (await w.updateAccount(account.id, body))
+                await saveEdit(w, asked ? redo : undefined, body, (replaces) =>
+                  w.updateAccount(account.id, body, replaces),
+                )
               )
                 setEditing(false);
             }}
+            ref={asked ? showForm : undefined}
           >
+            {asked && <Redoing />}
             <Field label={t().common.name}>
               <input
                 className="input"
@@ -1225,18 +1285,41 @@ export function BucketSheet({
   open,
   close,
   id,
-}: FlowProps & { id: string }) {
+  redo,
+}: FlowProps & { id: string; redo?: Refused }) {
   useNeed(w, 'recurring');
   const bucket = w.buckets.find((item) => item.id === id);
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(bucket?.name ?? '');
-  const [raw, setRaw] = useState(
-    bucket ? amountForInput(bucket.currentAmount) : '',
+  // A refused edit of the bucket or of one of its goals, to redo: its form
+  // opens with what it asked for.
+  const asked =
+    redo?.call === 'updateBucket' ? (redo.args[1] as BucketUpdate) : null;
+  const goalAsked =
+    redo?.call === 'updateGoal' ? (redo.args[1] as GoalUpdate) : null;
+  const redoneGoal = goalAsked
+    ? bucket?.goals.find((goal) => goal.id === redo!.args[0])
+    : undefined;
+  const [editing, setEditing] = useState(Boolean(asked));
+  const [name, setName] = useState(asked?.name ?? bucket?.name ?? '');
+  const [raw, setRaw] = useState(() => {
+    const amount = asked?.currentAmount ?? bucket?.currentAmount;
+    return amount === undefined ? '' : amountForInput(amount);
+  });
+  // Only an empty bucket can move, and the account chips show only then.
+  const [moveTo, setMoveTo] = useState(
+    (Number(bucket?.currentAmount) === 0 ? asked?.accountId : undefined) ??
+      bucket?.accountId ??
+      '',
   );
-  const [moveTo, setMoveTo] = useState(bucket?.accountId ?? '');
-  const [editingGoal, setEditingGoal] = useState('');
-  const [goalRaw, setGoalRaw] = useState('');
-  const [goalDate, setGoalDate] = useState('');
+  const [editingGoal, setEditingGoal] = useState(redoneGoal?.id ?? '');
+  const [goalRaw, setGoalRaw] = useState(() => {
+    const amount = goalAsked?.goalAmount ?? redoneGoal?.goalAmount;
+    return amount === undefined ? '' : amountForInput(amount);
+  });
+  const [goalDate, setGoalDate] = useState(
+    (goalAsked?.goalObjective === undefined
+      ? redoneGoal?.goalObjective
+      : goalAsked.goalObjective) ?? '',
+  );
   const [confirming, setConfirming] = useState(false);
   if (!bucket) return <p className="footnote">{t().bucketSheet.gone}</p>;
   const account = w.data.accounts.find((item) => item.id === bucket.accountId);
@@ -1333,13 +1416,18 @@ export function BucketSheet({
                       // An emptied date field removes the date (sent as null).
                       if (goalDate !== (goal.goalObjective ?? ''))
                         body.goalObjective = goalDate || null;
+                      const redoing =
+                        goal.id === redoneGoal?.id ? redo : undefined;
                       if (
-                        !Object.keys(body).length ||
-                        (await w.updateGoal(goal.id, body))
+                        await saveEdit(w, redoing, body, (replaces) =>
+                          w.updateGoal(goal.id, body, replaces),
+                        )
                       )
                         setEditingGoal('');
                     }}
+                    ref={goal.id === redoneGoal?.id ? showForm : undefined}
                   >
+                    {goal.id === redoneGoal?.id && <Redoing />}
                     <AmountInput
                       label={t().common.amount}
                       value={goalRaw}
@@ -1456,12 +1544,15 @@ export function BucketSheet({
               if (moveTo && moveTo !== bucket.accountId)
                 body.accountId = moveTo;
               if (
-                !Object.keys(body).length ||
-                (await w.updateBucket(bucket.id, body))
+                await saveEdit(w, asked ? redo : undefined, body, (replaces) =>
+                  w.updateBucket(bucket.id, body, replaces),
+                )
               )
                 setEditing(false);
             }}
+            ref={asked ? showForm : undefined}
           >
+            {asked && <Redoing />}
             <Field label={t().common.name}>
               <input
                 className="input"
@@ -1664,7 +1755,13 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
 /* ================================================================== Due occurrence */
 // The oldest occurrence of one recurring still waiting. The amount can change
 // (a bill that varies); the date defaults to the day it was due.
-export function DueSheet({ w, open, close, id }: FlowProps & { id: string }) {
+export function DueSheet({
+  w,
+  open,
+  close,
+  id,
+  redo,
+}: FlowProps & { id: string; redo?: Refused }) {
   useNeed(w, 'recurring');
   const group = dueGroups(w.due).find((item) => item.first.recurringId === id);
   if (!group && !w.loaded.recurring) return <SkeletonList rows={2} />;
@@ -1685,17 +1782,31 @@ export function DueSheet({ w, open, close, id }: FlowProps & { id: string }) {
       open={open}
       close={close}
       group={group}
+      redo={redo}
     />
   );
 }
 
-function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
+function DueForm({
+  w,
+  open,
+  close,
+  group,
+  redo,
+}: FlowProps & { group: DueGroup; redo?: Refused }) {
   const { first, count } = group;
   const id = first.recurringId;
   const item = w.recurring.find((entry) => entry.id === id);
-  const [raw, setRaw] = useState(amountForInput(first.transactionAmount));
-  const [when, setWhen] = useState<'due' | 'today' | 'other'>('due');
-  const [date, setDate] = useState(first.dueOn);
+  // A refused confirm to redo starts from the amount and date it named.
+  const asked =
+    redo?.call === 'confirmOccurrence' ? (redo.args[1] as ConfirmBody) : {};
+  const [raw, setRaw] = useState(
+    amountForInput(asked.transactionAmount ?? first.transactionAmount),
+  );
+  const [when, setWhen] = useState<'due' | 'today' | 'other'>(
+    asked.occurredAt && asked.occurredAt !== first.dueOn ? 'other' : 'due',
+  );
+  const [date, setDate] = useState(asked.occurredAt ?? first.dueOn);
   const [working, setWorking] = useState<'' | 'confirm' | 'skip'>('');
   const amount = parseAmount(raw);
   const effect = recurringEffect(first, w.places);
@@ -1713,8 +1824,8 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
         when === 'today' ? today() : when === 'other' ? date : '';
       if (occurredAt && occurredAt !== first.dueOn)
         body.occurredAt = occurredAt;
-      ok = await w.confirmDue(id, body);
-    } else ok = await w.skipDue(id);
+      ok = await w.confirmDue(id, body, redo?.id);
+    } else ok = await w.skipDue(id, redo?.id);
     setWorking('');
     // With more waiting, the sheet stays open on the next one.
     if (ok && count === 1) close();
@@ -1722,6 +1833,7 @@ function DueForm({ w, open, close, group }: FlowProps & { group: DueGroup }) {
 
   return (
     <div className="flow">
+      {redo && <Redoing />}
       <div
         className="detail-hero center due-hero"
         data-type={first.type.toLowerCase()}
@@ -2070,6 +2182,8 @@ export function SettingsSheet({
   const [leaving, setLeaving] = useState(false);
   // On this device there is nobody signed in, nor anyone to sign out.
   const me = w.mode?.kind === 'server' ? w.me : null;
+  // Signing out drops the outbox: what has not reached the server is lost.
+  const unsent = w.sync.waiting + w.sync.refused;
   return (
     <div className="flow">
       {me && (
@@ -2087,6 +2201,12 @@ export function SettingsSheet({
           {leaving ? (
             <div className="confirm">
               <p>{t().settings.signOutHere}</p>
+              {unsent > 0 && (
+                <p className="confirm-warning" role="alert">
+                  <AlertTriangle aria-hidden="true" />
+                  {t().settings.signOutLoses(unsent)}
+                </p>
+              )}
               <div className="btn-row">
                 <button
                   type="button"

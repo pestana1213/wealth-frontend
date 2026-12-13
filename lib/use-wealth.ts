@@ -22,6 +22,9 @@ import { locale, t } from '@/lib/i18n';
 import type { Stuck } from '@/lib/local/rules/recurring';
 import { claimWriter, type WriterLock } from '@/lib/local/writer-lock';
 import { resolveMode, saveMode, type Mode } from '@/lib/mode';
+import type { WriteCall } from '@/lib/local/explicit';
+import type { Refused } from '@/lib/store/outbox';
+import type { WealthStore } from '@/lib/store/types';
 import type { Movement, Places } from '@/lib/movement';
 import * as auth from '@/lib/auth';
 import { explainRecurring } from '@/lib/recurring';
@@ -124,12 +127,17 @@ export type Resource = 'history' | 'recurring' | 'valuations';
 
 const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
 
-// How server mode last found the server. Offline, the screens show the copy
-// pulled at `syncedAt`, and changes wait in the outbox; `waiting` counts
-// them. Local mode is always online.
-export type Sync =
-  | { state: 'online'; waiting?: number }
-  | { state: 'offline'; syncedAt: string; waiting?: number };
+// Server mode's connection state: how the server was last found, or that a
+// round is under way; how many changes wait in the outbox and how many the
+// server refused; when the copy on screen was pulled. Local mode is always
+// online with nothing waiting.
+export type Sync = {
+  state: 'online' | 'offline' | 'syncing';
+  waiting: number;
+  refused: number;
+  lastSyncedAt?: string;
+};
+const NOTHING_PENDING: Sync = { state: 'online', waiting: 0, refused: 0 };
 
 // How often an offline app asks the server again.
 const RETRY_MS = 10_000;
@@ -137,7 +145,10 @@ const RETRY_MS = 10_000;
 export function useWealth() {
   // undefined while it is read, null until the person picks one.
   const [mode, setMode] = useState<Mode | null>();
-  const [sync, setSync] = useState<Sync>({ state: 'online' });
+  const [sync, setSync] = useState<Sync>(NOTHING_PENDING);
+  // Server mode: the changes the server refused, for the person to redo or
+  // discard.
+  const [couldntSync, setCouldntSync] = useState<Refused[]>([]);
   // Server mode: the store over the server's copy, and the user it is
   // pulled for.
   const server = useRef<ServerStore | undefined>(undefined);
@@ -333,8 +344,21 @@ export function useWealth() {
     const copy = await store.copy();
     if (copy?.userId !== user.current) throw error;
     if (error instanceof Unreachable)
-      setSync({ state: 'offline', syncedAt: copy.syncedAt });
+      setSync((current) => ({
+        ...current,
+        state: 'offline',
+        lastSyncedAt: copy.syncedAt,
+      }));
     else setError((error as Error).message);
+  }
+  // The outbox as it is now, and the refused changes in it.
+  async function takeOutbox(store: ServerStore) {
+    const [counts, list] = await Promise.all([
+      store.outbox(),
+      store.refusedChanges(),
+    ]);
+    setSync((current) => ({ ...current, ...counts }));
+    setCouldntSync(list);
   }
   // Server mode brings its copy in step with the server first. Over a copy of
   // this user's, a round sends what waits and pulls; with none yet, only a
@@ -346,18 +370,35 @@ export function useWealth() {
       try {
         const copy = await store.copy();
         if (copy?.userId === pulledFor) {
-          const { offline, waiting } = await store.sync();
-          if (user.current !== pulledFor) return;
-          setSync(
-            offline
-              ? { state: 'offline', syncedAt: copy.syncedAt, waiting }
-              : { state: 'online', waiting },
+          // Offline stays offline while a round looks for the server, so
+          // the indicator does not blink every RETRY_MS.
+          setSync((current) =>
+            current.state === 'offline'
+              ? current
+              : { ...current, state: 'syncing' },
           );
+          const { offline, waiting, refused } = await store.sync();
+          if (user.current !== pulledFor) return;
+          const pulled = offline ? copy : await store.copy();
+          setSync({
+            state: offline ? 'offline' : 'online',
+            waiting,
+            refused,
+            lastSyncedAt: pulled?.syncedAt,
+          });
+          setCouldntSync(await store.refusedChanges());
         } else {
           await store.pull(pulledFor);
-          setSync({ state: 'online' });
+          const pulled = await store.copy();
+          setSync({ ...NOTHING_PENDING, lastSyncedAt: pulled?.syncedAt });
+          await takeOutbox(store);
         }
       } catch (e) {
+        setSync((current) =>
+          current.state === 'syncing'
+            ? { ...current, state: 'online' }
+            : current,
+        );
         await fallBack(store, e);
       }
       // Signed out meanwhile: nothing of theirs may show.
@@ -376,13 +417,13 @@ export function useWealth() {
     const store = server.current;
     if (!store) return refresh();
     await show();
-    const { waiting } = await store.outbox();
-    setSync((current) => ({ ...current, waiting }));
+    await takeOutbox(store);
     void refresh().catch(() => undefined);
   }
   function forget() {
     user.current = '';
-    setSync({ state: 'online' });
+    setSync(NOTHING_PENDING);
+    setCouldntSync([]);
     setMe(null);
     takeDashboard(emptyDashboard);
     fresh.current = new Set();
@@ -667,6 +708,11 @@ export function useWealth() {
     }
   }
 
+  // The writes for a change. One that redoes the refused change `redo`
+  // also takes it off the list, in the same transaction.
+  const writes = (redo?: string): Pick<WealthStore, WriteCall> =>
+    redo && server.current ? server.current.redo(redo) : currentStore();
+
   // A refused change to a recurring usually means this view is behind (handled
   // on another device, finished, edited): the list is fetched again.
   async function runRecurring(task: () => Promise<unknown>, done: string) {
@@ -761,9 +807,9 @@ export function useWealth() {
     },
     // A 409 that says "retry" means an account or bucket was busy with another
     // movement: it is sent again before the person hears of it.
-    record: (movement: Movement) =>
+    record: (movement: Movement, redo?: string) =>
       run(
-        () => withRetry(() => currentStore().createTransaction(movement)),
+        () => withRetry(() => writes(redo).createTransaction(movement)),
         t().notices.movementRecorded,
       ),
     reverse: (id: string) =>
@@ -785,9 +831,9 @@ export function useWealth() {
           }),
         t().notices.accountCreated,
       ),
-    updateAccount: (id: string, body: AccountUpdate) =>
+    updateAccount: (id: string, body: AccountUpdate, redo?: string) =>
       run(
-        () => currentStore().updateAccount(id, body),
+        () => writes(redo).updateAccount(id, body),
         t().notices.accountUpdated,
       ),
     async recordValuation(accountId: string, value: string, valuedAt: string) {
@@ -842,17 +888,21 @@ export function useWealth() {
       ),
     // Moving to another account goes first and alone: it needs the bucket
     // empty, and a new amount belongs to the new account.
-    updateBucket: (id: string, { accountId, ...rest }: BucketUpdate) => {
+    updateBucket: (
+      id: string,
+      { accountId, ...rest }: BucketUpdate,
+      redo?: string,
+    ) => {
       let moving = false;
       return run(
         async () => {
           if (accountId) {
             moving = true;
-            await currentStore().updateBucket(id, { accountId });
+            await writes(redo).updateBucket(id, { accountId });
             moving = false;
           }
           if (Object.keys(rest).length)
-            await currentStore().updateBucket(id, rest);
+            await writes(redo).updateBucket(id, rest);
         },
         accountId ? t().notices.bucketMoved : t().notices.bucketUpdated,
         (e) => {
@@ -875,8 +925,8 @@ export function useWealth() {
           }),
         t().notices.goalCreated,
       ),
-    updateGoal: (id: string, body: GoalUpdate) =>
-      run(() => currentStore().updateGoal(id, body), t().notices.goalUpdated),
+    updateGoal: (id: string, body: GoalUpdate, redo?: string) =>
+      run(() => writes(redo).updateGoal(id, body), t().notices.goalUpdated),
     createRecurring: (body: RecurringInput) =>
       runRecurring(
         () => currentStore().createRecurring(body),
@@ -895,16 +945,33 @@ export function useWealth() {
     // Both act on the recurring's oldest waiting occurrence. Only "busy;
     // retry" is sent again: repeating any other refusal could confirm the
     // next occurrence instead.
-    confirmDue: (id: string, body: ConfirmBody = {}) =>
+    confirmDue: (id: string, body: ConfirmBody = {}, redo?: string) =>
       runRecurring(
-        () => withRetry(() => currentStore().confirmOccurrence(id, body)),
+        () => withRetry(() => writes(redo).confirmOccurrence(id, body)),
         t().notices.movementRecorded,
       ),
-    skipDue: (id: string) =>
+    skipDue: (id: string, redo?: string) =>
       runRecurring(
-        () => currentStore().skipOccurrence(id),
+        () => writes(redo).skipOccurrence(id),
         t().notices.occurrenceSkipped,
       ),
+    // Server mode's "Couldn't sync" list.
+    couldntSync,
+    // Drops a refused change and the refused changes that depend on it.
+    async discard(id: string) {
+      const store = server.current;
+      if (!store) return false;
+      setError('');
+      try {
+        await store.discard(id);
+        await takeOutbox(store);
+        setNotice(t().couldntSync.discarded);
+        return true;
+      } catch (e) {
+        setError((e as Error).message);
+        return false;
+      }
+    },
     deleteGoal: (id: string) =>
       run(() => currentStore().deleteGoal(id), t().notices.goalRemoved),
   };

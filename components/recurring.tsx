@@ -250,13 +250,18 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
           const id = first.recurringId;
           const effect = recurringEffect(first, w.places);
           const route = routeOf(first, w.places);
+          // An automatic one the server could not record: nobody can
+          // confirm or skip it, so it says why and opens the recurring.
+          const stuck = first.reason ?? '';
           return (
             <li key={id} className="due-item">
               <button
                 type="button"
                 className="tx"
                 data-type={first.type.toLowerCase()}
-                onClick={() => open({ kind: 'due', id })}
+                onClick={() =>
+                  open(stuck ? { kind: 'recurring', id } : { kind: 'due', id })
+                }
               >
                 <DateTile date={first.dueOn} effect={effect} />
                 <span className="tx-text">
@@ -272,28 +277,39 @@ export function DueCard({ w, open }: { w: Wealth; open: Open }) {
                   {money(first.transactionAmount)}
                 </span>
               </button>
-              <div className="due-actions">
-                <button
-                  type="button"
-                  className="btn ghost compact"
-                  disabled={w.busy}
-                  onClick={() => void act(id, 'skip')}
-                >
-                  {working === `skip:${id}`
-                    ? t().common.skipping
-                    : t().common.skip}
-                </button>
-                <button
-                  type="button"
-                  className="btn primary compact"
-                  disabled={w.busy}
-                  onClick={() => void act(id, 'confirm')}
-                >
-                  {working === `confirm:${id}`
-                    ? t().common.confirming
-                    : t().common.confirm}
-                </button>
-              </div>
+              {stuck ? (
+                <div className="due-actions">
+                  <p className="field-hint warn">
+                    <AlertTriangle aria-hidden="true" />
+                    <span>
+                      {t().due.notRecorded(stuck)} {t().due.triedAgain}
+                    </span>
+                  </p>
+                </div>
+              ) : (
+                <div className="due-actions">
+                  <button
+                    type="button"
+                    className="btn ghost compact"
+                    disabled={w.busy}
+                    onClick={() => void act(id, 'skip')}
+                  >
+                    {working === `skip:${id}`
+                      ? t().common.skipping
+                      : t().common.skip}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn primary compact"
+                    disabled={w.busy}
+                    onClick={() => void act(id, 'confirm')}
+                  >
+                    {working === `confirm:${id}`
+                      ? t().common.confirming
+                      : t().common.confirm}
+                  </button>
+                </div>
+              )}
             </li>
           );
         })}

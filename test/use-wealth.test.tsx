@@ -23,6 +23,7 @@ const store = vi.hoisted(() => ({
   // The outbox's rounds (F2).
   sync: vi.fn(async () => ({ waiting: 0, refused: 0, offline: false })),
   outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
+  refusedChanges: vi.fn(async () => []),
 }));
 vi.mock('@/lib/store', () => ({
   currentStore: () => store,
@@ -209,7 +210,7 @@ describe('useWealth on this device', () => {
     await vi.waitFor(() => expect(store.catchUpAuto).toHaveBeenCalledTimes(2));
     expect(store.sync).not.toHaveBeenCalled();
     expect(store.outbox).not.toHaveBeenCalled();
-    expect(w.sync).toEqual({ state: 'online' });
+    expect(w.sync).toEqual({ state: 'online', waiting: 0, refused: 0 });
     act(() => root.unmount());
   });
 
