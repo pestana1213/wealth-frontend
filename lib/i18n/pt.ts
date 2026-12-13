@@ -194,6 +194,8 @@ export const pt: Messages = {
     missingPlace: 'Escolhe uma conta ou finalidade',
     sameSides: 'A origem e o destino são iguais',
     onlyHas: (name, amount) => `${name} só tem ${amount}`,
+    bucketShort: (name, amount) =>
+      `${name} só tem ${amount}. Baixa o valor ou tira-o de outro sítio.`,
     outside: 'fora',
     theAmount: 'O montante',
     pickSides: 'Escolhe de onde sai e para onde vai o dinheiro.',
@@ -544,6 +546,8 @@ export const pt: Messages = {
     recurring: 'Recorrente',
   },
   movementForm: {
+    recent: 'Recentes',
+    change: 'Alterar',
     typeFollows: 'O tipo segue a origem e o destino',
     whatHappens: 'O que vai acontecer',
     repeat: 'Repetir',
@@ -914,5 +918,12 @@ export const pt: Messages = {
     confirm: (name, amount) => `Confirmar «${name}» por ${amount}`,
     skip: (name) => `Saltar «${name}»`,
     unknown: '…',
+  },
+  saved: {
+    recorded: (what, amount) => `${what} de ${amount} registada`,
+    recurring: (name) => `Recorrente «${name}» criado`,
+    account: (name) => `Conta «${name}» criada`,
+    bucket: (name) => `Finalidade «${name}» criada`,
+    goal: (amount) => `Objetivo de ${amount} definido`,
   },
 };

@@ -168,6 +168,8 @@ export type ChipOption = {
   sub?: string;
   color?: string;
   hatched?: boolean;
+  // Holds less than the amount asked for.
+  short?: boolean;
 };
 export function Chip({
   option,
@@ -183,14 +185,11 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       className="chip"
+      data-short={option.short || undefined}
+      style={option.color ? { ['--c' as string]: option.color } : undefined}
       onClick={() => onPick(option.id)}
     >
-      {option.color && (
-        <i
-          className={option.hatched ? 'dot hatched' : 'dot'}
-          style={{ ['--c' as string]: option.color }}
-        />
-      )}
+      {option.color && <i className={option.hatched ? 'dot hatched' : 'dot'} />}
       <span>
         {option.label}
         {option.sub && <small>{option.sub}</small>}
