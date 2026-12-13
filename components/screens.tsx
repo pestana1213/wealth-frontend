@@ -8,10 +8,7 @@ import {
 } from 'react';
 import {
   AlertTriangle,
-  ArrowDownLeft,
-  ArrowLeftRight,
   ArrowRight,
-  ArrowUpRight,
   Check,
   DatabaseBackup,
   History,
@@ -28,6 +25,7 @@ import { AnimatedAmount } from '@/components/animated-amount';
 import { DueCard, RecurringList, UpcomingRail } from '@/components/recurring';
 import { Empty, Segmented, SkeletonList } from '@/components/kit';
 import {
+  EffectIcon,
   AccountRow,
   AccountSplit,
   AllocationBar,
@@ -182,12 +180,8 @@ function BackupReminder({ w }: { w: Wealth }) {
 }
 
 /* ================================================================== Home */
-const QUICK: { preset: Preset; icon: typeof Plus }[] = [
-  { preset: 'INCOME', icon: ArrowDownLeft },
-  { preset: 'EXPENSE', icon: ArrowUpRight },
-  { preset: 'TRANSFER', icon: ArrowLeftRight },
-  { preset: 'ALLOCATE', icon: PieChart },
-];
+// The same icons as the + menu and the history rows (EffectIcon).
+const QUICK: Preset[] = ['INCOME', 'EXPENSE', 'TRANSFER', 'ALLOCATE'];
 
 export function HomeScreen({ w, open, go }: ScreenProps) {
   useNeed(w, 'history', 'recurring');
@@ -298,17 +292,17 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
       </section>
 
       <nav className="quick" aria-label={say.quickActions}>
-        {QUICK.map((item) => (
+        {QUICK.map((preset) => (
           <button
-            key={item.preset}
+            key={preset}
             type="button"
-            data-kind={item.preset.toLowerCase()}
-            onClick={() => open({ kind: 'movement', preset: item.preset })}
+            data-kind={preset.toLowerCase()}
+            onClick={() => open({ kind: 'movement', preset })}
           >
             <span>
-              <item.icon />
+              <EffectIcon effect={preset} />
             </span>
-            {t().presets[item.preset].title}
+            {t().presets[preset].title}
           </button>
         ))}
       </nav>
