@@ -407,6 +407,54 @@ export const en = {
     autoOnDevice:
       'Recorded automatically on its day, the next time you open the app. If it cannot be recorded, the app tells you.',
   },
+  // Moving the data on this device into an empty account on a server.
+  move: {
+    offer: 'Move my data to my server',
+    offerHint:
+      'Sign in, see what will be sent, then send it. This device keeps its copy.',
+    title: 'Move your data to your server',
+    signInHint:
+      'Sign in to the server account that should hold your data. It must be empty.',
+    signIn: 'Sign in',
+    checking: 'Checking your server…',
+    preview: 'This will be sent to your server:',
+    accounts: 'Accounts',
+    buckets: 'Buckets',
+    goals: 'Goals',
+    recurrings: 'Recurring transactions',
+    movements: 'Transactions',
+    valuations: 'Valuations',
+    dates: 'Dates',
+    resumes: (done: number, total: number) =>
+      `A move was started before: ${done} of ${total} steps are copied. It goes on from there.`,
+    keep: 'The data on this device stays here, untouched.',
+    start: 'Move my data',
+    copying: (done: number, total: number) =>
+      `Copying ${done} of ${total} changes…`,
+    sending: (done: number, total: number) =>
+      `Sending ${done} of ${total} changes…`,
+    doNotClose:
+      'Keep the app open. If it stops, start the move again: it goes on where it was.',
+    done: 'Your data is on your server.',
+    doneHint:
+      'From now on the app uses your server. The data on this device stays here.',
+    useServer: 'Use my server now',
+    differs:
+      'Everything was sent, but your server does not show the same data as this device:',
+    tryAgain: 'Try again',
+    cancel: 'Not now',
+    interrupted:
+      'Your server stopped answering. What was copied is kept: try again to go on.',
+    refused: {
+      notEmpty:
+        'This server account already holds data. Your data can only move into an empty account: sign in with another one.',
+      unbalanced:
+        'Some balances on this device are not what their history adds up to, so they cannot be rebuilt on the server:',
+      differs:
+        'Your data could not be rebuilt on the server exactly as it is here:',
+      refused: 'Your server refused part of your data:',
+    },
+  },
   backup: {
     title: 'Backup',
     export: 'Export a backup',

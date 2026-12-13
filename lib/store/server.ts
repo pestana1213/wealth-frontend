@@ -20,6 +20,7 @@ import {
   dependantOf,
   discard,
   dropOutbox,
+  oldest,
   queue,
   refuse,
   refused,
@@ -34,6 +35,23 @@ import type { DueOccurrence } from '@/lib/types';
 // What a sync round leaves: entries still waiting, entries refused, and
 // whether it stopped because the server did not answer.
 export type SyncResult = { waiting: number; refused: number; offline: boolean };
+
+// A write call to apply. Its args may be read from the copy as it stands
+// when the change is applied, for an id the server gave.
+export type Change = {
+  call: WriteCall;
+  args: unknown[] | ((copy: Db) => Promise<unknown[]>);
+};
+
+// The change at `index` of a batch was refused; nothing of the batch stays.
+export class ChangeRefused extends Error {
+  constructor(
+    readonly index: number,
+    readonly cause: unknown,
+  ) {
+    super((cause as Error).message);
+  }
+}
 
 // Server mode: every change goes to the copy of the server's data in `db`
 // and to an outbox, in one transaction, and a sync round sends the outbox to
@@ -54,6 +72,20 @@ export type ServerStore = WealthStore & {
   // with SignedOut when the session is gone; the entries stay.
   sync(): Promise<SyncResult>;
   outbox(): Promise<{ waiting: number; refused: number }>;
+  // Applies `changes` as the write calls do, to the copy and the outbox, all
+  // in one transaction with `alongside`, and starts no round: whoever queues
+  // many changes sends them with one sync() after. Rejects with
+  // ChangeRefused, leaving everything as it was.
+  writeAll(
+    changes: readonly Change[],
+    alongside?: (tx: Db) => Promise<void>,
+  ): Promise<void>;
+  // Applies `changes` to the copy only, lets `look` read the result, then
+  // undoes them. With no changes, a plain read of the copy.
+  rehearse<T>(
+    changes: readonly Change[],
+    look: (copy: Db) => Promise<T>,
+  ): Promise<T>;
   // The "Couldn't sync" list: what the server refused, oldest first.
   refusedChanges(): Promise<Refused[]>;
   // Drops the refused change `id` and the refused changes that depend on it.
@@ -76,6 +108,9 @@ const UPDATES = new Set<WriteCall>([
 const ALREADY_REVERSED = 'Transaction was already reversed';
 
 type Call = (...args: unknown[]) => Promise<unknown>;
+
+// Thrown to roll a rehearsal back once it has been looked at.
+const UNDO = new Error('rehearsal undone');
 const callOf = (store: WealthStore, call: WriteCall) =>
   store[call] as unknown as Call;
 
@@ -246,7 +281,7 @@ export async function openServerStore(
   // Sends the waiting entries oldest first. False when the server stopped
   // answering, which leaves the rest waiting.
   async function deliverAll(): Promise<boolean> {
-    const [next] = await waiting(db);
+    const next = await oldest(db);
     if (!next) return true;
     return (await deliver(next)) && deliverAll();
   }
@@ -281,15 +316,37 @@ export async function openServerStore(
   };
 
   // Applies the change to the copy, where a refusal throws at once for the
-  // person to see, and queues it in the same transaction.
+  // person to see, and queues it unless this is a rehearsal.
+  async function apply(
+    tx: Db,
+    call: WriteCall,
+    args: unknown[],
+    queued = true,
+  ): Promise<unknown> {
+    const explicit = await makeExplicit(tx, call, args, today());
+    const local = await openLocalStore(tx, today);
+    const done = await callOf(local, call)(...explicit);
+    if (queued) await queue(tx, call, explicit);
+    return done;
+  }
+
+  // Each change in turn; a refusal names which one it was.
+  async function applyAll(tx: Db, changes: readonly Change[], queued: boolean) {
+    for (const [index, { call, args }] of changes.entries()) {
+      try {
+        const given = typeof args === 'function' ? await args(tx) : args;
+        await apply(tx, call, given, queued);
+      } catch (error) {
+        throw new ChangeRefused(index, error);
+      }
+    }
+  }
+
   const write =
     (call: WriteCall, replaces?: string): Call =>
     async (...args) => {
       const result = await db.transaction(async (tx) => {
-        const explicit = await makeExplicit(tx, call, args, today());
-        const local = await openLocalStore(tx, today);
-        const done = await callOf(local, call)(...explicit);
-        await queue(tx, call, explicit);
+        const done = await apply(tx, call, args);
         if (replaces !== undefined) await discard(tx, replaces);
         return done;
       });
@@ -328,6 +385,27 @@ export async function openServerStore(
       }),
     sync,
     outbox: () => counts(db),
+    writeAll: (changes, alongside) =>
+      db.transaction(async (tx) => {
+        await applyAll(tx, changes, true);
+        await alongside?.(tx);
+      }),
+    rehearse: async <T>(
+      changes: readonly Change[],
+      look: (copy: Db) => Promise<T>,
+    ) => {
+      let seen: { value: T } | undefined;
+      await db
+        .transaction(async (tx) => {
+          await applyAll(tx, changes, false);
+          seen = { value: await look(tx) };
+          throw UNDO;
+        })
+        .catch((error: unknown) => {
+          if (error !== UNDO) throw error;
+        });
+      return seen!.value;
+    },
     refusedChanges: () => refused(db),
     discard: (id) => db.transaction((tx) => discard(tx, id)),
     redo: (id) => writesFor(id),

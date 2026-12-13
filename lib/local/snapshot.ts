@@ -194,6 +194,16 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
     version: whole(item, 'version'),
     ...stamps,
   }));
+  const recurringIds = new Set(
+    items(value, 'recurring').map((item) => text(item, 'id')),
+  );
+  // A deleted recurring's link, which a server without the database's
+  // foreign keys keeps: the movements it recorded stay, unlinked, as the
+  // migrations' ON DELETE SET NULL leaves them, and its skips go.
+  const linked = (item: Item) => {
+    const id = textOrNull(item, 'recurringId');
+    return id !== null && recurringIds.has(id) ? id : null;
+  };
   const transactions = items(value, 'transactions').map((item) => {
     const createdAt = instant(item, 'createdAt');
     return {
@@ -205,7 +215,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       occurred_at: text(item, 'occurredAt'),
       description: textOrNull(item, 'description'),
       reversal_of: textOrNull(item, 'reversalOf'),
-      recurring_id: textOrNull(item, 'recurringId'),
+      recurring_id: linked(item),
       occurrence_on: textOrNull(item, 'occurrenceOn'),
       device_id: textOrNull(item, 'deviceId'),
       created_at: createdAt,
@@ -241,12 +251,14 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       ...stamps,
     })),
     // The server's skips have no id of their own here.
-    recurring_skips: items(value, 'skips').map((item) => ({
-      id: uuidv7(),
-      recurring_id: text(item, 'recurringId'),
-      occurrence_on: text(item, 'occurrenceOn'),
-      ...stamps,
-    })),
+    recurring_skips: items(value, 'skips')
+      .filter((item) => recurringIds.has(text(item, 'recurringId')))
+      .map((item) => ({
+        id: uuidv7(),
+        recurring_id: text(item, 'recurringId'),
+        occurrence_on: text(item, 'occurrenceOn'),
+        ...stamps,
+      })),
     // A reversal references the movement it reverses, which a reversal never
     // is, so the movements it points at go in first.
     transactions: [

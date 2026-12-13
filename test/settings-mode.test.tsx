@@ -16,6 +16,7 @@ vi.mock('@/lib/local/backup', async (actual) => ({
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 const chooseMode = vi.fn(async () => {});
+const onMove = vi.fn();
 
 function render(mode: Mode) {
   const w = {
@@ -40,6 +41,7 @@ function render(mode: Mode) {
         theme="system"
         setTheme={() => {}}
         onIntro={() => {}}
+        onMove={onMove}
       />,
     ),
   );
@@ -54,6 +56,7 @@ afterEach(() => {
   host.remove();
   localStorage.clear();
   chooseMode.mockClear();
+  onMove.mockClear();
 });
 
 it('showsLocalModeWithNobodyToSignOut', () => {
@@ -78,4 +81,15 @@ it('showsTheServerInUseAndSwitchesBackToTheDevice', () => {
 
   act(() => button('Use this device instead')!.click());
   expect(chooseMode).toHaveBeenCalledWith({ kind: 'local' });
+});
+
+it('offersToMoveTheDevicesDataToAServerInLocalModeOnly', () => {
+  render({ kind: 'local' });
+  act(() => button('Move my data to my server')!.click());
+  expect(onMove).toHaveBeenCalled();
+  act(() => root.unmount());
+  host.remove();
+
+  render({ kind: 'server', url: 'https://w.example' });
+  expect(button('Move my data to my server')).toBeUndefined();
 });

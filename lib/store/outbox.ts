@@ -62,6 +62,14 @@ export async function waiting(db: Db): Promise<Entry[]> {
   return rows.map(entry);
 }
 
+// The first of `waiting`, read alone: a sender takes one at a time.
+export async function oldest(db: Db): Promise<Entry | undefined> {
+  const [row] = await db.query<Row>(
+    "SELECT * FROM outbox WHERE state = 'waiting' ORDER BY queued_at, id LIMIT 1",
+  );
+  return row && entry(row);
+}
+
 export async function refused(db: Db): Promise<Refused[]> {
   const rows = await db.query<Row>(
     "SELECT * FROM outbox WHERE state = 'refused' ORDER BY queued_at, id",
@@ -129,5 +137,12 @@ export async function counts(
   return row;
 }
 
+// Kept in meta under this prefix: what tracks the outbox's entries, such as
+// a move's progress (lib/move.ts), and so goes with them.
+export const OUTBOX_META = 'outbox:';
+
 // Forgets every entry, waiting or refused: the copy they were made on is gone.
-export const dropOutbox = (tx: Db) => tx.run('DELETE FROM outbox');
+export async function dropOutbox(tx: Db) {
+  await tx.run('DELETE FROM outbox');
+  await tx.run('DELETE FROM meta WHERE key LIKE ?', [`${OUTBOX_META}%`]);
+}

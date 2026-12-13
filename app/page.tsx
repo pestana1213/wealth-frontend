@@ -36,13 +36,16 @@ import {
   type Tab,
 } from '@/components/screens';
 import { ServiceWorker } from '@/components/service-worker';
+import { Move } from '@/components/move';
 import { SyncIndicator, SyncSheet } from '@/components/sync';
 import { Elsewhere, Picker, Welcome } from '@/components/welcome';
 import { initial } from '@/lib/format';
 import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
 import { isNative } from '@/lib/platform';
+import { serverUrl } from '@/lib/server';
 import { useTheme } from '@/lib/theme';
+import { dropMove, moveWanted, wantMove } from '@/lib/use-move';
 import { useWealth, type Wealth } from '@/lib/use-wealth';
 
 // Labels come from t() when the dock renders, in the language of the moment.
@@ -177,6 +180,9 @@ export default function Page() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetKey, setSheetKey] = useState(0);
   const [intro, setIntro] = useState(false);
+  // Moving this device's data to a server, which may have left the page to
+  // sign in and come back.
+  const [moving, setMoving] = useState(moveWanted);
   const connected = Boolean(w.data.userId);
   const firstName = (w.me?.name ?? '').split(' ')[0];
 
@@ -289,6 +295,11 @@ export default function Page() {
         close();
         setIntro(true);
       }}
+      onMove={() => {
+        close();
+        wantMove();
+        setMoving(true);
+      }}
     />
   );
   const heading = sheet ? sheetTitle(sheet, w) : { title: '' };
@@ -306,6 +317,30 @@ export default function Page() {
         </header>
         <main>
           <Elsewhere w={w} />
+        </main>
+      </div>
+    );
+
+  // Local mode only: the device's data must be open to be moved.
+  if (moving && w.mode?.kind === 'local' && connected)
+    return (
+      <div className="app">
+        <ServiceWorker />
+        <header className="topbar plain">
+          <span />
+          <span className="icon-btn" aria-hidden="true" />
+        </header>
+        <main>
+          <Move
+            onClose={() => {
+              dropMove();
+              setMoving(false);
+            }}
+            onUseServer={() => {
+              dropMove();
+              void w.chooseMode({ kind: 'server', url: serverUrl() });
+            }}
+          />
         </main>
       </div>
     );
@@ -343,7 +378,7 @@ export default function Page() {
             className="pull"
             data-ready={pull > 64 || spinning ? '' : undefined}
             style={{
-              ['--pull' as string]: `${spinning ? 56 : pull}px`,
+              ['--pull' as string]: spinning ? 56 : pull,
             }}
             aria-hidden="true"
           >
