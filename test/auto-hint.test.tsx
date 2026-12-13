@@ -36,10 +36,11 @@ afterEach(() => localStorage.clear());
 it('saysTheDeviceRecordsItInLocalMode', () => {
   const text = hint('{"kind":"local"}');
   expect(text).toContain(t().mode.autoOnDevice);
-  expect(text).not.toContain(t().schedule.autoNotActive);
+  expect(text).not.toContain(t().mode.autoOnServer);
 });
 
-it('keepsTheServerWarningInServerMode', () => {
+it('saysTheServerRecordsItInServerMode', () => {
   const text = hint('{"kind":"server","url":"https://w.example"}');
-  expect(text).toContain(t().schedule.autoNotActive);
+  expect(text).toContain(t().mode.autoOnServer);
+  expect(text).not.toContain(t().mode.autoOnDevice);
 });

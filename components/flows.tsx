@@ -82,7 +82,7 @@ import {
   type CheckedBackup,
   type Opened,
 } from '@/lib/local/backup';
-import { storedMode, type Mode } from '@/lib/mode';
+import { type Mode } from '@/lib/mode';
 import { serverUrl } from '@/lib/server';
 import {
   accountSide,
@@ -2225,12 +2225,6 @@ export function RecurringSheet({
             </small>
           </span>
         </button>
-      )}
-      {item.mode === 'AUTO' && storedMode()?.kind !== 'local' && (
-        <p className="warn-note">
-          <AlertTriangle aria-hidden="true" />
-          {t().recurringSheet.autoNotActive}
-        </p>
       )}
 
       <dl className="facts">
