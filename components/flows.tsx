@@ -16,6 +16,7 @@ import {
   Plus,
   Repeat,
   Server,
+  ServerCog,
   Target,
   Trash2,
   TrendingUp,
@@ -2062,10 +2063,13 @@ export function SettingsSheet({
   theme,
   setTheme,
   onIntro,
+  onMove,
 }: FlowProps & {
   theme: Theme;
   setTheme: (theme: Theme) => void;
   onIntro: () => void;
+  // Opens the move of this device's data to a server; local mode only.
+  onMove?: () => void;
 }) {
   const [leaving, setLeaving] = useState(false);
   // On this device there is nobody signed in, nor anyone to sign out.
@@ -2154,7 +2158,7 @@ export function SettingsSheet({
         </button>
       </section>
       {isNative() && <NativeSettings w={w} />}
-      {w.mode && <DataSettings w={w} mode={w.mode} />}
+      {w.mode && <DataSettings w={w} mode={w.mode} onMove={onMove} />}
       {w.mode?.kind === 'local' && w.data.userId && <BackupSettings w={w} />}
       {w.mode?.kind === 'server' && <ServerSettings w={w} />}
     </div>
@@ -2348,7 +2352,15 @@ function BackupSettings({ w }: { w: Wealth }) {
 
 // Where the data is kept, and the switch to the other place. Switching
 // deletes nothing: the data on this device waits for the next switch back.
-function DataSettings({ w, mode }: { w: Wealth; mode: Mode }) {
+function DataSettings({
+  w,
+  mode,
+  onMove,
+}: {
+  w: Wealth;
+  mode: Mode;
+  onMove?: () => void;
+}) {
   const local = mode.kind === 'local';
   return (
     <section className="block">
@@ -2385,6 +2397,17 @@ function DataSettings({ w, mode }: { w: Wealth; mode: Mode }) {
           </small>
         </span>
       </button>
+      {local && onMove && w.data.userId && (
+        <button type="button" className="menu-item" onClick={onMove}>
+          <span className="menu-icon">
+            <ServerCog />
+          </span>
+          <span className="menu-text">
+            {t().move.offer}
+            <small>{t().move.offerHint}</small>
+          </span>
+        </button>
+      )}
     </section>
   );
 }

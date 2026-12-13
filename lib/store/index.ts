@@ -37,6 +37,13 @@ export function openLocal(): Promise<LocalStore> {
   return opening;
 }
 
+// The device's own database, for what reads it whole: moving its data to a
+// server (lib/move.ts).
+export async function openLocalDb(): Promise<Db> {
+  await openLocal();
+  return device!;
+}
+
 // The database server mode keeps a server's copy in: a name of its own per
 // address, made of letters and digits so it is a valid file name.
 export async function serverDbName(url: string): Promise<string> {

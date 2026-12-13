@@ -2580,6 +2580,54 @@ input[type='date'].input {
   font-size: 13px;
 }
 
+/* ------------------------------------------------------------------ move */
+.move-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.move-note {
+  color: var(--ink-2);
+}
+.move-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+.move-status svg {
+  width: 18px;
+  height: 18px;
+}
+.move-bar {
+  width: 100%;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  appearance: none;
+}
+.move-bar::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+.move-bar::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.3s var(--ease);
+}
+.move-bar::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
+}
+.move-details {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 /* ------------------------------------------------------------------ intro */
 .intro {
   position: fixed;
