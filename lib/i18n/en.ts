@@ -837,7 +837,18 @@ export const en = {
     searchLabel: 'Search transactions',
     search: 'Search',
     filter: 'Filter by type',
-    noMatch: 'No transactions match your search.',
+    incomeIn: (month: string) => `Income in ${month}`,
+    expensesIn: (month: string) => `Expenses in ${month}`,
+    transfersIn: (month: string) => `Transfers in ${month}`,
+    monthPartial: (month: string) =>
+      `Counts the ${month} transactions loaded so far. Older ones load as you scroll.`,
+    dayNet: (amount: string) => `Net for the day ${amount}`,
+    noMatchFor: (query: string) => `Nothing matches “${query}”`,
+    noMatchType: 'No transactions of this type',
+    noMatchText:
+      'Search looks in descriptions, categories, accounts and buckets.',
+    clearSearch: 'Clear search',
+    showMore: 'Show more',
     loadingMore: 'Loading more transactions…',
     emptyTitle: 'No transactions yet',
     emptyText:

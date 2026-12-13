@@ -805,7 +805,18 @@ export const pt: Messages = {
     searchLabel: 'Pesquisar movimentos',
     search: 'Pesquisar',
     filter: 'Filtrar por tipo',
-    noMatch: 'Nenhum movimento corresponde à pesquisa.',
+    incomeIn: (month) => `Entradas em ${month}`,
+    expensesIn: (month) => `Saídas em ${month}`,
+    transfersIn: (month) => `Transferências em ${month}`,
+    monthPartial: (month) =>
+      `Conta os movimentos de ${month} carregados até agora. Os mais antigos carregam ao deslizar.`,
+    dayNet: (amount) => `Saldo do dia ${amount}`,
+    noMatchFor: (query) => `Nada corresponde a “${query}”`,
+    noMatchType: 'Não há movimentos deste tipo',
+    noMatchText:
+      'A pesquisa procura nas descrições, categorias, contas e finalidades.',
+    clearSearch: 'Limpar pesquisa',
+    showMore: 'Mostrar mais',
     loadingMore: 'A carregar mais movimentos…',
     emptyTitle: 'Ainda não há movimentos',
     emptyText:
