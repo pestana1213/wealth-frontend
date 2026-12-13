@@ -201,3 +201,50 @@ export async function buildHistory(store: LocalStore, db: Db, today: string) {
   await store.updateGoal(goal, { goalAmount: '2500' });
   return { main, broker, car, trip, moving, rent, savings, gym };
 }
+
+// A year of history, as in test/local/snapshot-perf.test.ts.
+export async function yearOfHistory(
+  store: LocalStore,
+  today: string,
+  movements: number,
+) {
+  const day = daysFrom(today);
+  for (let i = 0; i < 5; i++)
+    await store.createAccount({
+      name: `Account ${i}`,
+      type: 'SAVINGS',
+      currentAmount: '10000.00',
+    });
+  const accounts = (await store.dashboard()).accounts.map((item) => item.id);
+  const buckets: string[] = [];
+  for (let i = 0; i < 20; i++)
+    buckets.push(
+      (
+        await store.createBucket({
+          accountId: accounts[i % 5],
+          name: `Bucket ${i}`,
+          currentAmount: '0.00',
+        })
+      ).id,
+    );
+  for (let i = 0; i < movements; i++) {
+    const bucket = Math.floor(i / 4) % 20;
+    const sides = [
+      { toBucketId: buckets[bucket], transactionAmount: '50.00' },
+      { fromBucketId: buckets[bucket], transactionAmount: '10.00' },
+      {
+        fromAccountId: accounts[i % 5],
+        toAccountId: accounts[(i + 1) % 5],
+        transactionAmount: '5.00',
+      },
+      { fromAccountId: accounts[i % 5], transactionAmount: '2.50' },
+    ][i % 4];
+    await store.createTransaction({
+      ...none,
+      ...sides,
+      category: 'OTHER',
+      occurredAt: day(-(i % 365)),
+      description: `Movement ${i}`,
+    });
+  }
+}

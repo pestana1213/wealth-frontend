@@ -6,7 +6,7 @@ import { openNodeDb } from '@/lib/local/node-db';
 import { openLocalStore } from '@/lib/local/store';
 import { differences, prepareMove, readData, runMove } from '@/lib/move';
 import { openServerStore } from '@/lib/store/server';
-import { buildHistory } from '../move/device';
+import { buildHistory, yearOfHistory } from '../move/device';
 import { freshUser } from './run';
 
 /*
@@ -114,5 +114,37 @@ describe.skipIf(import.meta.env.MODE !== 'contract')(
           .length,
       );
     }, 120_000);
+
+    // Run with F5_PERF=1: 5 000 movements one request each take a while.
+    it.skipIf(!process.env.F5_PERF)(
+      'times a move of 5 000 movements',
+      async () => {
+        const deviceDb = openNodeDb();
+        await yearOfHistory(
+          await openLocalStore(deviceDb, today),
+          today(),
+          5_000,
+        );
+        const { token, remove } = await freshUser();
+        cleanups.push(remove);
+        const server = await openServerStore(
+          openNodeDb(),
+          sender(token),
+          today,
+        );
+        const { id: userId } = await server.register();
+        const started = performance.now();
+        const prepared = await prepareMove(deviceDb, server, userId, today());
+        const planned = performance.now();
+        expect(await runMove(deviceDb, server, prepared)).toEqual([]);
+        const moved = performance.now();
+        console.info(
+          `F5 live move of 5000 movements (${prepared.steps.length} steps): ` +
+            `prepared in ${Math.round(planned - started)} ms, ` +
+            `copied and sent in ${Math.round(moved - planned)} ms`,
+        );
+      },
+      600_000,
+    );
   },
 );

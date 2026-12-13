@@ -18,6 +18,7 @@ import { createHttpStore } from '@/lib/store/http';
 import {
   counts,
   dropOutbox,
+  oldest,
   queue,
   refuse,
   remove,
@@ -219,7 +220,7 @@ export async function openServerStore(
   // Sends the waiting entries oldest first. False when the server stopped
   // answering, which leaves the rest waiting.
   async function deliverAll(): Promise<boolean> {
-    const [next] = await waiting(db);
+    const next = await oldest(db);
     if (!next) return true;
     return (await deliver(next)) && deliverAll();
   }

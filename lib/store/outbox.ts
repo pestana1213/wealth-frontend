@@ -62,6 +62,14 @@ export async function waiting(db: Db): Promise<Entry[]> {
   return rows.map(entry);
 }
 
+// The first of `waiting`, read alone: a sender takes one at a time.
+export async function oldest(db: Db): Promise<Entry | undefined> {
+  const [row] = await db.query<Row>(
+    "SELECT * FROM outbox WHERE state = 'waiting' ORDER BY queued_at, id LIMIT 1",
+  );
+  return row && entry(row);
+}
+
 export async function refused(db: Db): Promise<Refused[]> {
   const rows = await db.query<Row>(
     "SELECT * FROM outbox WHERE state = 'refused' ORDER BY queued_at, id",
