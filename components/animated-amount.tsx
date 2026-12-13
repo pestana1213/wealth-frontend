@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Money } from '@/components/kit';
 
 // Counts from the previous value to the new one so balance changes are visible.
+// The first paint shows the value as is: counting up from zero on every visit
+// would flash the real figure, drop to zero and climb back.
 export function AnimatedAmount({
   value,
   className,
@@ -11,7 +13,7 @@ export function AnimatedAmount({
   className?: string;
 }) {
   const [shown, setShown] = useState(value);
-  const from = useRef(0);
+  const from = useRef(value);
   useEffect(() => {
     const start = from.current;
     from.current = value;

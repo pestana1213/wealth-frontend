@@ -818,6 +818,7 @@ export const pt: Messages = {
     allocated: 'Alocado',
     overAllocated: 'Alocado a mais',
     unallocated: 'Por alocar',
+    more: (count) => `Mais ${count}`,
     accountShort: (amount) =>
       `As finalidades desta conta somam mais ${amount} do que o saldo. Retira de uma finalidade ou regista o dinheiro em falta.`,
   },

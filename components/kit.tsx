@@ -349,19 +349,25 @@ export function Ring({
   const length = 2 * Math.PI * r;
   const share = Math.max(0, Math.min(100, value));
   return (
-    <span className="progress-ring" style={{ width: size, height: size }}>
+    <span
+      className="progress-ring"
+      style={{ width: size, height: size, ['--c' as string]: color }}
+    >
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r={r} className="ring-track" />
-        <circle
-          cx="20"
-          cy="20"
-          r={r}
-          className="ring-fill"
-          style={{
-            stroke: color,
-            strokeDasharray: `${(share / 100) * length} ${length}`,
-          }}
-        />
+        {/* A round cap on an empty arc would draw a lone dot. */}
+        {share > 0 && (
+          <circle
+            cx="20"
+            cy="20"
+            r={r}
+            className="ring-fill"
+            style={{
+              stroke: color,
+              strokeDasharray: `${(share / 100) * length} ${length}`,
+            }}
+          />
+        )}
       </svg>
       {children && <span className="progress-ring-label">{children}</span>}
     </span>

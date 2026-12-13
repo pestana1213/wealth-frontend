@@ -82,9 +82,13 @@
   --purpose-8: #e34948;
   --purpose-other: #a9acb2;
   --place-1: #16181c;
-  --place-2: #5b6068;
-  --place-3: #969aa2;
-  --place-4: #c4c6cb;
+  --place-2: #4f6a8a;
+  --place-3: #9c8358;
+  --place-4: #6d8a3a;
+  --place-5: #8a5a6b;
+  --place-6: #3f7d78;
+  --place-7: #8d9099;
+  --place-8: #6b5b9a;
   --hatch-a: #a9acb2;
   --hatch-b: transparent;
 
@@ -164,9 +168,13 @@
     --purpose-8: #e66767;
     --purpose-other: #5d6168;
     --place-1: #f1f0ec;
-    --place-2: #b5b8be;
-    --place-3: #80848c;
-    --place-4: #4f535a;
+    --place-2: #8ea8c8;
+    --place-3: #c9ad7e;
+    --place-4: #a9c46a;
+    --place-5: #c48fa2;
+    --place-6: #78b5ae;
+    --place-7: #6b6f77;
+    --place-8: #a597d6;
     --hatch-a: #5d6168;
     color-scheme: dark;
   }
@@ -211,9 +219,13 @@
   --purpose-8: #e66767;
   --purpose-other: #5d6168;
   --place-1: #f1f0ec;
-  --place-2: #b5b8be;
-  --place-3: #80848c;
-  --place-4: #4f535a;
+  --place-2: #8ea8c8;
+  --place-3: #c9ad7e;
+  --place-4: #a9c46a;
+  --place-5: #c48fa2;
+  --place-6: #78b5ae;
+  --place-7: #6b6f77;
+  --place-8: #a597d6;
   --hatch-a: #5d6168;
   color-scheme: dark;
 }
@@ -3773,4 +3785,83 @@ input[type='date'].input {
 }
 [data-active] .art-recurring li:nth-child(3) {
   animation-delay: 0.2s;
+}
+
+/* ===== SLICE: breakdown (allocation bars, legend, bucket rows, ring) ===== */
+/* Palette tones past the eighth item lean to ink and card; on the dark hero
+   those swap so the tones stay visible there. */
+.hero {
+  --tone-deep: var(--hero-ink);
+  --tone-light: var(--hero);
+}
+
+/* The bar sweeps in from the left once, as a whole; after that each segment
+   follows its amount. */
+.bar:not(.bar-empty) {
+  transform-origin: left;
+  animation: bar-sweep 320ms var(--ease) both;
+}
+.bar-seg {
+  animation: none;
+  transition: flex-grow 320ms var(--ease);
+}
+@keyframes bar-sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* "N more" in a legend: quieter than the named entries. */
+.legend-more {
+  color: var(--ink-3);
+}
+
+/* A bucket with no goal: its colour, the same as in the bar, instead of an
+   empty ring. */
+.bucket-swatch {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+.bucket-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--c);
+}
+.goal-card .bucket-swatch {
+  width: 36px;
+  height: 36px;
+}
+.goal-card .bucket-swatch::after {
+  width: 12px;
+  height: 12px;
+}
+
+/* A goal ring sits on a tint of its bucket's colour and draws its arc in. */
+.card-row .ring-track,
+.goal-card .ring-track {
+  stroke: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.ring-fill {
+  animation-duration: 320ms;
+  transition-duration: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar:not(.bar-empty),
+  .ring-fill {
+    animation: none;
+  }
+  .bar-seg,
+  .ring-fill {
+    transition: none;
+  }
 }

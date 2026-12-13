@@ -16,6 +16,7 @@ import { monthYear, money, percent, signed } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
 import { t } from '@/lib/i18n';
 import { historyEffect, type Effect } from '@/lib/movement';
+import { foldSegments, type Segment } from '@/lib/breakdown';
 import { OVERFLOW } from '@/lib/palette';
 import {
   categoryLabel,
@@ -108,13 +109,7 @@ export function TxRow({
 
 /* ------------------------------------------------------------------ Allocation bar
    The same money split by purpose; what has no purpose is drawn as texture. */
-export type Segment = {
-  id: string;
-  name: string;
-  amount: number;
-  color: string;
-  hatched?: boolean;
-};
+export type { Segment };
 export function AllocationBar({
   segments,
   onPick,
@@ -127,11 +122,10 @@ export function AllocationBar({
   if (!drawn.length) return <div className="bar bar-empty" />;
   return (
     <div className="bar">
-      {drawn.map((item, index) => {
+      {drawn.map((item) => {
         const style = {
           flexGrow: item.amount,
           ['--c' as string]: item.color,
-          animationDelay: `${index * 60}ms`,
         };
         const className = item.hatched ? 'bar-seg hatched' : 'bar-seg';
         return onPick && !item.hatched ? (
@@ -151,16 +145,37 @@ export function AllocationBar({
   );
 }
 
-export function Legend({ segments }: { segments: Segment[] }) {
-  const drawn = segments.filter((item) => item.amount > 0);
+// A dot split between the first few colours an "N more" entry holds.
+const mixedDot = (colors: string[]) => {
+  const shown = colors.slice(0, 4);
+  const step = 100 / shown.length;
+  return `conic-gradient(${shown
+    .map((color, index) => `${color} ${index * step}% ${(index + 1) * step}%`)
+    .join(', ')})`;
+};
+
+// Biggest first; past `keep` the rest fold into one "N more" entry.
+export function Legend({
+  segments,
+  keep = 5,
+}: {
+  segments: Segment[];
+  keep?: number;
+}) {
+  const drawn = foldSegments(segments, keep);
   const total = drawn.reduce((sum, item) => sum + item.amount, 0);
   return (
     <ul className="legend">
       {drawn.map((item) => (
-        <li key={item.id}>
+        <li key={item.id} className={item.folded ? 'legend-more' : undefined}>
           <i
             className={item.hatched ? 'dot hatched' : 'dot'}
-            style={{ ['--c' as string]: item.color }}
+            style={{
+              ['--c' as string]: item.color,
+              ...(item.colors?.length
+                ? { background: mixedDot(item.colors) }
+                : {}),
+            }}
           />
           {item.name}
           <b>{percent(item.amount, total).toFixed(0)}%</b>
@@ -272,9 +287,18 @@ export function BucketRow({
   return (
     <div className="bucket-item">
       <button type="button" className="card-row" onClick={onOpen}>
-        <Ring value={line.target ? line.done : 0} color={color}>
-          {line.target ? `${Math.min(100, line.done).toFixed(0)}` : ''}
-        </Ring>
+        {line.target ? (
+          <Ring value={line.done} color={color}>
+            {Math.min(100, line.done).toFixed(0)}
+          </Ring>
+        ) : (
+          // No goal: the bucket's own colour, the same as in its bar.
+          <span
+            className="bucket-swatch"
+            style={{ ['--c' as string]: color }}
+            aria-hidden="true"
+          />
+        )}
         <span className="card-row-text">
           <b>{bucket.name}</b>
           <small
@@ -366,7 +390,11 @@ export function GoalCard({
     >
       <span className="goal-card-top">
         <b>{bucket.name}</b>
-        <Ring value={line.target ? line.done : 0} color={color} size={36} />
+        {line.target ? (
+          <Ring value={line.done} color={color} size={36} />
+        ) : (
+          <span className="bucket-swatch" aria-hidden="true" />
+        )}
       </span>
       <Money value={balance} />
       <small>
