@@ -1686,9 +1686,11 @@ span.sparkline {
   background: var(--surface);
   color: var(--ink-3);
   box-shadow: var(--shadow);
-  transform: translate(-50%, calc(var(--pull) - 52px))
+  /* --pull is a plain number of pixels: Android's WebView drops a transform
+     that multiplies a length by an angle, and then shows this at rest. */
+  transform: translate(-50%, calc(var(--pull) * 1px - 52px))
     rotate(calc(var(--pull) * 4deg));
-  opacity: min(1, calc(var(--pull) / 40px));
+  opacity: min(1, calc(var(--pull) / 40));
   pointer-events: none;
   transition: color 0.2s;
 }

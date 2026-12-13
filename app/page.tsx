@@ -378,7 +378,7 @@ export default function Page() {
             className="pull"
             data-ready={pull > 64 || spinning ? '' : undefined}
             style={{
-              ['--pull' as string]: `${spinning ? 56 : pull}px`,
+              ['--pull' as string]: spinning ? 56 : pull,
             }}
             aria-hidden="true"
           >
