@@ -79,12 +79,11 @@ const button = (text: string) =>
   )!;
 const type = (value: string) => {
   const input = host.querySelector<HTMLInputElement>('input[type=search]')!;
-  const set = Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    'value',
-  )!.set!;
   act(() => {
-    set.call(input, value);
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 };
