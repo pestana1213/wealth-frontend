@@ -166,6 +166,7 @@ const store = vi.hoisted(() => {
       throw new Error('set in beforeEach');
     }),
     outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
+    refusedChanges: vi.fn(async () => []),
   };
   return fake as typeof fake & {
     pull: ReturnType<typeof vi.fn<(userId: string) => Promise<void>>>;
@@ -209,7 +210,10 @@ const offlineRound = (waiting: number): Round => ({
   offline: true,
 });
 const down = () => new Unreachable('Could not reach http://localhost:8080.');
-const banner = () => host.querySelector('.offline-banner');
+// The header's connection indicator, which replaced F1's offline banner.
+const banner = () => host.querySelector<HTMLButtonElement>('.sync-pill');
+const offlineWith = (waiting: number) =>
+  t().shell.syncState(t().shell.offline, waiting, 0);
 const buttons = () => [...document.querySelectorAll('button')];
 const labelled = (label: string) =>
   buttons().find((item) => item.getAttribute('aria-label') === label);
@@ -274,7 +278,6 @@ it('showsTheCopyAndKeepsChangesWhenTheServerDoesNotAnswer', async () => {
   await mount();
   await vi.waitFor(() => expect(banner()).not.toBeNull());
   expect(banner()!.textContent).toContain(t().shell.offline);
-  expect(banner()!.textContent).toContain(t().shell.offlineKept);
   expect(host.textContent).toContain('Holidays');
   expect(host.querySelector('[role="alert"]')).toBeNull();
   expect(labelled(t().shell.recordOrCreate)!.disabled).toBe(false);
@@ -301,7 +304,7 @@ it('enablesEveryChangeWhileOffline', async () => {
 it('sendsAnOfflineChangeToTheStoreAndCountsItAsWaiting', async () => {
   await mount();
   await vi.waitFor(() => expect(banner()).not.toBeNull());
-  expect(banner()!.textContent).not.toContain(t().shell.offlineWaiting(1));
+  expect(banner()!.getAttribute('aria-label')).toBe(offlineWith(0));
   store.outbox.mockResolvedValue({ waiting: 1, refused: 0 });
   store.sync.mockResolvedValue(offlineRound(1));
   const skip = buttons().find((item) => item.textContent === t().common.skip)!;
@@ -309,7 +312,7 @@ it('sendsAnOfflineChangeToTheStoreAndCountsItAsWaiting', async () => {
   await act(async () => skip.click());
   expect(store.skipOccurrence).toHaveBeenCalledWith('r1');
   await vi.waitFor(() =>
-    expect(banner()!.textContent).toContain(t().shell.offlineWaiting(1)),
+    expect(banner()!.getAttribute('aria-label')).toBe(offlineWith(1)),
   );
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
@@ -346,12 +349,12 @@ it('staysOfflineWhileARoundFindsNoServer', async () => {
   store.sync.mockResolvedValue(offlineRound(2));
   await act(async () => vi.advanceTimersByTime(10_000));
   await vi.waitFor(() =>
-    expect(banner()!.textContent).toContain(t().shell.offlineWaiting(2)),
+    expect(banner()!.getAttribute('aria-label')).toBe(offlineWith(2)),
   );
   expect(store.sync.mock.calls.length).toBe(asked + 1);
 });
 
-it('clearsTheBannerOnceTheServerAnswersAgain', async () => {
+it('clearsTheIndicatorOnceTheServerAnswersAgain', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   await mount();
   await vi.waitFor(() => expect(banner()).not.toBeNull());

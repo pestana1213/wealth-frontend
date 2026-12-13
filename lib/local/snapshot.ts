@@ -87,6 +87,9 @@ export type Snapshot = {
     endsOn: string | null;
     mode: RecurringMode;
     nextOn: string | null;
+    // Why the AUTO job could not record the occurrence at nextOn (S5).
+    // Absent from servers that do not send it.
+    pendingReason?: string | null;
   })[];
   skips: { recurringId: string; occurrenceOn: string }[];
 };
@@ -243,6 +246,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       ends_on: textOrNull(item, 'endsOn'),
       mode: text(item, 'mode'),
       next_on: textOrNull(item, 'nextOn'),
+      pending_reason: textOrNull(item, 'pendingReason'),
       version: whole(item, 'version'),
       ...stamps,
     })),

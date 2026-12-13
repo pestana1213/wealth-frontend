@@ -10,7 +10,6 @@ import {
   ReceiptText,
   RefreshCw,
   Settings2,
-  WifiOff,
 } from 'lucide-react';
 import {
   AccountSheet,
@@ -38,8 +37,9 @@ import {
 } from '@/components/screens';
 import { ServiceWorker } from '@/components/service-worker';
 import { Move } from '@/components/move';
+import { SyncIndicator, SyncSheet } from '@/components/sync';
 import { Elsewhere, Picker, Welcome } from '@/components/welcome';
-import { initial, moment } from '@/lib/format';
+import { initial } from '@/lib/format';
 import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
 import { isNative } from '@/lib/platform';
@@ -266,15 +266,16 @@ export default function Page() {
       preset={sheet.preset}
       initial={sheet.draft}
       repeat={sheet.repeat}
+      redo={sheet.redo}
     />
   ) : sheet.kind === 'recurring' ? (
     <RecurringSheet {...props} id={sheet.id} />
   ) : sheet.kind === 'due' ? (
-    <DueSheet {...props} id={sheet.id} />
+    <DueSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'account' ? (
-    <AccountSheet {...props} id={sheet.id} />
+    <AccountSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'bucket' ? (
-    <BucketSheet {...props} id={sheet.id} />
+    <BucketSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'transaction' ? (
     <TransactionSheet {...props} id={sheet.id} />
   ) : sheet.kind === 'new-account' ? (
@@ -283,6 +284,8 @@ export default function Page() {
     <NewBucket {...props} accountId={sheet.accountId} />
   ) : sheet.kind === 'new-goal' ? (
     <NewGoal {...props} bucketId={sheet.bucketId} />
+  ) : sheet.kind === 'sync' ? (
+    <SyncSheet {...props} />
   ) : (
     <SettingsSheet
       {...props}
@@ -401,6 +404,7 @@ export default function Page() {
               </span>
             </button>
             <span className="topbar-actions">
+              <SyncIndicator w={w} open={open} />
               <button
                 type="button"
                 className="icon-btn"
@@ -420,21 +424,6 @@ export default function Page() {
               </button>
             </span>
           </header>
-          {w.sync.state === 'offline' && (
-            <output className="offline-banner">
-              <WifiOff aria-hidden="true" />
-              <span>
-                <b>{t().shell.offline}</b>
-                <small>
-                  {t().shell.offlineKept}
-                  {w.sync.waiting
-                    ? ` ${t().shell.offlineWaiting(w.sync.waiting)}`
-                    : ''}
-                </small>
-                <small>{t().shell.offlineSince(moment(w.sync.syncedAt))}</small>
-              </span>
-            </output>
-          )}
           {w.error && !sheetOpen && (
             <p className="alert floating" role="alert">
               {w.error}

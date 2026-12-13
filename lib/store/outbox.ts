@@ -85,6 +85,30 @@ export async function refused(db: Db): Promise<Refused[]> {
 export const remove = (db: Db, entry: Pick<Entry, 'id'>) =>
   db.run('DELETE FROM outbox WHERE id = ?', [entry.id]);
 
+// Why an entry is refused when the one it depends on was: it names a record
+// that entry was to create.
+export const dependantOf = (id: string) => `depends on ${id}`;
+
+// The id of the refused entry `entry` depends on, if that is why it was
+// refused.
+export const dependsOn = (entry: Pick<Refused, 'status' | 'reason'>) =>
+  entry.status === null
+    ? /^depends on (.+)$/.exec(entry.reason)?.[1]
+    : undefined;
+
+// Removes the refused entry `id` and every refused entry that depends on it,
+// at any depth: they name a record that will never exist. A waiting entry is
+// never removed here.
+export async function discard(tx: Db, id: string): Promise<void> {
+  const all = await refused(tx);
+  const gone = new Set(all.some((entry) => entry.id === id) ? [id] : []);
+  for (const entry of all) {
+    const parent = dependsOn(entry);
+    if (parent !== undefined && gone.has(parent)) gone.add(entry.id);
+  }
+  for (const entry of gone) await remove(tx, { id: entry });
+}
+
 // `current` is the server's record when the refusal was a stale version.
 export const refuse = (
   db: Db,

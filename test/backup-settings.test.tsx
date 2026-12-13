@@ -62,6 +62,7 @@ async function render() {
     reload,
     setNotice: vi.fn(),
     setError: vi.fn(),
+    sync: { state: 'online', waiting: 0, refused: 0 },
   } as unknown as Wealth;
   (
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

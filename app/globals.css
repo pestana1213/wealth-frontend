@@ -1517,34 +1517,157 @@ span.sparkline {
   font-size: 14px;
   font-weight: 500;
 }
-.offline-banner {
+/* server mode's connection indicator: only there when there is news */
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  margin: 3px 4px 3px 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  animation: rise 0.3s var(--ease);
+  transition: transform 0.15s var(--ease);
+}
+.sync-pill:active {
+  transform: scale(0.95);
+}
+.sync-pill svg {
+  width: 16px;
+  height: 16px;
+}
+.sync-pill[data-refused] {
+  background: var(--alloc-wash);
+  color: var(--alloc);
+}
+.sync-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.sync-count svg {
+  width: 14px;
+  height: 14px;
+}
+.sync-state {
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--r);
+  background: var(--surface-2);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.sync-state p:first-child {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
+  gap: 8px;
   color: var(--ink);
-  animation: rise 0.3s var(--ease);
 }
-.offline-banner svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--ink-2);
+.sync-state svg {
+  width: 18px;
+  height: 18px;
 }
-.offline-banner span {
-  display: grid;
-  gap: 2px;
+.sync-state small {
+  font-size: 13px;
+  color: var(--ink-3);
 }
-.offline-banner b {
-  font-size: 14px;
+.sync-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sync-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.sync-entry > b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.sync-entry > small {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.sync-entry .field-hint.warn {
+  margin: 0;
+}
+.sync-entry .btn-row {
+  margin-top: 4px;
+}
+.sync-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sync-compare th,
+.sync-compare td {
+  padding: 6px 4px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.sync-compare thead th {
+  border-top: 0;
+  color: var(--ink-3);
   font-weight: 600;
 }
-.offline-banner small {
+.sync-compare tbody th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.sync-dependants {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
   font-size: 13px;
   color: var(--ink-2);
+}
+.sync-dependants ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sync-dependants small {
+  color: var(--ink-3);
+}
+.confirm .confirm-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.confirm-warning svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.due-actions .field-hint.warn {
+  flex: 1;
+  margin: 0;
 }
 .alert.floating {
   margin-bottom: 12px;
