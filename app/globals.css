@@ -3786,3 +3786,82 @@ input[type='date'].input {
 [data-active] .art-recurring li:nth-child(3) {
   animation-delay: 0.2s;
 }
+
+/* ===== SLICE: breakdown (allocation bars, legend, bucket rows, ring) ===== */
+/* Palette tones past the eighth item lean to ink and card; on the dark hero
+   those swap so the tones stay visible there. */
+.hero {
+  --tone-deep: var(--hero-ink);
+  --tone-light: var(--hero);
+}
+
+/* The bar sweeps in from the left once, as a whole; after that each segment
+   follows its amount. */
+.bar:not(.bar-empty) {
+  transform-origin: left;
+  animation: bar-sweep 320ms var(--ease) both;
+}
+.bar-seg {
+  animation: none;
+  transition: flex-grow 320ms var(--ease);
+}
+@keyframes bar-sweep {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* "N more" in a legend: quieter than the named entries. */
+.legend-more {
+  color: var(--ink-3);
+}
+
+/* A bucket with no goal: its colour, the same as in the bar, instead of an
+   empty ring. */
+.bucket-swatch {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+.bucket-swatch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 14px;
+  height: 14px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--c);
+}
+.goal-card .bucket-swatch {
+  width: 36px;
+  height: 36px;
+}
+.goal-card .bucket-swatch::after {
+  width: 12px;
+  height: 12px;
+}
+
+/* A goal ring sits on a tint of its bucket's colour and draws its arc in. */
+.card-row .ring-track,
+.goal-card .ring-track {
+  stroke: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.ring-fill {
+  animation-duration: 320ms;
+  transition-duration: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar:not(.bar-empty),
+  .ring-fill {
+    animation: none;
+  }
+  .bar-seg,
+  .ring-fill {
+    transition: none;
+  }
+}

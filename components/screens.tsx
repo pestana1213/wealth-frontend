@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { AnimatedAmount } from '@/components/animated-amount';
 import { DueCard, RecurringList, UpcomingRail } from '@/components/recurring';
-import { Empty, Money, Segmented, SkeletonList } from '@/components/kit';
+import { Empty, Segmented, SkeletonList } from '@/components/kit';
 import {
   AccountRow,
   AccountSplit,
@@ -503,7 +503,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
         <>
           <section className="card summary">
             <p className="summary-label">{t().accounts.total}</p>
-            <Money value={summary.total} className="summary-figure" />
+            <AnimatedAmount value={summary.total} className="summary-figure" />
             {summary.valued && (
               <p className={`summary-sub ${summary.gain < 0 ? 'out' : 'in'}`}>
                 {t().accounts.worthToday(
@@ -606,7 +606,10 @@ export function BucketsScreen({ w, open }: ScreenProps) {
         <>
           <section className="card summary">
             <p className="summary-label">{t().home.inBuckets}</p>
-            <Money value={summary.allocated} className="summary-figure" />
+            <AnimatedAmount
+              value={summary.allocated}
+              className="summary-figure"
+            />
             <p className="summary-sub">
               {t().buckets.share(
                 percent(summary.allocated, summary.total).toFixed(0),
