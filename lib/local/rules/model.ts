@@ -58,6 +58,9 @@ export type TransactionRow = {
   occurredAt: string;
   description: string | null;
   reversalOf: string | null;
+  // The device that recorded it; null when none did (the AUTO job) or it
+  // was recorded before devices were tracked.
+  deviceId?: string | null;
 };
 
 export type ValuationRow = {

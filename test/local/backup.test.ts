@@ -204,6 +204,22 @@ describe('export and import', () => {
     expect(await target.db.query('SELECT * FROM transactions')).toEqual([]);
   });
 
+  // Columns added by a later migration, such as version (2), are nullable;
+  // a backup from before that update has none of them.
+  it('imports a backup from before a later nullable column', async () => {
+    const older = structuredClone(file);
+    for (const row of older.data.accounts) delete row.version;
+    for (const row of older.data.buckets) delete row.version;
+    const target = await open();
+    await restore(target.db, JSON.stringify(older));
+    expect((await target.store.dashboard()).totalAmount).toBe(
+      (await source.store.dashboard()).totalAmount,
+    );
+    expect(
+      await target.db.query('SELECT DISTINCT version FROM accounts'),
+    ).toEqual([{ version: null }]);
+  });
+
   it('counts the import as the last export', async () => {
     const target = await open();
     await restore(target.db, JSON.stringify(file));

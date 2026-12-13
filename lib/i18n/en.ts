@@ -235,6 +235,9 @@ export const en = {
   history: {
     today: 'Today',
     yesterday: 'Yesterday',
+    // Which device recorded a movement, in server mode.
+    thisDevice: 'This device',
+    anotherDevice: 'Another device',
   },
   recurring: {
     unknownAccount: 'Account',
@@ -648,6 +651,7 @@ export const en = {
       `Take the ${amount} out of this bucket before archiving it.`,
   },
   transactionSheet: {
+    recordedOn: 'Recorded on',
     gone: 'This transaction no longer exists.',
     undoesEarlier: 'This transaction undoes an earlier one.',
     alreadyReversed: 'Already reversed.',

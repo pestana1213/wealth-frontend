@@ -5,12 +5,17 @@ import type { Db } from '@/lib/local/db';
 import { openNodeDb } from '@/lib/local/node-db';
 import { importSnapshot } from '@/lib/local/snapshot';
 import { openLocalStore } from '@/lib/local/store';
+import type { request } from '@/lib/api';
+import { openServerStore } from '@/lib/store/server';
 import { snapshotOf } from './snapshot-of';
 
 /*
  * A year of history, 5 000 movements across 5 accounts and 20 buckets, pulled
  * as GET /v1/snapshot's text and imported on node:sqlite: into an empty copy,
  * and over a full one as every later pull does. Each must finish within 1 s.
+ * So must a whole pull() over a full copy, which server mode runs every
+ * minute while the app is in sight (F4): parsing the answer, importing it
+ * and applying what waits in the outbox.
  */
 
 const TODAY = '2026-12-03';
@@ -96,4 +101,18 @@ it(`imports a snapshot of ${MOVEMENTS} movements in under ${LIMIT_MS} ms`, async
   );
   expect(count).toBe(MOVEMENTS);
   console.info(`snapshot: ${(text.length / 1024).toFixed(0)} KiB`);
+});
+
+it(`pulls a snapshot of ${MOVEMENTS} movements over a full copy in under ${LIMIT_MS} ms`, async () => {
+  // The answer's text is parsed as fetch's response.json() would.
+  const send = (async () => JSON.parse(text)) as unknown as typeof request;
+  const copy = openNodeDb();
+  const store = await openServerStore(copy, send, () => TODAY);
+  await store.pull('u1');
+  const start = performance.now();
+  await store.pull('u1');
+  const ms = performance.now() - start;
+  console.info(`pull over a full copy: ${ms.toFixed(1)} ms`);
+  expect(ms).toBeLessThan(LIMIT_MS);
+  expect((await store.transactions(0)).totalElements).toBe(MOVEMENTS);
 });

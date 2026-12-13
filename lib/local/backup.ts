@@ -133,18 +133,30 @@ function fits(value: unknown, column: Column) {
   return typeof value === 'string';
 }
 
+// A backup made before a migration added a nullable column has no value for
+// it; the column reads as null. Every other column must be there, and nothing
+// else may be.
 function rowsFit(rows: unknown, columns: Column[]): rows is Row[] {
   if (!Array.isArray(rows)) return false;
+  const names = new Set(columns.map((column) => column.name));
   return rows.every(
     (row) =>
       isObject(row) &&
-      Object.keys(row).length === columns.length &&
-      columns.every(
-        (column) =>
-          Object.hasOwn(row, column.name) && fits(row[column.name], column),
+      Object.keys(row).every((key) => names.has(key)) &&
+      columns.every((column) =>
+        Object.hasOwn(row, column.name)
+          ? fits(row[column.name], column)
+          : !column.required,
       ),
   );
 }
+
+const filled = (rows: Row[], columns: Column[]): Row[] =>
+  rows.map((row) =>
+    Object.fromEntries(
+      columns.map((column) => [column.name, row[column.name] ?? null]),
+    ),
+  );
 
 function contentsOf(backup: Backup): Contents {
   const live = (rows: Row[]) => rows.filter((row) => row.deleted_at === null);
@@ -184,7 +196,15 @@ export async function readBackup(db: Db, text: string): Promise<Opened> {
   const columns = await columnsOf(db);
   if (!TABLES.every((table) => rowsFit(data[table], columns[table])))
     return { ok: false, reason: 'damaged' };
-  const backup = value as CheckedBackup;
+  const backup = {
+    ...value,
+    data: Object.fromEntries(
+      TABLES.map((table) => [
+        table,
+        filled(data[table] as Row[], columns[table]),
+      ]),
+    ),
+  } as CheckedBackup;
   return { ok: true, backup, contents: contentsOf(backup) };
 }
 

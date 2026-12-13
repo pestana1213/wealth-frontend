@@ -26,6 +26,15 @@ export const MIGRATIONS: readonly Migration[] = [
       for (const statement of SCHEMA_V2) await tx.run(statement);
     },
   },
+  {
+    // Plan 3 F4: the device that recorded each movement, as the server's
+    // snapshot names it. Null for one recorded before devices were tracked
+    // and for one the AUTO job recorded.
+    version: 3,
+    up: async (tx) => {
+      await tx.run('ALTER TABLE transactions ADD COLUMN device_id TEXT');
+    },
+  },
 ];
 
 // Brings the database up to the latest version, all pending migrations in one
