@@ -83,6 +83,7 @@ const store = vi.hoisted(() => {
     toBucketId: null,
   };
   const fake: Record<string, unknown> = {
+    device: 'd-this',
     register: async () => ({ id: 'u1' }),
     dashboard: vi.fn(async () => dashboard),
     transactions: async () => ({
@@ -98,6 +99,7 @@ const store = vi.hoisted(() => {
           description: 'Groceries',
           reversalOf: null,
         },
+        ...(fake.moreHistory as object[]),
       ],
       page: 0,
       size: 10,
@@ -113,6 +115,8 @@ const store = vi.hoisted(() => {
         valuedAt: '2026-11-30',
       },
     ],
+    // Movements after Groceries, for a test to set.
+    moreHistory: [],
     // Without any, the home screen shows its setup card.
     withRecurring: true,
     recurring: async () =>
@@ -255,6 +259,7 @@ afterEach(() => {
   localStorage.clear();
   location.hash = '';
   store.withRecurring = true;
+  store.moreHistory = [];
   vi.useRealTimers();
   vi.clearAllMocks();
 });
@@ -401,4 +406,118 @@ it('saysTheServerCannotBeReachedWithNoCopyToShow', async () => {
   expect(banner()).toBeNull();
   expect(store.sync).not.toHaveBeenCalled();
   expect(vi.mocked(auth.readSession)).toHaveBeenCalled();
+});
+
+const online: Round = { waiting: 0, refused: 0, offline: false };
+// Lets the round a timer started settle, and the next timer be set.
+const settle = () => act(async () => vi.advanceTimersByTimeAsync(0));
+
+it('syncsEveryMinuteWhileVisible', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  store.sync.mockResolvedValue(online);
+  await mount();
+  await vi.waitFor(() => expect(host.textContent).toContain('Holidays'));
+  await settle();
+  // vi.waitFor moved the clock on; coming back into sight starts the
+  // minute over, with a round of its own.
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  await settle();
+  const asked = store.sync.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(59_999));
+  expect(store.sync.mock.calls.length).toBe(asked);
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(store.sync.mock.calls.length).toBe(asked + 1);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(store.sync.mock.calls.length).toBe(asked + 2);
+});
+
+it('stopsTheMinuteRoundWhileHiddenAndStartsItAgainOnReturn', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  store.sync.mockResolvedValue(online);
+  await mount();
+  await vi.waitFor(() => expect(host.textContent).toContain('Holidays'));
+  await settle();
+  const state = vi.spyOn(document, 'visibilityState', 'get');
+  state.mockReturnValue('hidden');
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  const asked = store.sync.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(180_000));
+  expect(store.sync.mock.calls.length).toBe(asked);
+  // Back: one round at once, then one a minute.
+  state.mockReturnValue('visible');
+  await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+  await settle();
+  expect(store.sync.mock.calls.length).toBe(asked + 1);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(store.sync.mock.calls.length).toBe(asked + 2);
+  state.mockRestore();
+});
+
+it('asksOnlyEveryTenSecondsWhileOffline', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await mount();
+  await vi.waitFor(() => expect(banner()).not.toBeNull());
+  await settle();
+  const asked = store.sync.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(store.sync.mock.calls.length).toBe(asked + 6);
+});
+
+it('stopsTheMinuteRoundOnSignOut', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  store.sync.mockResolvedValue(online);
+  await mount();
+  await vi.waitFor(() => expect(host.textContent).toContain('Holidays'));
+  await settle();
+  await act(async () => window.dispatchEvent(new Event(SIGNED_OUT_EVENT)));
+  const asked = store.sync.mock.calls.length;
+  await act(async () => vi.advanceTimersByTimeAsync(180_000));
+  expect(store.sync.mock.calls.length).toBe(asked);
+});
+
+it('saysWhichDeviceRecordedEachMovement', async () => {
+  store.sync.mockResolvedValue(online);
+  const movement = (
+    id: string,
+    description: string,
+    deviceId?: string | null,
+  ) => ({
+    transactionId: id,
+    source: { id: 'a1', name: 'Everyday', type: 'ACCOUNT' },
+    destination: null,
+    transactionAmount: 5,
+    type: 'EXPENSE',
+    category: 'OTHER',
+    occurredAt: '2026-12-01',
+    description,
+    reversalOf: null,
+    deviceId,
+  });
+  store.moreHistory = [
+    movement('t2', 'Here', 'd-this'),
+    movement('t3', 'There', 'd-other'),
+    movement('t4', 'By the job', null),
+  ];
+  await mount();
+  await goTo('historico');
+  await vi.waitFor(() => expect(host.textContent).toContain('By the job'));
+  const row = (title: string) =>
+    [...host.querySelectorAll('.tx')]
+      .find((item) => item.querySelector('b')?.textContent === title)!
+      .querySelector('small')!.textContent;
+  expect(row('Here')).toContain(t().history.thisDevice);
+  expect(row('There')).toContain(t().history.anotherDevice);
+  expect(row('By the job')).not.toContain(t().history.thisDevice);
+  expect(row('By the job')).not.toContain(t().history.anotherDevice);
+  expect(row('Groceries')).toBe('Everyday');
+  // The movement's own sheet says it too.
+  const there = [...host.querySelectorAll<HTMLButtonElement>('.tx')].find(
+    (item) => item.querySelector('b')?.textContent === 'There',
+  )!;
+  await act(async () => there.click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      `${t().transactionSheet.recordedOn}${t().history.anotherDevice}`,
+    ),
+  );
 });

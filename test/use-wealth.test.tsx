@@ -213,6 +213,18 @@ describe('useWealth on this device', () => {
     act(() => root.unmount());
   });
 
+  it('runsNoMinuteRoundAndNamesNoDevice', async () => {
+    vi.mocked(isNative).mockReturnValue(true);
+    const root = await mount();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(async () => vi.advanceTimersByTimeAsync(180_000));
+    expect(store.sync).not.toHaveBeenCalled();
+    // History says which device recorded a movement only in server mode.
+    expect(w.device).toBeNull();
+    act(() => root.unmount());
+    vi.useRealTimers();
+  });
+
   it('catchesUpWhenAndroidBringsTheAppBack', async () => {
     vi.mocked(isNative).mockReturnValue(true);
     const root = await mount();

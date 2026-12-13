@@ -41,7 +41,13 @@ import {
   useBackups,
   type Open,
 } from '@/components/flows';
-import { groupByDay, reversedIds, search, totals } from '@/lib/history';
+import {
+  groupByDay,
+  recordedOn,
+  reversedIds,
+  search,
+  totals,
+} from '@/lib/history';
 import { money, percent, signed } from '@/lib/format';
 import { reminderDue } from '@/lib/local/backup';
 import { locale, t } from '@/lib/i18n';
@@ -842,6 +848,7 @@ function MovementHistory({ w, open }: ScreenProps) {
                     item={item}
                     accountOf={w.summary.accountOf}
                     status={status(item, reversed)}
+                    recorded={recordedOn(item, w.device)}
                     onOpen={() =>
                       open({ kind: 'transaction', id: item.transactionId })
                     }

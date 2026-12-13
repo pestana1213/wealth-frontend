@@ -70,7 +70,7 @@ import {
   yesterday,
 } from '@/lib/format';
 import { goalLine, progressOf } from '@/lib/goals';
-import { reversedIds } from '@/lib/history';
+import { recordedOn, reversedIds } from '@/lib/history';
 import {
   cancelled,
   deviceBackups,
@@ -1586,6 +1586,7 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
   if (!item) return <p className="footnote">{t().transactionSheet.gone}</p>;
   const reversed = reversedIds(w.transactions).has(item.transactionId);
   const value = Number(item.transactionAmount) || 0;
+  const recorded = recordedOn(item, w.device);
   return (
     <div className="flow">
       <div className="detail-hero center" data-type={item.type.toLowerCase()}>
@@ -1617,6 +1618,12 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
           <div>
             <dt>{t().common.note}</dt>
             <dd>{noteOf(item)}</dd>
+          </div>
+        )}
+        {recorded && (
+          <div>
+            <dt>{t().transactionSheet.recordedOn}</dt>
+            <dd>{recorded}</dd>
           </div>
         )}
       </dl>

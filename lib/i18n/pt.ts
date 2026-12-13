@@ -221,6 +221,9 @@ export const pt: Messages = {
   history: {
     today: 'Hoje',
     yesterday: 'Ontem',
+    // Which device recorded a movement, in server mode.
+    thisDevice: 'Este dispositivo',
+    anotherDevice: 'Outro dispositivo',
   },
   recurring: {
     unknownAccount: 'Conta',
@@ -577,6 +580,7 @@ export const pt: Messages = {
       `Tira os ${amount} desta finalidade antes de arquivar.`,
   },
   transactionSheet: {
+    recordedOn: 'Registado em',
     gone: 'Este movimento já não existe.',
     undoesEarlier: 'Este movimento anula um anterior.',
     alreadyReversed: 'Já foi revertido.',

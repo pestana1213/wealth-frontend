@@ -90,6 +90,17 @@ export function groupByDay(items: Transaction[]): DayGroup[] {
   return groups;
 }
 
+// Which device recorded a movement, as the history says it: this one or
+// another. Empty when that is not known (recorded before devices were
+// tracked, or by the server's AUTO job) and in local mode, where `device`
+// is null and every movement is this device's.
+export function recordedOn(item: Transaction, device: string | null): string {
+  if (device === null || item.deviceId == null) return '';
+  return item.deviceId === device
+    ? t().history.thisDevice
+    : t().history.anotherDevice;
+}
+
 // Ids of movements that a later reversal already undid.
 export const reversedIds = (items: Transaction[]) =>
   new Set(
