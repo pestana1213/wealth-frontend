@@ -1,6 +1,6 @@
 // @vitest-environment node
 import '../local/node-page';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { ApiError, Unreachable, type request } from '@/lib/api';
 import { SignedOut } from '@/lib/auth';
 import type { Db } from '@/lib/local/db';
@@ -264,4 +264,40 @@ it('neverSendsAnotherUsersChanges', async () => {
     offline: false,
   });
   expect(writes()).toEqual([]);
+});
+
+it('pullsOnceForCallsMadeDuringARound', async () => {
+  await store.pull('u1');
+  sent = [];
+  await queue(db, 'archiveBucket', ['a']);
+  let open!: () => void;
+  gate = new Promise((resolve) => (open = resolve));
+  const first = store.sync();
+  const second = store.sync();
+  open();
+  await Promise.all([first, second]);
+  expect(sent.filter((call) => call.path === '/v1/snapshot')).toHaveLength(1);
+});
+
+it('sendsAChangeQueuedWhileTheRoundPulls', async () => {
+  await store.pull('u1');
+  sent = [];
+  let open!: () => void;
+  refuseWith = (call) => {
+    if (call.path === '/v1/snapshot' && !late) {
+      late = true;
+      void queue(db, 'updateAccount', [MAIN, { name: 'Late' }]).then(() =>
+        store.sync(),
+      );
+    }
+    return undefined;
+  };
+  let late = false;
+  gate = new Promise((resolve) => (open = resolve));
+  const round = store.sync();
+  open();
+  await round;
+  await vi.waitFor(async () => expect(await waiting(db)).toHaveLength(0));
+  expect(writes()).toEqual([`/accounts/${MAIN}`]);
+  expect(await refused(db)).toEqual([]);
 });

@@ -204,22 +204,19 @@ export async function openServerStore(
     return { ...(await counts(db)), offline };
   }
 
-  // One round at a time. A call made during a round waits for it and then
-  // runs one more, which every such call shares.
+  // One round at a time. A call made during a round joins it: the round
+  // sends what is queued while it sends, so only a change queued during its
+  // pull is left, and then one more round runs. Each round downloads the
+  // whole snapshot, so a round per call would cost a download per tap.
   let running: Promise<SyncResult> | undefined;
-  let queued: Promise<SyncResult> | undefined;
   const sync = (): Promise<SyncResult> => {
     if (!running) {
       running = round().finally(() => (running = undefined));
       return running;
     }
-    queued ??= running
-      .catch(() => undefined)
-      .then(() => {
-        queued = undefined;
-        return sync();
-      });
-    return queued;
+    return running.then((result) =>
+      result.waiting > 0 && !result.offline ? sync() : result,
+    );
   };
 
   // Applies the change to the copy, where a refusal throws at once for the
