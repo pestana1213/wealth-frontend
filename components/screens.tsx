@@ -1,5 +1,11 @@
 'use client';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useDeferredValue,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -13,6 +19,7 @@ import {
   PieChart,
   Plus,
   Search,
+  SearchX,
   Sparkles,
   Target,
   X,
@@ -42,11 +49,14 @@ import {
   type Open,
 } from '@/components/flows';
 import {
+  dayHeading,
+  dayNet,
   groupByDay,
-  recordedOn,
+  monthComplete,
+  monthTotals,
+  recordedElsewhere,
   reversedIds,
   search,
-  totals,
 } from '@/lib/history';
 import { money, percent, signed } from '@/lib/format';
 import { reminderDue } from '@/lib/local/backup';
@@ -778,35 +788,99 @@ export function HistoryScreen({
   );
 }
 
+// Rows put on screen at a time. Thousands of loaded movements are filtered in
+// full, but only drawn a page at a time as the end of the list nears.
+export const HISTORY_ROWS = 50;
+
 function MovementHistory({ w, open }: ScreenProps) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
+  const [shown, setShown] = useState(HISTORY_ROWS);
+  // Typing stays quick: the list follows a moment later when it is long.
+  const deferredQuery = useDeferredValue(query);
   const end = useRef<HTMLDivElement>(null);
   const reversed = reversedIds(w.transactions);
-  const found = search(w.transactions, query, type);
-  const groups = groupByDay(found);
-  const sum = totals(found);
+  const found = search(w.transactions, deferredQuery, type);
+  const groups = groupByDay(found.slice(0, shown));
+  const moreToShow = found.length > shown;
+  const now = new Date();
+  const sum = monthTotals(found, now);
   const { hasMoreHistory, historyLoading, historyMoreError } = w;
-  const reachedEnd = useEffectEvent(() => void w.loadMoreHistory());
-  // The next page is asked for as the end of the list comes into view. The
-  // observer is set up again after each page lands, and it reports at once if
-  // the end is still in view (a short page, or a search that matched none of
-  // it), so the list keeps filling until the screen is full or the history
-  // ends. After a failure it waits for the person to try again.
+  const complete = monthComplete(w.transactions, now, hasMoreHistory);
+  const monthName = now.toLocaleDateString(locale(), { month: 'long' });
+  const say = t().historyScreen;
+  const searched = query.trim();
+  const look = (next: { query?: string; type?: string }) => {
+    if (next.query !== undefined) setQuery(next.query);
+    if (next.type !== undefined) setType(next.type);
+    setShown(HISTORY_ROWS);
+  };
+  const reachedEnd = useEffectEvent(() => {
+    if (moreToShow) setShown((current) => current + HISTORY_ROWS);
+    else void w.loadMoreHistory();
+  });
+  const fetchable = hasMoreHistory && !historyLoading && !historyMoreError;
+  // As the end of the list comes into view, the next rows already loaded are
+  // drawn, or else the next page is asked for. The observer is set up again
+  // after each step, and it reports at once if the end is still in view (a
+  // short page, or a search that matched none of it), so the list keeps
+  // filling until the screen is full or the history ends. After a failure it
+  // waits for the person to try again.
   useEffect(() => {
     const target = end.current;
-    if (!target || !hasMoreHistory || historyLoading || historyMoreError)
-      return;
+    if (!target || !(moreToShow || fetchable)) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) reachedEnd();
       },
-      { rootMargin: '300px 0px' },
+      { rootMargin: '600px 0px' },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [hasMoreHistory, historyLoading, historyMoreError]);
+  }, [moreToShow, fetchable, shown, w.transactions.length]);
   if (!w.loaded.history && !w.historyError) return <SkeletonList rows={5} />;
+  const cards: { key: string; label: string; value: string; tone: string }[] =
+    type === 'INCOME'
+      ? [
+          {
+            key: 'in',
+            label: say.incomeIn(monthName),
+            value: `+${money(sum.income)}`,
+            tone: 'in',
+          },
+        ]
+      : type === 'EXPENSE'
+        ? [
+            {
+              key: 'out',
+              label: say.expensesIn(monthName),
+              value: `−${money(sum.expense)}`,
+              tone: 'out',
+            },
+          ]
+        : type === 'TRANSFER'
+          ? [
+              {
+                key: 'move',
+                label: say.transfersIn(monthName),
+                value: money(sum.transfer),
+                tone: 'move',
+              },
+            ]
+          : [
+              {
+                key: 'in',
+                label: say.incomeIn(monthName),
+                value: `+${money(sum.income)}`,
+                tone: 'in',
+              },
+              {
+                key: 'out',
+                label: say.expensesIn(monthName),
+                value: `−${money(sum.expense)}`,
+                tone: 'out',
+              },
+            ];
   return (
     <>
       {w.historyError && <p className="alert">{w.historyError}</p>}
@@ -816,53 +890,95 @@ function MovementHistory({ w, open }: ScreenProps) {
             <Search aria-hidden="true" />
             <input
               type="search"
-              aria-label={t().historyScreen.searchLabel}
-              placeholder={t().historyScreen.search}
+              aria-label={say.searchLabel}
+              placeholder={say.search}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => look({ query: event.target.value })}
             />
           </div>
           <Segmented
-            label={t().historyScreen.filter}
+            label={say.filter}
             options={filters()}
             value={type}
-            onChange={setType}
+            onChange={(next) => look({ type: next })}
           />
-          <dl className="totals">
-            <div>
-              <dt>{t().historyScreen.income}</dt>
-              <dd className="in">+{money(sum.income)}</dd>
-            </div>
-            <div>
-              <dt>{t().historyScreen.expenses}</dt>
-              <dd className="out">−{money(sum.expense)}</dd>
-            </div>
-          </dl>
-          {groups.length === 0 && !hasMoreHistory && (
-            <p className="footnote">{t().historyScreen.noMatch}</p>
-          )}
-          {groups.map((group) => (
-            <section key={group.day} className="day">
-              <h2>{group.label}</h2>
-              <div className="card list">
-                {group.items.map((item) => (
-                  <TxRow
-                    key={item.transactionId}
-                    item={item}
-                    accountOf={w.summary.accountOf}
-                    status={status(item, reversed)}
-                    recorded={recordedOn(item, w.device)}
-                    onOpen={() =>
-                      open({ kind: 'transaction', id: item.transactionId })
-                    }
-                  />
-                ))}
+          <dl className="totals" data-count={cards.length}>
+            {cards.map((card) => (
+              <div key={card.key}>
+                <dt>{card.label}</dt>
+                <dd className={card.tone}>{card.value}</dd>
               </div>
-            </section>
-          ))}
-          {hasMoreHistory && (
-            <div ref={end} aria-live="polite">
-              {historyMoreError ? (
+            ))}
+          </dl>
+          {!complete && (
+            <p className="footnote totals-note">
+              {say.monthPartial(monthName)}
+            </p>
+          )}
+          {found.length === 0 && (
+            <Empty
+              icon={<SearchX />}
+              title={searched ? say.noMatchFor(searched) : say.noMatchType}
+              text={say.noMatchText}
+              action={
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => look({ query: '', type: '' })}
+                >
+                  <X /> {say.clearSearch}
+                </button>
+              }
+            />
+          )}
+          {groups.map((group) => {
+            const net = dayNet(group.items);
+            const netText =
+              (net > 0 ? '+' : net < 0 ? '−' : '') + money(Math.abs(net));
+            const head = dayHeading(group.day, now);
+            return (
+              <section key={group.day} className="day">
+                <h2 className="day-head">
+                  <span className="day-title">
+                    <b>{head.title}</b>
+                    {head.detail && <small>{head.detail}</small>}
+                  </span>
+                  <span
+                    className="day-net"
+                    data-tone={net > 0 ? 'in' : net < 0 ? 'out' : undefined}
+                    aria-label={say.dayNet(netText)}
+                  >
+                    {netText}
+                  </span>
+                </h2>
+                <div className="card list">
+                  {group.items.map((item) => (
+                    <TxRow
+                      key={item.transactionId}
+                      item={item}
+                      accountOf={w.summary.accountOf}
+                      status={status(item, reversed)}
+                      recorded={recordedElsewhere(item, w.device)}
+                      onOpen={() =>
+                        open({ kind: 'transaction', id: item.transactionId })
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {(moreToShow || hasMoreHistory) && (
+            <div ref={end} className="list-end" aria-live="polite">
+              {moreToShow ? (
+                <button
+                  type="button"
+                  className="btn ghost wide"
+                  onClick={() => setShown((current) => current + HISTORY_ROWS)}
+                >
+                  {say.showMore}
+                </button>
+              ) : historyMoreError ? (
                 <>
                   <p className="footnote">{historyMoreError}</p>
                   <button
@@ -874,7 +990,7 @@ function MovementHistory({ w, open }: ScreenProps) {
                   </button>
                 </>
               ) : (
-                <p className="footnote">{t().historyScreen.loadingMore}</p>
+                <p className="footnote">{say.loadingMore}</p>
               )}
             </div>
           )}
@@ -883,8 +999,8 @@ function MovementHistory({ w, open }: ScreenProps) {
         !w.historyError && (
           <Empty
             icon={<History />}
-            title={t().historyScreen.emptyTitle}
-            text={t().historyScreen.emptyText}
+            title={say.emptyTitle}
+            text={say.emptyText}
             action={
               <button
                 type="button"

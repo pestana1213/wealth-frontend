@@ -32,7 +32,7 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
-/* ==================================================================
+/* ===========================================================
    wealth — "graphite & lime"
    Warm paper, graphite ink, one electric accent kept for what matters:
    the + button, progress and the primary action in dark mode.
@@ -3864,4 +3864,104 @@ input[type='date'].input {
   .ring-fill {
     transition: none;
   }
+=======
+/* ===== SLICE: history list ===== */
+/* Each day's header stays under the top bar while its day scrolls by, with
+   the date and what the day changed (income minus expenses). */
+.day .day-head {
+  position: sticky;
+  /* The top bar: 10px + 48px (avatar and its padding) + 10px. */
+  top: calc(var(--safe-top) + 68px);
+  z-index: 5;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -16px -2px;
+  padding: 10px 20px 6px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+.day-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.day-title b {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.day-title small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.day-net {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
+  color: var(--ink-3);
+}
+.day-net[data-tone='in'] {
+  color: var(--in);
+}
+.day-net[data-tone='out'] {
+  color: var(--ink-2);
+}
+
+/* Amounts read down one column: same-width digits, right-aligned. */
+.tx-amount {
+  margin-left: auto;
+  text-align: right;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
+}
+
+/* Allocations between an account and its buckets keep their own colour, as
+   in the movement form, instead of reading as transfers. */
+.tx[data-effect='allocate'] .tx-icon,
+.tx[data-effect='deallocate'] .tx-icon,
+.tx[data-effect='reallocate'] .tx-icon {
+  background: var(--alloc-wash);
+  color: var(--alloc);
+}
+
+/* The month's totals: one card when the filter shows one type. */
+.totals[data-count='1'] {
+  grid-template-columns: 1fr;
+}
+.totals dd.move {
+  color: var(--ink);
+}
+.totals dd {
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
+}
+.totals-note {
+  margin-top: -12px;
+  padding: 0 4px;
+  text-align: left;
+}
+.list-end {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
