@@ -227,6 +227,22 @@ describe('importSnapshot', () => {
     expect(await copyState(copy)).toEqual({ userId: 'u1', syncedAt: AT });
   });
 
+  it('dropsLinksToADeletedRecurring', async () => {
+    // A server without the database's foreign keys keeps the link of what a
+    // deleted recurring recorded, and its skips, after the recurring is gone.
+    const [rent] = snapshot.recurring;
+    await importSnapshot(copy, { ...snapshot, recurring: [] }, 'u1', AT);
+    const recorded = await copy.query<{
+      recurring: string | null;
+      occurrence: string | null;
+    }>(
+      'SELECT recurring_id AS recurring, occurrence_on AS occurrence FROM transactions WHERE occurrence_on IS NOT NULL',
+    );
+    expect(recorded).toEqual([{ recurring: null, occurrence: '2026-10-01' }]);
+    expect(await copy.query('SELECT * FROM recurring_skips')).toEqual([]);
+    expect(rent).toBeDefined();
+  });
+
   it('ordersADaysMovementsByWhenTheServerRecordedThem', async () => {
     await importSnapshot(copy, snapshot, 'u1', AT);
     const main = snapshot.accounts.find((a) => a.name === 'Main')!.id;
