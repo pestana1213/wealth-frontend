@@ -21,6 +21,54 @@ Switching never deletes the data kept on the device.
   in through that server's identity provider. An install from before the
   choice existed keeps its server.
 
+## How the app works
+
+The screenshots below come from the Android app, using made-up data for one household: three accounts, six buckets, three months of history and three recurring transactions. [docs/screenshots](docs/screenshots/README.md) explains how to make them again.
+
+### First launch
+
+The app asks where to keep the data, then explains accounts, buckets, recurring transactions and the + button in a short introduction. That introduction can be skipped, and Settings shows it again.
+
+<table>
+<tr><td width="33%"><img src="docs/screenshots/choose-mode.jpg" alt="The first screen: on this device or on my server" width="260"></td><td width="33%"><img src="docs/screenshots/intro.jpg" alt="An introduction page about buckets" width="260"></td><td width="33%"><img src="docs/screenshots/settings.jpg" alt="Settings: appearance, language, help, reminders" width="260"></td></tr>
+<tr><td><b>Choose where the data lives.</b> On this device needs no account.</td><td><b>A short introduction</b>, five pages.</td><td><b>Settings</b>: theme, language, reminders, data and backups.</td></tr>
+</table>
+
+### Home
+
+Home shows your net worth, including what your investments are worth today, and how much of it is in buckets. Below that are quick actions, recurring transactions waiting for you to confirm, a nudge when money has no bucket, your buckets, upcoming recurring transactions and recent movements.
+
+<table>
+<tr><td width="33%"><img src="docs/screenshots/home.jpg" alt="Home with net worth, quick actions and a recurring transaction to confirm" width="260"></td><td width="33%"><img src="docs/screenshots/home-below.jpg" alt="Home further down: buckets, upcoming recurring, recent transactions" width="260"></td><td width="33%"><img src="docs/screenshots/dark-home.jpg" alt="Home in dark mode" width="260"></td></tr>
+<tr><td><b>Net worth</b>, with the gain in the market and a bar of buckets. Gym is due and waits for Confirm or Skip.</td><td><b>Further down</b>: buckets, what repeats next, the latest movements.</td><td><b>Dark mode</b> follows the system or a choice in Settings.</td></tr>
+</table>
+
+### Accounts and buckets
+
+An account is where the money is: a bank, a broker, a piggy bank. A bucket is what the money is for. Each account splits its balance into buckets, and what is left is unallocated. A bucket can have goals with an amount and a date.
+
+<table>
+<tr><td width="33%"><img src="docs/screenshots/accounts.jpg" alt="Accounts tab" width="260"></td><td width="33%"><img src="docs/screenshots/account-investments.jpg" alt="An investment account with its market value over time" width="260"></td><td width="33%"><img src="docs/screenshots/buckets.jpg" alt="Buckets tab" width="260"></td></tr>
+<tr><td><b>Accounts</b>: the total, each account and its buckets.</td><td><b>An investment account</b> records what it is worth, so the app shows the gain on what you put in.</td><td><b>Buckets</b>: what the money is for, grouped by account.</td></tr>
+</table>
+<table>
+<tr><td width="33%"><img src="docs/screenshots/bucket-goal.jpg" alt="A bucket with a goal: 46% of 4,500 euros by September 2027" width="260"></td><td width="33%"><img src="docs/screenshots/dark-buckets.jpg" alt="Buckets in dark mode" width="260"></td><td width="33%"><img src="docs/screenshots/recurring.jpg" alt="Recurring transactions list" width="260"></td></tr>
+<tr><td><b>A bucket with a goal</b>: how far along it is and what is left.</td><td><b>The same in dark mode.</b></td><td><b>Recurring</b>: what repeats each month. Automatic ones record themselves; the rest wait for you to confirm.</td></tr>
+</table>
+
+### Recording money
+
+Everything starts with +. You type the amount and choose where it comes from and where it goes. The app works out whether that is income, an expense, a transfer or an allocation, and says what will happen before you save.
+
+<table>
+<tr><td width="33%"><img src="docs/screenshots/new.jpg" alt="The + menu: income, expense, transfer, allocate, and create account, bucket, goal, recurring" width="260"></td><td width="33%"><img src="docs/screenshots/expense-amount.jpg" alt="Typing an expense of 42.80 euros" width="260"></td><td width="33%"><img src="docs/screenshots/expense-ready.jpg" alt="The expense ready to save, from Everyday to outside" width="260"></td></tr>
+<tr><td><b>The + menu</b>: record a movement or create something.</td><td><b>The amount first</b>, grouped as you type.</td><td><b>From and to</b>, then what will happen.</td></tr>
+</table>
+<table>
+<tr><td width="33%"><img src="docs/screenshots/expense-saved.jpg" alt="Expense of 42.80 euros recorded" width="260"></td><td width="33%"><img src="docs/screenshots/history.jpg" alt="History with day headers and month totals" width="260"></td><td width="33%"><img src="docs/screenshots/import-backup.jpg" alt="Importing a backup: what it holds before it replaces anything" width="260"></td></tr>
+<tr><td><b>Saved</b>: the app says what it recorded.</td><td><b>History</b>: each day with its net, month totals, search and filters.</td><td><b>Backups</b>: one file to export and import. Before an import replaces anything, the app shows what the file holds.</td></tr>
+</table>
+
 ## Running against a self-hosted wealth-service
 
 1. Run wealth-service as its README describes (_Quickstart_). For this app it
