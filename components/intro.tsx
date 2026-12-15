@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDownLeft,
+  ArrowDownToDot,
   ArrowLeftRight,
   ArrowUpRight,
   Home,
@@ -165,7 +166,7 @@ const slides = (say = t().intro): Slide[] => [
             <ArrowLeftRight /> {t().presets.TRANSFER.title}
           </span>
           <span data-kind="allocate">
-            <PieChart /> {t().presets.ALLOCATE.title}
+            <ArrowDownToDot /> {t().presets.ALLOCATE.title}
           </span>
         </div>
         <div className="art-dock">
