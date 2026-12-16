@@ -78,6 +78,72 @@ jobs:
         if: failure()
         run: cat wealth-service/service.log
 
+  # The Android app, attached to the run as an artifact. With the signing
+  # secrets set, a release APK signed with that key, so each build installs over
+  # the last one and keeps the data on the phone. Without them (forks, or
+  # before the secrets exist) a debug APK, signed with a key made on the runner:
+  # installing it over another build needs an uninstall first, which deletes the
+  # data on the phone.
+  android:
+    runs-on: ubuntu-latest
+
+    env:
+      WEALTH_VERSION_CODE: ${{ github.run_number }}
+      WEALTH_VERSION_NAME: 1.0.${{ github.run_number }}
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm run build:android
+
+      - name: Build a signed release APK
+        if: env.SIGNED == 'true'
+        working-directory: android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          WEALTH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          WEALTH_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          WEALTH_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export WEALTH_KEYSTORE_FILE="$RUNNER_TEMP/wealth.jks"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$WEALTH_KEYSTORE_FILE"
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../apk
+          cp app/build/outputs/apk/release/app-release.apk "../apk/wealth-$WEALTH_VERSION_NAME.apk"
+
+      - name: Build a debug APK
+        if: env.SIGNED != 'true'
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p ../apk
+          cp app/build/outputs/apk/debug/app-debug.apk "../apk/wealth-$WEALTH_VERSION_NAME-debug.apk"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wealth-android-${{ github.run_number }}
+          path: apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
   # On main, once the checks pass: publish the nginx image to the GitHub
   # Container Registry of whichever repository runs this.
   publish:
