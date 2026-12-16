@@ -7,8 +7,9 @@ android {
         applicationId "com.joaonogueira.wealth"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI sets these from the run number, so each build installs over the last.
+        versionCode((System.getenv("WEALTH_VERSION_CODE") ?: "1") as int)
+        versionName System.getenv("WEALTH_VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // A release is signed with the key in these variables when they are set
+    // (CI reads them from repository secrets). Without them it is left
+    // unsigned. Updates install only over an APK signed with the same key.
+    def keystore = System.getenv("WEALTH_KEYSTORE_FILE")
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv("WEALTH_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("WEALTH_KEY_ALIAS")
+                keyPassword System.getenv("WEALTH_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
