@@ -17,23 +17,8 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    // A release is signed with the key in these variables when they are set
-    // (CI reads them from repository secrets). Without them it is left
-    // unsigned. Updates install only over an APK signed with the same key.
-    def keystore = System.getenv("WEALTH_KEYSTORE_FILE")
-    signingConfigs {
-        if (keystore) {
-            release {
-                storeFile file(keystore)
-                storePassword System.getenv("WEALTH_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("WEALTH_KEY_ALIAS")
-                keyPassword System.getenv("WEALTH_KEY_PASSWORD")
-            }
-        }
-    }
     buildTypes {
         release {
-            if (keystore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

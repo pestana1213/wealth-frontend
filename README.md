@@ -195,21 +195,9 @@ Every CI run builds the APK and attaches it to the run as an artifact,
 page under Actions, or with
 `gh run download <run id> -n wealth-android-<run number>`.
 
-Android installs an update only when it is signed with the same key as the
-installed app. Without signing secrets, CI builds a debug APK signed with a key
-made on the runner, so moving from one build to another needs an uninstall,
-which deletes the data on the phone. To sign every build with one key, add
-these repository secrets; CI then builds a signed release instead:
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | The keystore file, base64-encoded (`base64 -i wealth.jks`) |
-| `ANDROID_KEYSTORE_PASSWORD` | The keystore's password |
-| `ANDROID_KEY_ALIAS` | The key's alias in it |
-| `ANDROID_KEY_PASSWORD` | The key's password |
-
-A local build signs with the same key when `WEALTH_KEYSTORE_FILE`,
-`WEALTH_KEYSTORE_PASSWORD`, `WEALTH_KEY_ALIAS` and `WEALTH_KEY_PASSWORD` are set.
+Each CI build is a debug APK signed with a key made on that run. Android
+installs an update only over an app signed with the same key, so moving from
+one CI build to another needs an uninstall, which deletes the data on the phone.
 
 The Android app signs in through the system browser (a Custom Tab) and comes
 back on `com.joaonogueira.wealth:/callback`. Its requests go through
