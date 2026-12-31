@@ -8,6 +8,7 @@ import {
   type CopyState,
   type Snapshot,
 } from '@/lib/local/snapshot';
+import { memoryPhotoFiles, type PhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore } from '@/lib/local/store';
 import {
   makeExplicit,
@@ -66,7 +67,8 @@ export type ServerStore = WealthStore & {
   // (Unreachable when there is no answer), leaving the copy as it was.
   pull(userId: string): Promise<void>;
   copy(): Promise<CopyState>;
-  // Empties the copy and the outbox, as when its user signs out.
+  // Empties the copy and the outbox and deletes the photo files, as when its
+  // user signs out.
   clear(): Promise<void>;
   // Sends what waits in the outbox, then pulls once nothing waits. Rejects
   // with SignedOut when the session is gone; the entries stay.
@@ -114,11 +116,19 @@ const UNDO = new Error('rehearsal undone');
 const callOf = (store: WealthStore, call: WriteCall) =>
   store[call] as unknown as Call;
 
-// The id a create gives its record, which later entries may name.
-function created(entry: Entry): string | undefined {
-  if (!entry.call.startsWith('create')) return undefined;
-  const input = entry.args[entry.call === 'createValuation' ? 1 : 0];
-  const id = (input as { id?: unknown } | undefined)?.id;
+// The id a change gives the record it creates, which later entries may name:
+// a create's own, or that of the expense a completion records.
+function created({ call, args }: Entry): string | undefined {
+  const [first, second] = args as (Record<string, unknown> | undefined)[];
+  const record =
+    call === 'completeGoal'
+      ? second?.expense
+      : call === 'createValuation' || call === 'createGoalPhoto'
+        ? second
+        : call.startsWith('create')
+          ? first
+          : undefined;
+  const id = (record as { id?: unknown } | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
 }
 
@@ -141,16 +151,18 @@ const isStale = (entry: Entry, error: unknown) =>
 
 // `send` is lib/api's `request`. Every request names this database's device
 // id in X-Device-Id, so the server can tell which device recorded what.
+// `files` holds the bytes of the copy's photos.
 export async function openServerStore(
   db: Db,
   send: typeof request,
   today: () => string,
+  files: PhotoFiles = memoryPhotoFiles(),
 ): Promise<ServerStore> {
   const copy = await openLocalStore(db, today);
   const { id: device } = await copy.register();
   const sendAs: typeof request = (path, body, method) =>
     send(path, body, method, { 'X-Device-Id': device });
-  const server = createHttpStore(sendAs);
+  const server = createHttpStore(sendAs, files);
 
   // Applies the waiting entries again on a fresh copy, so changes the server
   // has not taken yet stay on screen. One that no longer applies is refused;
@@ -228,9 +240,13 @@ export async function openServerStore(
       await db.transaction(async (tx) => {
         // Another user's changes are never sent under this one's session.
         const before = await copyState(tx);
-        if (before && before.userId !== userId) await dropOutbox(tx);
+        const another = before !== null && before.userId !== userId;
+        if (another) await dropOutbox(tx);
         await importSnapshot(tx, snapshot, userId, new Date().toISOString());
         await rebase(tx);
+        // Last, and before anyone can read the new copy: no photo of the new
+        // user's is here yet.
+        if (another) await files.keep([]);
       });
     });
     pulling = pulled.catch(() => undefined);
@@ -375,14 +391,17 @@ export async function openServerStore(
     valuations: (accountId, from) => copy.valuations(accountId, from),
     recurring: () => copy.recurring(),
     dueOccurrences: () => copy.dueOccurrences(),
+    completedGoals: () => copy.completedGoals(),
     ...writes,
     pull,
     copy: () => copyState(db),
-    clear: () =>
-      db.transaction(async (tx) => {
+    clear: async () => {
+      await db.transaction(async (tx) => {
         await clearCopy(tx);
         await dropOutbox(tx);
-      }),
+      });
+      await files.keep([]);
+    },
     sync,
     outbox: () => counts(db),
     writeAll: (changes, alongside) =>

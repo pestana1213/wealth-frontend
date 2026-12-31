@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { exportBackup } from '@/lib/local/backup';
 import { openNodeDb } from '@/lib/local/node-db';
+import { memoryPhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore, type LocalStore } from '@/lib/local/store';
 
 vi.mock('@/lib/platform', () => ({ isNative: () => false }));
@@ -261,6 +262,8 @@ it('buildsTheDemoData', async () => {
   if (out)
     writeFileSync(
       out,
-      JSON.stringify(await exportBackup(db, `${TODAY}T12:00:00Z`)),
+      JSON.stringify(
+        await exportBackup(db, memoryPhotoFiles(), `${TODAY}T12:00:00Z`),
+      ),
     );
 }, 60_000);

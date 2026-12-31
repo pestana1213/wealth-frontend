@@ -41,8 +41,14 @@ export type GoalRow = {
   bucketId: string;
   amount: Cents;
   objective: string | null;
+  // The day it was marked as spent; null while it is open.
+  completedOn: string | null;
+  // The expense that recorded the spending, if completing it recorded one.
+  spentTransactionId: string | null;
   version: Version;
 };
+
+export type PhotoRow = { id: string; goalId: string };
 
 // One side of a movement: the account the money is in and, optionally, the
 // bucket within it.

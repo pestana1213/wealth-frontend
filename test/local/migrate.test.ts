@@ -53,6 +53,7 @@ describe('migrate', () => {
       'accounts',
       'balance_adjustments',
       'buckets',
+      'goal_photos',
       'goals',
       'meta',
       'outbox',
@@ -66,7 +67,7 @@ describe('migrate', () => {
     ).toEqual(MIGRATIONS.map(({ version }) => ({ version })));
     expect(await meta()).toEqual({
       device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
-      format_version: '1',
+      format_version: '2',
     });
   });
 
@@ -107,5 +108,34 @@ describe('migrate', () => {
       'PRAGMA table_info(transactions)',
     );
     expect(columns.map((column) => column.name)).toContain('device_id');
+  });
+
+  it('keeps the goals of a database at version 4, all of them open', async () => {
+    await migrate(db, MIGRATIONS.slice(0, 4));
+    expect((await meta()).format_version).toBe('1');
+    const at = "'2026-12-03T10:00:00Z', '2026-12-03T10:00:00Z'";
+    await db.run(
+      `INSERT INTO accounts (id, name, type, current_amount, created_at, updated_at) VALUES ('a', 'A', 'SAVINGS', 0, ${at})`,
+    );
+    await db.run(
+      `INSERT INTO buckets (id, account_id, name, current_amount, created_at, updated_at) VALUES ('b', 'a', 'B', 0, ${at})`,
+    );
+    await db.run(
+      `INSERT INTO goals (id, bucket_id, goal_amount, created_at, updated_at) VALUES ('g', 'b', 100, ${at})`,
+    );
+    await migrate(db);
+    expect(
+      await db.query(
+        'SELECT id, goal_amount, completed_on, spent_transaction_id FROM goals',
+      ),
+    ).toEqual([
+      {
+        id: 'g',
+        goal_amount: 100,
+        completed_on: null,
+        spent_transaction_id: null,
+      },
+    ]);
+    expect((await meta()).format_version).toBe('2');
   });
 });

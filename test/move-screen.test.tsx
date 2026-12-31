@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Move } from '@/components/move';
 import { back } from '@/lib/back';
+import { t } from '@/lib/i18n';
 import { MoveRefused, type Prepared, type Progress } from '@/lib/move';
 
 // The screen over a fake move: lib/move.ts and its stores are tested in
@@ -24,6 +25,8 @@ vi.mock('@/lib/server', async (actual) => ({
 vi.mock('@/lib/store', () => ({
   openServer: async () => ({ register: async () => ({ id: 'user' }) }),
   openLocalDb: async () => ({}),
+  openLocalFiles: async () => 'device files',
+  openServerFiles: async () => 'server files',
 }));
 vi.mock('@/lib/platform', () => ({
   isNative: () => false,
@@ -43,7 +46,10 @@ const prepared: Prepared = {
   preview: {
     accounts: 2,
     buckets: 3,
-    goals: 1,
+    goals: 3,
+    completed: 2,
+    photos: 5,
+    photosMissing: 0,
     recurrings: 2,
     movements: 27,
     valuations: 1,
@@ -111,11 +117,20 @@ it('previewsThenMovesWithProgressThenOffersTheServer', async () => {
   expect(host.textContent).toContain('This will be sent to your server');
   expect(host.textContent).toContain('Transactions27');
   expect(host.textContent).toContain('Accounts2');
+  expect(host.textContent).toContain(`${t().move.completed}2`);
+  expect(host.textContent).toContain(`${t().move.photos}5`);
+  expect(host.textContent).not.toContain(t().move.photosMissing(1));
 
   let report: (progress: Progress) => void = () => {};
   let finish: (left: string[]) => void = () => {};
   runMove.mockImplementation(
-    (_db, _store, _prepared, onProgress: (progress: Progress) => void) => {
+    (
+      _db,
+      _store,
+      _prepared,
+      _files,
+      onProgress: (progress: Progress) => void,
+    ) => {
       report = onProgress;
       return new Promise((resolve) => (finish = resolve));
     },
@@ -129,6 +144,20 @@ it('previewsThenMovesWithProgressThenOffersTheServer', async () => {
   expect(host.textContent).toContain('Your data is on your server.');
   act(() => button('Use my server now')!.click());
   expect(onUseServer).toHaveBeenCalled();
+  // From this device's photo files into the server copy's.
+  const files = { device: 'device files', server: 'server files' };
+  expect(prepareMove.mock.calls[0][4]).toEqual(files);
+  expect(runMove.mock.calls[0][3]).toEqual(files);
+});
+
+it('saysWhichPhotosAreNotSent', async () => {
+  prepareMove.mockResolvedValue({
+    ...prepared,
+    preview: { ...prepared.preview, photosMissing: 2 },
+  });
+  await render();
+  expect(host.textContent).toContain(t().move.photosMissing(2));
+  expect(button('Move my data')).toBeDefined();
 });
 
 it('refusesAnAccountThatHoldsData', async () => {

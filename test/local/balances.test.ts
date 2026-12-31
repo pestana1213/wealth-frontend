@@ -50,7 +50,7 @@ async function change(
       return kind === 2 ? {} : { accountId: random.pick(accounts) };
     return { bucketId: random.pick(buckets) };
   };
-  switch (random.below(10)) {
+  switch (random.below(12)) {
     case 0:
       return store.createAccount({
         name: `Account ${accounts.length}`,
@@ -78,6 +78,22 @@ async function change(
       if (transactions.length)
         return store.reverseTransaction(random.pick(transactions));
       return;
+    }
+    case 6:
+      return store.createGoal({
+        bucketId: random.pick(buckets),
+        goalAmount: random.amount(60),
+        goalObjective: null,
+      });
+    case 7: {
+      const goals = await ids(db, 'goals');
+      if (!goals.length) return;
+      const goal = random.pick(goals);
+      if (random.below(3) === 0) return store.reopenGoal(goal);
+      return store.completeGoal(goal, {
+        completedOn: '2026-11-30',
+        expense: { amount: random.amount(60), category: 'OTHER' },
+      });
     }
     default: {
       const from = side();

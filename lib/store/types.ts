@@ -3,6 +3,8 @@ import type {
   AccountType,
   AccountUpdate,
   BucketUpdate,
+  CompletedGoal,
+  Completion,
   ConfirmBody,
   Dashboard,
   DueOccurrence,
@@ -53,6 +55,13 @@ export interface WealthStore {
   }): Promise<void>;
   updateGoal(id: string, body: GoalUpdate): Promise<void>;
   deleteGoal(id: string): Promise<void>;
+  completedGoals(): Promise<CompletedGoal[]>;
+  completeGoal(goalId: string, body: Completion): Promise<void>;
+  // `on` dates the reversal of its expense; today when absent.
+  reopenGoal(goalId: string, body?: { on?: string }): Promise<void>;
+  // The photo's row only: its bytes are in PhotoFiles, saved before this.
+  createGoalPhoto(goalId: string, input: { id?: string }): Promise<void>;
+  deleteGoalPhoto(goalId: string, photoId: string): Promise<void>;
   recurring(): Promise<Recurring[]>;
   dueOccurrences(): Promise<DueOccurrence[]>;
   createRecurring(body: WithId<RecurringInput>): Promise<void>;

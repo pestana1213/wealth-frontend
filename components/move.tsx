@@ -73,6 +73,11 @@ export function Move({
       <>
         <p className="move-note">{say.preview}</p>
         <Facts preview={preview} />
+        {preview.photosMissing > 0 && (
+          <p className="move-note">
+            {say.photosMissing(preview.photosMissing)}
+          </p>
+        )}
         {done > 0 && (
           <p className="move-note">{say.resumes(done, steps.length)}</p>
         )}
@@ -172,6 +177,8 @@ function Facts({ preview }: { preview: Preview }) {
     [say.accounts, preview.accounts],
     [say.buckets, preview.buckets],
     [say.goals, preview.goals],
+    [say.completed, preview.completed],
+    [say.photos, preview.photos],
     [say.recurrings, preview.recurrings],
     [say.movements, preview.movements],
     [say.valuations, preview.valuations],

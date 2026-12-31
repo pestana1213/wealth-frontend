@@ -53,7 +53,12 @@ export type Snapshot = {
     bucketId: string;
     goalAmount: string;
     goalObjective: string | null;
+    // Absent from servers that cannot complete a goal, as goalPhotos is.
+    completedOn?: string | null;
+    spentTransactionId?: string | null;
   }[];
+  // Never the bytes, which are asked for one photo at a time.
+  goalPhotos?: { id: string; goalId: string; createdAt: string }[];
   transactions: (Sides & {
     id: string;
     transactionAmount: string;
@@ -231,9 +236,24 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       bucket_id: text(item, 'bucketId'),
       goal_amount: cents(item, 'goalAmount'),
       goal_objective: textOrNull(item, 'goalObjective'),
+      completed_on: textOrNull(item, 'completedOn'),
+      spent_transaction_id: textOrNull(item, 'spentTransactionId'),
       version: whole(item, 'version'),
       ...stamps,
     })),
+    goal_photos: (value.goalPhotos == null
+      ? []
+      : items(value, 'goalPhotos')
+    ).map((item) => {
+      const createdAt = instant(item, 'createdAt');
+      return {
+        id: text(item, 'id'),
+        goal_id: text(item, 'goalId'),
+        created_at: createdAt,
+        updated_at: createdAt,
+        deleted_at: null,
+      };
+    }),
     recurring: items(value, 'recurring').map((item) => ({
       id: text(item, 'id'),
       name: text(item, 'name'),

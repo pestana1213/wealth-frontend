@@ -9,10 +9,12 @@ import { snapshotOf } from '../local/snapshot-of';
  * LocalStore over its own database, whose rules the parity scenarios hold to
  * the server's. Like the server, it keeps versions, gives confirms and
  * reversals ids of its own, and forgets a deleted recurring in the movements
- * it recorded.
+ * it recorded. It keeps the photos' bytes and checks them as the server does.
  */
 
 export type Sent = { method: string; path: string; body?: object };
+
+const MAX_PHOTO = 1_048_576;
 
 export async function fakeServer(today: () => string) {
   const db = openNodeDb();
@@ -22,13 +24,30 @@ export async function fakeServer(today: () => string) {
     "INSERT INTO meta (key, value) VALUES ('copy_user_id', 'server-user')",
   );
   const sent: Sent[] = [];
+  // The photos' bytes, by id.
+  const photos = new Map<string, string>();
   const state = { answering: true, failAfter: Infinity };
 
+  // POST /goals/{goalId}/photos. The bytes sent again with their id answer as
+  // the first time; the rows and their limit are the store's.
+  async function addPhoto(goalId: string, input: { id: string; data: string }) {
+    const { id, data } = input;
+    const bytes = Buffer.from(data ?? '', 'base64');
+    if (bytes.length > MAX_PHOTO || bytes.toString('hex', 0, 3) !== 'ffd8ff')
+      throw new ApiError(400, { detail: 'Photo must be a JPEG of up to 1 MB' });
+    if (photos.has(id) && photos.get(id) !== data)
+      throw new ApiError(409, { detail: 'Photo id is already used' });
+    await store.createGoalPhoto(goalId, { id });
+    photos.set(id, data);
+  }
+
   async function route(method: string, path: string, body: never) {
-    const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
-    const [head, id, tail] =
-      parts[0] === 'v1' ? [parts[1], parts[2], parts[3]] : parts;
-    const at = `${method} ${head}${id === undefined ? '' : '/:id'}${tail ? `/${tail}` : ''}`;
+    const url = new URL(path, 'http://fake');
+    const parts = url.pathname.split('/').filter(Boolean);
+    const [head, id, tail, photoId] = (
+      parts[0] === 'v1' ? parts.slice(1) : parts
+    ).map(decodeURIComponent);
+    const at = `${method} ${head}${id === undefined ? '' : '/:id'}${tail ? `/${tail}` : ''}${photoId ? '/:photoId' : ''}`;
     switch (at) {
       case 'GET snapshot': {
         const snapshot = await snapshotOf(db);
@@ -58,6 +77,16 @@ export async function fakeServer(today: () => string) {
         return store.updateGoal(id, body);
       case 'DELETE goals/:id':
         return store.deleteGoal(id);
+      case 'POST goals/:id/completion':
+        return store.completeGoal(id, body);
+      case 'DELETE goals/:id/completion':
+        return store.reopenGoal(id, {
+          on: url.searchParams.get('on') ?? undefined,
+        });
+      case 'POST goals/:id/photos':
+        return addPhoto(id, body);
+      case 'DELETE goals/:id/photos/:photoId':
+        return store.deleteGoalPhoto(id, photoId);
       case 'POST transactions':
         return store.createTransaction(body);
       case 'POST transactions/:id/reversal':
@@ -100,5 +129,5 @@ export async function fakeServer(today: () => string) {
   const writes = () =>
     sent.filter((item) => item.method !== 'GET' && item.path !== '/users/me');
 
-  return { db, store, send, sent, writes, state };
+  return { db, store, send, sent, writes, photos, state };
 }

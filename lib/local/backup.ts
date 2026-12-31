@@ -1,5 +1,7 @@
 import { today } from '@/lib/format';
 import type { Db, SqlValue } from '@/lib/local/db';
+import type { PhotoFiles } from '@/lib/local/photo-files';
+import { uuid } from '@/lib/local/rules/input';
 import { FORMAT_VERSION } from '@/lib/local/schema';
 import { isNative } from '@/lib/platform';
 
@@ -7,11 +9,15 @@ import { isNative } from '@/lib/platform';
  * A backup is one JSON file the person keeps wherever they like:
  *
  *   { format: 'wealth-backup', version, exportedAt, deviceId,
- *     data: { <table>: [<row>, ...], ... } }
+ *     data: { <table>: [<row>, ...], ... },
+ *     photos: { <photo id>: <base64 JPEG>, ... } }
  *
  * `data` holds every row of every table, archived and soft-deleted ones
  * included, column for column as SQLite has it. meta stays out: its device id
- * is `deviceId` and its format version is `version`.
+ * is `deviceId` and its format version is `version`. `photos` holds the bytes
+ * of the photos not deleted, except any missing on this device. A version 1
+ * file, from before goals had photos, has neither `photos` nor the goal_photos
+ * table, and still imports.
  *
  * Importing replaces everything on this device with the file's rows, in one
  * transaction. The device keeps its own device id: two devices restored from
@@ -28,6 +34,7 @@ export const TABLES = [
   'accounts',
   'buckets',
   'goals',
+  'goal_photos',
   'recurring',
   'recurring_skips',
   'transactions',
@@ -35,6 +42,13 @@ export const TABLES = [
   'balance_adjustments',
 ] as const;
 export type Table = (typeof TABLES)[number];
+
+// The versions this app reads, each with the tables its files do not have:
+// those read as empty.
+const MISSING: ReadonlyMap<unknown, readonly Table[]> = new Map([
+  [1, ['goal_photos']],
+  [FORMAT_VERSION, []],
+]);
 
 export type Row = Record<string, SqlValue>;
 
@@ -44,6 +58,7 @@ export type Backup = {
   exportedAt: string;
   deviceId: string;
   data: Record<Table, Row[]>;
+  photos: Record<string, string>;
 };
 
 // A backup read from a file that matches this database's tables row for row.
@@ -83,11 +98,18 @@ const REMINDER_MS = 30 * 86_400_000;
 
 export const backupFileName = (day: string) => `wealth-backup-${day}.json`;
 
+// The photos a backup has rows for, deleted ones left out.
+const photoIds = (data: Backup['data']): string[] =>
+  data.goal_photos
+    .filter((row) => row.deleted_at === null)
+    .map((row) => String(row.id));
+
 export async function exportBackup(
   db: Db,
+  files: PhotoFiles,
   exportedAt: string,
 ): Promise<Backup> {
-  return db.transaction(async (tx) => {
+  const rows = await db.transaction(async (tx) => {
     const [{ value: deviceId }] = await tx.query<{ value: string }>(
       "SELECT value FROM meta WHERE key = 'device_id'",
     );
@@ -95,13 +117,19 @@ export async function exportBackup(
     for (const table of TABLES)
       data[table] = await tx.query<Row>(`SELECT * FROM ${table} ORDER BY id`);
     return {
-      format: FORMAT,
+      format: FORMAT as typeof FORMAT,
       version: FORMAT_VERSION,
       exportedAt,
       deviceId,
       data,
     };
   });
+  const photos: Record<string, string> = {};
+  for (const id of photoIds(rows.data)) {
+    const bytes = await files.get(id);
+    if (bytes !== null) photos[id] = bytes;
+  }
+  return { ...rows, photos };
 }
 
 type Column = { name: string; type: string; required: boolean };
@@ -158,6 +186,29 @@ const filled = (rows: Row[], columns: Column[]): Row[] =>
     ),
   );
 
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+// The three bytes every JPEG starts with, FF D8 FF.
+const JPEG = '/9j/';
+
+// JPEGs only, and only for photos the file has rows for. An id names a file
+// on this device, so it must be an id and nothing else.
+function photosFit(
+  value: unknown,
+  data: Backup['data'],
+): value is Backup['photos'] {
+  if (!isObject(value)) return false;
+  const ids = new Set(photoIds(data));
+  return Object.entries(value).every(
+    ([id, bytes]) =>
+      ids.has(id) &&
+      typeof uuid(id) === 'string' &&
+      typeof bytes === 'string' &&
+      bytes.startsWith(JPEG) &&
+      bytes.length % 4 === 0 &&
+      BASE64.test(bytes),
+  );
+}
+
 function contentsOf(backup: Backup): Contents {
   const live = (rows: Row[]) => rows.filter((row) => row.deleted_at === null);
   const days = live(backup.data.transactions)
@@ -183,27 +234,34 @@ export async function readBackup(db: Db, text: string): Promise<Opened> {
   }
   if (!isObject(value) || value.format !== FORMAT)
     return { ok: false, reason: 'notBackup' };
-  if (value.version !== FORMAT_VERSION) return { ok: false, reason: 'version' };
+  const missing = MISSING.get(value.version);
+  if (!missing) return { ok: false, reason: 'version' };
   const { exportedAt, deviceId, data } = value;
   if (
     typeof exportedAt !== 'string' ||
     Number.isNaN(Date.parse(exportedAt)) ||
     typeof deviceId !== 'string' ||
     !isObject(data) ||
-    Object.keys(data).length !== TABLES.length
+    Object.keys(data).length !== TABLES.length - missing.length
   )
     return { ok: false, reason: 'damaged' };
   const columns = await columnsOf(db);
-  if (!TABLES.every((table) => rowsFit(data[table], columns[table])))
-    return { ok: false, reason: 'damaged' };
+  const rows = {} as Backup['data'];
+  for (const table of TABLES) {
+    const given = missing.includes(table) ? [] : data[table];
+    if (!rowsFit(given, columns[table]))
+      return { ok: false, reason: 'damaged' };
+    rows[table] = filled(given, columns[table]);
+  }
+  const photos = value.version === 1 ? {} : value.photos;
+  if (!photosFit(photos, rows)) return { ok: false, reason: 'damaged' };
   const backup = {
-    ...value,
-    data: Object.fromEntries(
-      TABLES.map((table) => [
-        table,
-        filled(data[table] as Row[], columns[table]),
-      ]),
-    ),
+    format: FORMAT,
+    version: FORMAT_VERSION,
+    exportedAt,
+    deviceId,
+    data: rows,
+    photos,
   } as CheckedBackup;
   return { ok: true, backup, contents: contentsOf(backup) };
 }
@@ -230,8 +288,16 @@ export async function insert(tx: Db, table: Table, rows: Row[]) {
 
 // Replaces every row on this device with the backup's, in one transaction: if
 // any row is refused, nothing changes. The device keeps its own id; the
-// backup counts as this data's last export.
-export async function importBackup(db: Db, backup: CheckedBackup) {
+// backup counts as this data's last export. The photos' bytes are saved
+// first, so no row is there without the bytes the file has; those a failed
+// import leaves behind are swept on a later open.
+export async function importBackup(
+  db: Db,
+  files: PhotoFiles,
+  backup: CheckedBackup,
+) {
+  for (const [id, bytes] of Object.entries(backup.photos))
+    await files.put(id, bytes);
   await db.transaction(async (tx) => {
     for (const table of [...TABLES].reverse())
       await tx.run(`DELETE FROM ${table}`);
@@ -282,6 +348,22 @@ export function reminderDue(state: BackupState, now: Date): boolean {
   return now.getTime() - since >= REMINDER_MS;
 }
 
+// Characters per call when a file is written on Android.
+const PIECE = 1_000_000;
+
+// The text in pieces that join back into it, none ending inside a character
+// that takes two UTF-16 units, which would be written as two broken ones.
+export function pieces(text: string, size = PIECE): string[] {
+  const found: string[] = [];
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(text.length, start + size);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end += 1;
+    found.push(text.slice(start, end));
+    start = end;
+  }
+  return found;
+}
+
 // Hands the file to the person: the share sheet on Android, a download in
 // the browser. Rejects when the person closes the share sheet.
 async function saveFile(name: string, text: string) {
@@ -290,12 +372,15 @@ async function saveFile(name: string, text: string) {
       import('@capacitor/filesystem'),
       import('@capacitor/share'),
     ]);
-    const { uri } = await Filesystem.writeFile({
+    const file = {
       path: name,
-      data: text,
       directory: Directory.Cache,
       encoding: Encoding.UTF8,
-    });
+    };
+    // In pieces: a hundred photos in one call run Android out of memory.
+    const { uri } = await Filesystem.writeFile({ ...file, data: '' });
+    for (const data of pieces(text))
+      await Filesystem.appendFile({ ...file, data });
     await Share.share({ title: name, files: [uri] });
     return;
   }
@@ -327,6 +412,7 @@ export type Backups = {
 
 export function backupsOn(
   db: Db,
+  files: PhotoFiles,
   save: (name: string, text: string) => Promise<void> = saveFile,
   now: () => Date = () => new Date(),
 ): Backups {
@@ -334,12 +420,12 @@ export function backupsOn(
     state: () => backupState(db),
     export: async () => {
       const exportedAt = now().toISOString();
-      const backup = await exportBackup(db, exportedAt);
+      const backup = await exportBackup(db, files, exportedAt);
       await save(backupFileName(today()), JSON.stringify(backup));
       await setMeta(db, LAST_EXPORT, exportedAt);
     },
     open: (text) => readBackup(db, text),
-    restore: (backup) => importBackup(db, backup),
+    restore: (backup) => importBackup(db, files, backup),
     dismissReminder: () => setMeta(db, DISMISSED, now().toISOString()),
   };
 }
@@ -347,8 +433,11 @@ export function backupsOn(
 // The backups of the database on this device. Only for the page that has it
 // open (lib/store's openLocal).
 export async function deviceBackups(): Promise<Backups> {
-  const { openDeviceDb } = await import('@/lib/local/capacitor-db');
-  return backupsOn(await openDeviceDb());
+  const [{ openDeviceDb }, { openLocalFiles }] = await Promise.all([
+    import('@/lib/local/capacitor-db'),
+    import('@/lib/store'),
+  ]);
+  return backupsOn(await openDeviceDb(), await openLocalFiles());
 }
 
 let persisting: Promise<boolean> | undefined;

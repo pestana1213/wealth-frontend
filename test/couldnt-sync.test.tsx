@@ -31,6 +31,10 @@ const WRITES = [
   'createGoal',
   'updateGoal',
   'deleteGoal',
+  'completeGoal',
+  'reopenGoal',
+  'createGoalPhoto',
+  'deleteGoalPhoto',
   'createRecurring',
   'updateRecurring',
   'deleteRecurring',
@@ -115,6 +119,19 @@ const store = vi.hoisted(() => {
     ],
     due: [] as DueOccurrence[],
     dueOccurrences: async () => fake.due,
+    completedGoals: async () => [
+      {
+        id: 'g2',
+        bucketId: 'b9',
+        bucketName: 'Bike',
+        bucketArchived: true,
+        goalAmount: 500,
+        goalObjective: null,
+        completedOn: '2026-12-01',
+        spentAmount: 450,
+        photos: [],
+      },
+    ],
     pull: vi.fn(async () => {}),
     copy: vi.fn(
       async (): Promise<CopyState> => ({
@@ -400,6 +417,39 @@ it('offersOnlyDiscardForAChangeWithNoForm', async () => {
   const item = entry(t().couldntSync.archiveBucket('Holidays'))!;
   expect(button(t().couldntSync.redo, item)).toBeUndefined();
   expect(item.textContent).toContain(t().couldntSync.onlyDiscard);
+});
+
+it('offersOnlyDiscardForSpentGoalsAndTheirPhotos', async () => {
+  const say = t().couldntSync;
+  refusing([
+    refusal(
+      'e9',
+      'completeGoal',
+      ['g1', { completedOn: '2026-12-01' }],
+      409,
+      'No',
+    ),
+    refusal('e10', 'reopenGoal', ['g2', { on: '2026-12-02' }], 409, 'No'),
+    refusal('e11', 'createGoalPhoto', ['g2', { id: 'p1' }], 409, 'No'),
+    refusal('e12', 'deleteGoalPhoto', ['g2', 'p1'], 404, 'No'),
+    // Asked of a goal that is spent by now: there is no form for it.
+    refusal('e13', 'updateGoal', ['g2', { goalAmount: '600' }], 409, 'No'),
+  ]);
+  await mount();
+  await openList();
+  await vi.waitFor(() => expect(entry(say.reopenGoal('Bike'))).toBeDefined());
+  for (const text of [
+    say.completeGoal('Holidays'),
+    say.reopenGoal('Bike'),
+    say.createGoalPhoto('Bike'),
+    say.deleteGoalPhoto('Bike'),
+    say.updateGoal('Bike'),
+  ]) {
+    const item = entry(text)!;
+    expect(item.textContent).toContain(say.onlyDiscard);
+    expect(button(say.redo, item)).toBeUndefined();
+    expect(button(say.discard, item)).toBeDefined();
+  }
 });
 
 it('redoesAMovementWithASmallerAmount', async () => {

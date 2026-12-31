@@ -1,6 +1,11 @@
 import { request } from '@/lib/api';
 import { today } from '@/lib/format';
 import type { Db } from '@/lib/local/db';
+import {
+  openPhotoFiles,
+  type PhotoFiles,
+  type SweptPhotoFiles,
+} from '@/lib/local/photo-files';
 import type { LocalStore } from '@/lib/local/store';
 import { storedMode } from '@/lib/mode';
 import { serverUrl } from '@/lib/server';
@@ -17,6 +22,24 @@ let local: LocalStore | undefined;
 // database of its own, so two servers' data never mix.
 const servers = new Map<string, Promise<ServerStore>>();
 const openedServers = new Map<string, ServerStore>();
+const serverFiles = new Map<string, PhotoFiles>();
+let localFiles: Promise<PhotoFiles> | undefined;
+
+// Deletes the photo files nothing in `db` names: neither a photo's row nor a
+// change in the outbox, waiting or refused. One that cannot be deleted now is
+// found again on the next open, so this never keeps a database shut.
+async function sweep(db: Db, files: SweptPhotoFiles) {
+  try {
+    const rows = await db.query<{ id: string }>(
+      `SELECT id FROM goal_photos WHERE deleted_at IS NULL UNION
+       SELECT json_extract(args, '$[1].id') FROM outbox
+       WHERE call = 'createGoalPhoto'`,
+    );
+    await files.sweep(rows.map((row) => row.id));
+  } catch {
+    /* The next open tries again. */
+  }
+}
 
 // The store on this device's database. Loaded on demand. In the browser only
 // the tab that holds the writer lock (lib/local/writer-lock.ts) may open it.
@@ -44,6 +67,23 @@ export async function openLocalDb(): Promise<Db> {
   return device!;
 }
 
+// The bytes of this device's own photos.
+export function openLocalFiles(): Promise<PhotoFiles> {
+  localFiles ??= (async () => {
+    const [db, { DEVICE_DB }] = await Promise.all([
+      openLocalDb(),
+      import('@/lib/local/capacitor-db'),
+    ]);
+    const files = await openPhotoFiles(DEVICE_DB);
+    await sweep(db, files);
+    return files;
+  })().catch((error: unknown) => {
+    localFiles = undefined;
+    throw error;
+  });
+  return localFiles;
+}
+
 // The database server mode keeps a server's copy in: a name of its own per
 // address, made of letters and digits so it is a valid file name.
 export async function serverDbName(url: string): Promise<string> {
@@ -68,12 +108,13 @@ export function openServer(url = serverUrl()): Promise<ServerStore> {
         import('@/lib/local/capacitor-db'),
         import('@/lib/store/server'),
       ]);
-      const opened = await openServerStore(
-        await openDeviceDb(await serverDbName(url)),
-        request,
-        today,
-      );
+      const name = await serverDbName(url);
+      const db = await openDeviceDb(name);
+      const files = await openPhotoFiles(name);
+      await sweep(db, files);
+      const opened = await openServerStore(db, request, today, files);
       openedServers.set(url, opened);
+      serverFiles.set(url, files);
       return opened;
     })().catch((error: unknown) => {
       servers.delete(url);
@@ -82,6 +123,13 @@ export function openServer(url = serverUrl()): Promise<ServerStore> {
     servers.set(url, store);
   }
   return store;
+}
+
+// The bytes of the photos that server's copy names: those added here, and
+// those fetched from it to be shown.
+export async function openServerFiles(url = serverUrl()): Promise<PhotoFiles> {
+  await openServer(url);
+  return serverFiles.get(url)!;
 }
 
 // Resolves once every change already sent to this device's database is

@@ -34,6 +34,9 @@ export const pt: Messages = {
       'O fornecedor de identidade indicado pelo servidor tem de usar https (http só é aceite para localhost).',
     tokenRefusedAtLogin:
       'O servidor recusou o token do fornecedor de identidade. Confirma que os tokens do cliente público trazem a audiência definida em OIDC_AUDIENCE e o scope openid.',
+    photoGone: 'Esta fotografia já não está neste dispositivo.',
+    badPhoto:
+      'Não foi possível abrir este ficheiro como fotografia. Escolhe outro.',
     requestFailed: (status) => `O pedido falhou (${status}).`,
     status: {
       400: 'Verifica os dados e tenta outra vez.',
@@ -51,6 +54,9 @@ export const pt: Messages = {
       currentAmount: 'Valor',
       goalAmount: 'Objetivo',
       goalObjective: 'Data do objetivo',
+      completedOn: 'Data',
+      'expense.amount': 'Montante',
+      'expense.category': 'Categoria',
       accountId: 'Conta',
       value: 'Valor',
       valuedAt: 'Data',
@@ -78,6 +84,9 @@ export const pt: Messages = {
       accountNotFound: 'Conta não encontrada.',
       bucketNotFound: 'Finalidade não encontrada.',
       goalNotFound: 'Objetivo não encontrado.',
+      goalCompleted: 'Este objetivo já está marcado como gasto.',
+      photoNotFound: 'Fotografia não encontrada.',
+      photoLimit: 'Um objetivo pode ter no máximo 10 fotografias.',
       transactionNotFound: 'Movimento não encontrado.',
       bucketBelowZero: 'Uma finalidade não pode ficar abaixo de zero.',
       bucketElsewhere: 'A finalidade já não está nessa conta.',
@@ -138,6 +147,13 @@ export const pt: Messages = {
     goalCreated: 'Objetivo criado',
     goalUpdated: 'Objetivo atualizado',
     goalRemoved: 'Objetivo removido',
+    goalCompleted: 'Objetivo marcado como gasto',
+    goalReopened: 'Objetivo reaberto',
+    photosAdded: (count) =>
+      count === 1
+        ? 'Fotografia adicionada'
+        : `${count} fotografias adicionadas`,
+    photoRemoved: 'Fotografia removida',
     recurringCreated: 'Recorrente criado',
     recurringUpdated: 'Recorrente atualizado',
     recurringDeleted: 'Recorrente apagado',
@@ -404,6 +420,12 @@ export const pt: Messages = {
     accounts: 'Contas',
     buckets: 'Finalidades',
     goals: 'Objetivos',
+    completed: 'Conquistas',
+    photos: 'Fotografias',
+    photosMissing: (count) =>
+      count === 1
+        ? '1 fotografia já não tem ficheiro neste dispositivo e não vai ser enviada.'
+        : `${count} fotografias já não têm ficheiro neste dispositivo e não vão ser enviadas.`,
     recurrings: 'Movimentos recorrentes',
     movements: 'Movimentos',
     valuations: 'Valorizações',
@@ -537,6 +559,8 @@ export const pt: Messages = {
     newBucketHint: 'Um destino para parte do dinheiro de uma conta.',
     newGoal: 'Novo objetivo',
     newGoalHint: 'Quanto queres juntar.',
+    completeGoal: 'Marcar como gasto',
+    achievement: 'Conquista',
     settings: 'Definições',
     sync: 'Sincronização',
   },
@@ -624,6 +648,8 @@ export const pt: Messages = {
     progress: (done, left) => ` · ${done}% · faltam ${left}`,
     editGoal: 'Editar objetivo',
     removeGoal: 'Remover objetivo',
+    markSpent: 'Marcar como gasto',
+    markSpentOf: (amount) => `Marcar como gasto: objetivo de ${amount}`,
     setGoal: 'Definir objetivo',
     setGoalHint: 'Quanto queres juntar aqui, e até quando.',
     allocated: 'Valor alocado',
@@ -635,11 +661,72 @@ export const pt: Messages = {
     emptyCanMove: 'A finalidade está vazia, por isso pode mudar de conta.',
     edit: 'Editar nome, valor ou conta',
     archiveWarning:
-      'Sai do mapa e deixa de aceitar movimentos. O histórico mantém-se; os objetivos vão com ela. Não dá para desfazer.',
+      'Sai do mapa e deixa de aceitar movimentos. O histórico e as conquistas mantêm-se; os objetivos ainda em aberto vão com ela. Não dá para desfazer.',
     archive: 'Arquivar',
     archiveBucket: 'Arquivar finalidade',
     emptyFirst: (amount) =>
       `Tira os ${amount} desta finalidade antes de arquivar.`,
+  },
+  completeGoal: {
+    gone: 'Este objetivo já não está em aberto.',
+    recorded: 'Já registei este gasto',
+    recordedHint: 'Assim, agora não se mexe em dinheiro.',
+    howMuch: 'Quanto gastaste?',
+    when: 'Quando gastaste?',
+    onlyHas: (bucket, amount) =>
+      `${bucket} só tem ${amount}. Baixa o valor ou indica que já registaste este gasto.`,
+    empty: (bucket) =>
+      `${bucket} está vazia, por isso não há nada para gastar.`,
+    staysIn: (amount, bucket) => `Em ${bucket} ficam ${amount}.`,
+    noMoney: 'Não se mexe em dinheiro: os saldos ficam como estão.',
+    goesToAchieved: 'O objetivo passa para as Conquistas.',
+    submit: 'Marcar como gasto',
+    missingAmount: 'Indica o montante',
+    missingDate: 'Escolhe a data',
+  },
+  achieved: {
+    view: 'Ver',
+    buckets: 'Finalidades',
+    title: 'Conquistas',
+    count: (count) => (count === 1 ? '1 conquista' : `${count} conquistas`),
+    emptyTitle: 'Ainda sem conquistas',
+    emptyText:
+      'Quando gastares o que juntaste para um objetivo, abre a finalidade dele e marca-o como gasto. Fica guardado aqui, com as tuas fotografias.',
+    gone: 'Este objetivo já não está nas conquistas.',
+    congratulations: 'Conseguiste!',
+    congratulationsHint:
+      'Juntaste o dinheiro e já é teu. Adiciona uma fotografia para recordares.',
+    spent: 'Gasto',
+    goal: 'Objetivo',
+    on: 'Conquistado em',
+    bucket: 'Finalidade',
+    archivedBucket: (name) => `${name} (arquivada)`,
+    photos: 'Fotografias',
+    photoOf: (index, total, bucket) =>
+      `${bucket}: fotografia ${index} de ${total}`,
+    noPhotos: 'Ainda sem fotografias.',
+    addPhotos: 'Adicionar fotografias',
+    addingPhotos: 'A adicionar…',
+    photoLimit: (limit) =>
+      `Um objetivo pode ter no máximo ${limit} fotografias.`,
+    photosLeftOut: (count, limit) =>
+      `${count === 1 ? '1 fotografia ficou' : `${count} fotografias ficaram`} de fora: um objetivo pode ter no máximo ${limit}.`,
+    photoOffline: 'Esta fotografia aparece quando voltares a ter ligação.',
+    photoMissing: 'Não foi possível carregar esta fotografia.',
+    removePhoto: (index) => `Remover fotografia ${index}`,
+    removePhotoWarning: (index) =>
+      `Remover a fotografia ${index}? Não dá para desfazer.`,
+    remove: 'Remover',
+    reopen: 'Reabrir',
+    reopenGoal: 'Reabrir objetivo',
+    reopenWarning: (amount, bucket) =>
+      `Os ${amount} que gastaste voltam para ${bucket} e o objetivo fica outra vez em aberto. As fotografias ficam guardadas para quando o voltares a marcar como gasto.`,
+    reopenNoMoney: (bucket) =>
+      `O objetivo fica outra vez em aberto em ${bucket}. Não se mexe em dinheiro. As fotografias ficam guardadas para quando o voltares a marcar como gasto.`,
+    delete: 'Apagar',
+    deleteGoal: 'Apagar objetivo',
+    deleteWarning:
+      'O objetivo e as suas fotografias são apagados. O gasto fica no histórico. Não dá para desfazer.',
   },
   transactionSheet: {
     recordedOn: 'Registado em',
@@ -922,6 +1009,14 @@ export const pt: Messages = {
       `Definir um objetivo de ${amount} para «${bucket}»`,
     updateGoal: (bucket) => `Editar um objetivo de «${bucket}»`,
     deleteGoal: (bucket) => `Remover um objetivo de «${bucket}»`,
+    completeGoal: (bucket) => `Marcar um objetivo de «${bucket}» como gasto`,
+    completeGoalFor: (bucket, amount) =>
+      `Marcar um objetivo de «${bucket}» como gasto, por ${amount}`,
+    reopenGoal: (bucket) => `Reabrir uma conquista de «${bucket}»`,
+    createGoalPhoto: (bucket) =>
+      `Adicionar uma fotografia a uma conquista de «${bucket}»`,
+    deleteGoalPhoto: (bucket) =>
+      `Remover uma fotografia de uma conquista de «${bucket}»`,
     createRecurring: (name) => `Criar o recorrente «${name}»`,
     updateRecurring: (name) => `Editar o recorrente «${name}»`,
     deleteRecurring: (name) => `Apagar o recorrente «${name}»`,

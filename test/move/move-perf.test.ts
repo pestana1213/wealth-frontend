@@ -2,6 +2,7 @@
 import '../local/node-page';
 import { expect, it } from 'vitest';
 import { openNodeDb } from '@/lib/local/node-db';
+import { memoryPhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore } from '@/lib/local/store';
 import { differences, prepareMove, readData, runMove } from '@/lib/move';
 import { openServerStore } from '@/lib/store/server';
@@ -29,10 +30,18 @@ it('moves5000MovementsInTime', async () => {
   const fake = await fakeServer(() => TODAY);
   const server = await openServerStore(openNodeDb(), fake.send, () => TODAY);
 
+  const files = { device: memoryPhotoFiles(), server: memoryPhotoFiles() };
+
   const started = performance.now();
-  const prepared = await prepareMove(deviceDb, server, 'server-user', TODAY);
+  const prepared = await prepareMove(
+    deviceDb,
+    server,
+    'server-user',
+    TODAY,
+    files,
+  );
   const planned = performance.now();
-  expect(await runMove(deviceDb, server, prepared)).toEqual([]);
+  expect(await runMove(deviceDb, server, prepared, files)).toEqual([]);
   const moved = performance.now();
 
   console.info(

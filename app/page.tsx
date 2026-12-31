@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Settings2,
 } from 'lucide-react';
+import { AchievementSheet, CompleteGoal } from '@/components/achievements';
 import {
   AccountSheet,
   BucketSheet,
@@ -299,6 +300,10 @@ export default function Page() {
     <NewBucket {...props} accountId={sheet.accountId} />
   ) : sheet.kind === 'new-goal' ? (
     <NewGoal {...props} bucketId={sheet.bucketId} />
+  ) : sheet.kind === 'complete-goal' ? (
+    <CompleteGoal {...props} id={sheet.id} />
+  ) : sheet.kind === 'achievement' ? (
+    <AchievementSheet {...props} id={sheet.id} fresh={sheet.fresh} />
   ) : sheet.kind === 'sync' ? (
     <SyncSheet {...props} />
   ) : (
@@ -448,7 +453,7 @@ export default function Page() {
             {tab === 'inicio' && <HomeScreen w={w} open={open} go={go} />}
             {tab === 'contas' && <AccountsScreen w={w} open={open} go={go} />}
             {tab === 'finalidades' && (
-              <BucketsScreen w={w} open={open} go={go} />
+              <BucketsScreen w={w} open={open} go={go} view={view} />
             )}
             {tab === 'historico' && (
               <HistoryScreen w={w} open={open} go={go} view={view} />

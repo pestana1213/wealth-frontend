@@ -14,7 +14,13 @@ import {
 } from '@/lib/move';
 import { isNative } from '@/lib/platform';
 import { setServerUrl } from '@/lib/server';
-import { openLocalDb, openServer, type ServerStore } from '@/lib/store';
+import {
+  openLocalDb,
+  openLocalFiles,
+  openServer,
+  openServerFiles,
+  type ServerStore,
+} from '@/lib/store';
 
 /*
  * The screen's side of moving "On this device" data to a server
@@ -59,6 +65,12 @@ function stopped(error: unknown): MoveState {
   return { step: 'failed', message: (error as Error).message };
 }
 
+// Photo bytes are copied from this device's files to the server copy's.
+const openFiles = async () => ({
+  device: await openLocalFiles(),
+  server: await openServerFiles(),
+});
+
 export function useMove() {
   const [state, setState] = useState<MoveState>({ step: 'checking' });
   const server = useRef<ServerStore | undefined>(undefined);
@@ -81,6 +93,7 @@ export function useMove() {
         store,
         id,
         today(),
+        await openFiles(),
       );
       setState({ step: 'preview', prepared });
     } catch (error) {
@@ -145,6 +158,7 @@ export function useMove() {
           await openLocalDb(),
           store,
           prepared,
+          await openFiles(),
           (next) => setState({ step: 'moving', progress: next }),
         );
         setState(

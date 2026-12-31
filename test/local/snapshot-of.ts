@@ -41,9 +41,18 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     bucketId: string;
     amount: number;
     goalObjective: string | null;
+    completedOn: string | null;
+    spentTransactionId: string | null;
     version: number;
   }>(
-    'SELECT id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS goalObjective, COALESCE(version, 0) AS version FROM goals WHERE deleted_at IS NULL',
+    `SELECT id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS goalObjective,
+       completed_on AS completedOn, spent_transaction_id AS spentTransactionId,
+       COALESCE(version, 0) AS version FROM goals WHERE deleted_at IS NULL`,
+  );
+  const goalPhotos = await db.query<
+    NonNullable<Snapshot['goalPhotos']>[number]
+  >(
+    'SELECT id, goal_id AS goalId, created_at AS createdAt FROM goal_photos WHERE deleted_at IS NULL ORDER BY created_at, id',
   );
   const transactions = await db.query<
     Omit<Snapshot['transactions'][number], 'transactionAmount'> & {
@@ -92,6 +101,7 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
       ...row,
       goalAmount: text(amount),
     })),
+    goalPhotos,
     transactions: transactions.map(({ amount, ...row }) => ({
       ...row,
       transactionAmount: text(amount),

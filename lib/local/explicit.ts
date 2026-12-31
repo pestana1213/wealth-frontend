@@ -16,6 +16,7 @@ type Read =
   | 'dashboard'
   | 'transactions'
   | 'valuations'
+  | 'completedGoals'
   | 'recurring'
   | 'dueOccurrences';
 
@@ -33,6 +34,10 @@ export const WRITE_CALLS: readonly WriteCall[] = [
   'createGoal',
   'updateGoal',
   'deleteGoal',
+  'completeGoal',
+  'reopenGoal',
+  'createGoalPhoto',
+  'deleteGoalPhoto',
   'createRecurring',
   'updateRecurring',
   'deleteRecurring',
@@ -83,8 +88,28 @@ async function withOccurrence(
   return due instanceof Refusal ? body : { ...body, occurrenceOn: due };
 }
 
+// The expense that completing the goal `id` records, under an id of its own
+// and named after the goal's bucket, as the server names it; none when the
+// spending is recorded already.
+async function withExpense(tx: Db, id: unknown, body: Body): Promise<Body> {
+  if (body.expense == null) return body;
+  const expense = withId(body.expense);
+  if (expense.description != null || typeof id !== 'string')
+    return { ...body, expense };
+  const [bucket] = await tx.query<{ name: string }>(
+    `SELECT b.name FROM goals g JOIN buckets b ON b.id = g.bucket_id
+     WHERE g.id = ? AND g.deleted_at IS NULL`,
+    [id],
+  );
+  return {
+    ...body,
+    expense: bucket ? { ...expense, description: bucket.name } : expense,
+  };
+}
+
 // The args of `call` with every implicit value made explicit: an id for each
-// create, a date for a reversal, the occurrence for confirm and skip, asOf
+// create and for a completed goal's expense, a date for a reversal and for a
+// goal's reopening, the occurrence for confirm and skip, asOf
 // for a recurring's edit, and the version each edit is based on. Values the
 // call gives are kept. Reads the copy through `tx` and changes nothing.
 export async function makeExplicit(
@@ -102,6 +127,7 @@ export async function makeExplicit(
     case 'createRecurring':
       return [withId(first), ...args.slice(1)];
     case 'createValuation':
+    case 'createGoalPhoto':
       return [first, withId(second), ...args.slice(2)];
     case 'reverseTransaction': {
       const body = bodyOf(second);
@@ -124,8 +150,15 @@ export async function makeExplicit(
     case 'confirmOccurrence':
     case 'skipOccurrence':
       return [first, await withOccurrence(tx, first, bodyOf(second), today)];
+    case 'completeGoal':
+      return [first, await withExpense(tx, first, bodyOf(second))];
+    case 'reopenGoal': {
+      const body = bodyOf(second);
+      return [first, body.on == null ? { ...body, on: today } : body];
+    }
     case 'archiveBucket':
     case 'deleteGoal':
+    case 'deleteGoalPhoto':
     case 'deleteRecurring':
       return args;
   }

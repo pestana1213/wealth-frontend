@@ -117,6 +117,35 @@ export type GoalUpdate = {
   version?: number;
 };
 
+// Marking a goal as spent. `expense`: the money that leaves the goal's bucket
+// on `completedOn`; absent when that spending is recorded already.
+// `description` is the bucket's name when absent.
+export type Completion = {
+  completedOn: string;
+  expense?: {
+    id?: string;
+    amount: string;
+    category: Category;
+    description?: string;
+  };
+};
+// GET /v1/goals/completed: spent goals, latest first, an archived bucket's
+// included.
+export type CompletedGoal = {
+  id: string;
+  bucketId: string;
+  bucketName: string;
+  bucketArchived: boolean;
+  goalAmount: string | number;
+  goalObjective: string | null;
+  completedOn: string;
+  // Null when completing it recorded no expense, or that one was reversed.
+  spentAmount: string | number | null;
+  // The ids of its photos, oldest first.
+  photos: string[];
+  version?: number;
+};
+
 export type MovementType = 'INCOME' | 'EXPENSE' | 'TRANSFER';
 export type MovementEnd = {
   id: string;

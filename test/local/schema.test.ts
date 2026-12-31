@@ -116,6 +116,20 @@ it.each<[string, () => Promise<unknown>]>([
     'a goal of zero',
     () => insert('goals', { id: 'g', bucket_id: 'house', goal_amount: 0 }),
   ],
+  [
+    'an expense on a goal not completed',
+    () =>
+      insert('goals', {
+        id: 'g',
+        bucket_id: 'house',
+        goal_amount: 100,
+        spent_transaction_id: 'salary',
+      }),
+  ],
+  [
+    'a photo of a missing goal',
+    () => insert('goal_photos', { id: 'p', goal_id: 'none' }),
+  ],
   ['a movement of zero', () => expense({ id: 'm', transaction_amount: 0 })],
   ['an unknown category', () => expense({ id: 'm', category: 'FOOD' })],
   [
