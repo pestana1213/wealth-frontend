@@ -41,6 +41,9 @@ export const en = {
       'The identity provider the server names must use https (http is only accepted for localhost).',
     tokenRefusedAtLogin:
       "The server refused the identity provider's token. Check that the public client's tokens carry the audience set in OIDC_AUDIENCE and the openid scope.",
+    // A photo waiting to be sent whose file is gone.
+    photoGone: 'This photo is no longer on this device.',
+    badPhoto: 'This file could not be opened as a photo. Choose another one.',
     requestFailed: (status: number) => `The request failed (${status}).`,
     // Said when the server gives no detail of its own.
     status: {
@@ -60,6 +63,9 @@ export const en = {
       currentAmount: 'Balance',
       goalAmount: 'Goal',
       goalObjective: 'Goal date',
+      completedOn: 'Date',
+      'expense.amount': 'Amount',
+      'expense.category': 'Category',
       accountId: 'Account',
       value: 'Value',
       valuedAt: 'Date',
@@ -89,6 +95,9 @@ export const en = {
       accountNotFound: 'Account not found.',
       bucketNotFound: 'Bucket not found.',
       goalNotFound: 'Goal not found.',
+      goalCompleted: 'This goal is already marked as spent.',
+      photoNotFound: 'Photo not found.',
+      photoLimit: 'A goal can have at most 10 photos.',
       transactionNotFound: 'Transaction not found.',
       bucketBelowZero: 'A bucket cannot go below zero.',
       bucketElsewhere: 'The bucket is no longer in that account.',
@@ -151,6 +160,11 @@ export const en = {
     goalCreated: 'Goal created',
     goalUpdated: 'Goal updated',
     goalRemoved: 'Goal removed',
+    goalCompleted: 'Goal marked as spent',
+    goalReopened: 'Goal reopened',
+    photosAdded: (count: number) =>
+      count === 1 ? 'Photo added' : `${count} photos added`,
+    photoRemoved: 'Photo removed',
     recurringCreated: 'Recurring transaction created',
     recurringUpdated: 'Recurring transaction updated',
     recurringDeleted: 'Recurring transaction deleted',
@@ -426,6 +440,10 @@ export const en = {
     accounts: 'Accounts',
     buckets: 'Buckets',
     goals: 'Goals',
+    completed: 'Achieved goals',
+    photos: 'Photos',
+    photosMissing: (count: number) =>
+      `${count} ${count === 1 ? 'photo has' : 'photos have'} no file on this device any more and will not be sent.`,
     recurrings: 'Recurring transactions',
     movements: 'Transactions',
     valuations: 'Valuations',
@@ -559,6 +577,8 @@ export const en = {
     newBucketHint: "A purpose for part of an account's money.",
     newGoal: 'New goal',
     newGoalHint: 'How much you want to save.',
+    completeGoal: 'Mark as spent',
+    achievement: 'Achieved goal',
     settings: 'Settings',
     sync: 'Sync',
   },
@@ -652,6 +672,8 @@ export const en = {
     progress: (done: string, left: string) => ` · ${done}% · ${left} to go`,
     editGoal: 'Edit goal',
     removeGoal: 'Remove goal',
+    markSpent: 'Mark as spent',
+    markSpentOf: (amount: string) => `Mark as spent: goal of ${amount}`,
     setGoal: 'Set a goal',
     setGoalHint: 'How much you want to save here, and by when.',
     allocated: 'Allocated amount',
@@ -663,11 +685,75 @@ export const en = {
     emptyCanMove: 'The bucket is empty, so it can change account.',
     edit: 'Edit name, amount or account',
     archiveWarning:
-      'It leaves the map and stops accepting transactions. The history stays; its goals go with it. This cannot be undone.',
+      'It leaves the map and stops accepting transactions. The history stays, and so do its achieved goals; the goals still open go with it. This cannot be undone.',
     archive: 'Archive',
     archiveBucket: 'Archive bucket',
     emptyFirst: (amount: string) =>
       `Take the ${amount} out of this bucket before archiving it.`,
+  },
+  // Marking a goal as spent.
+  completeGoal: {
+    gone: 'This goal is no longer open.',
+    recorded: 'I already recorded this spending',
+    recordedHint: 'Then no money moves now.',
+    howMuch: 'How much did you spend?',
+    when: 'When did you spend it?',
+    onlyHas: (bucket: string, amount: string) =>
+      `${bucket} only has ${amount}. Enter less, or say you already recorded this spending.`,
+    empty: (bucket: string) =>
+      `${bucket} is empty, so there is nothing to spend from it.`,
+    staysIn: (amount: string, bucket: string) =>
+      `${amount} stays in ${bucket}.`,
+    noMoney: 'No money moves: your balances stay as they are.',
+    goesToAchieved: 'The goal moves to Achieved.',
+    submit: 'Mark as spent',
+    missingAmount: 'Enter the amount',
+    missingDate: 'Choose the date',
+  },
+  // The Buckets tab's second view, and the sheet of one goal in it.
+  achieved: {
+    view: 'View',
+    buckets: 'Buckets',
+    title: 'Achieved',
+    count: (count: number) =>
+      count === 1 ? '1 goal achieved' : `${count} goals achieved`,
+    emptyTitle: 'No achieved goals yet',
+    emptyText:
+      'When you spend what you saved for a goal, open its bucket and mark the goal as spent. It is kept here, with your photos.',
+    gone: 'This goal is no longer among the achieved ones.',
+    congratulations: 'You did it!',
+    congratulationsHint:
+      'You saved for it and it is yours. Add a photo to remember it.',
+    spent: 'Spent',
+    goal: 'Goal',
+    on: 'Achieved on',
+    bucket: 'Bucket',
+    archivedBucket: (name: string) => `${name} (archived)`,
+    photos: 'Photos',
+    photoOf: (index: number, total: number, bucket: string) =>
+      `${bucket}: photo ${index} of ${total}`,
+    noPhotos: 'No photos yet.',
+    addPhotos: 'Add photos',
+    addingPhotos: 'Adding…',
+    photoLimit: (limit: number) => `A goal can have at most ${limit} photos.`,
+    photosLeftOut: (count: number, limit: number) =>
+      `${count === 1 ? '1 photo was' : `${count} photos were`} left out: a goal can have at most ${limit}.`,
+    photoOffline: 'This photo shows when you are online again.',
+    photoMissing: 'This photo could not be loaded.',
+    removePhoto: (index: number) => `Remove photo ${index}`,
+    removePhotoWarning: (index: number) =>
+      `Remove photo ${index}? This cannot be undone.`,
+    remove: 'Remove',
+    reopen: 'Reopen',
+    reopenGoal: 'Reopen goal',
+    reopenWarning: (amount: string, bucket: string) =>
+      `The ${amount} you spent comes back to ${bucket}, and the goal is open again. Its photos are kept for when you mark it as spent again.`,
+    reopenNoMoney: (bucket: string) =>
+      `The goal is open again in ${bucket}. No money moves. Its photos are kept for when you mark it as spent again.`,
+    delete: 'Delete',
+    deleteGoal: 'Delete goal',
+    deleteWarning:
+      'The goal and its photos are deleted. The expense stays in the history. This cannot be undone.',
   },
   transactionSheet: {
     recordedOn: 'Recorded on',
@@ -956,6 +1042,14 @@ export const en = {
       `Set a goal of ${amount} for “${bucket}”`,
     updateGoal: (bucket: string) => `Edit a goal of “${bucket}”`,
     deleteGoal: (bucket: string) => `Remove a goal of “${bucket}”`,
+    completeGoal: (bucket: string) => `Mark a goal of “${bucket}” as spent`,
+    completeGoalFor: (bucket: string, amount: string) =>
+      `Mark a goal of “${bucket}” as spent, for ${amount}`,
+    reopenGoal: (bucket: string) => `Reopen an achieved goal of “${bucket}”`,
+    createGoalPhoto: (bucket: string) =>
+      `Add a photo to an achieved goal of “${bucket}”`,
+    deleteGoalPhoto: (bucket: string) =>
+      `Remove a photo from an achieved goal of “${bucket}”`,
     createRecurring: (name: string) =>
       `Create the recurring transaction “${name}”`,
     updateRecurring: (name: string) =>

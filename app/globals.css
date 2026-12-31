@@ -4357,6 +4357,191 @@ dialog.sheet::backdrop {
   margin-top: 10px;
 }
 
+/* ===== SLICE: achieved goals (mark as spent, the Achieved view, photos) ===== */
+/* On a line of its own under the goal; a full button once it is reached. */
+.goal-item {
+  flex-wrap: wrap;
+}
+.goal-spent.btn {
+  flex: 1 0 calc(100% - 8px);
+  margin: 8px 8px 0 0;
+}
+.goal-spent.text-btn {
+  flex: 1 0 100%;
+  margin-top: 4px;
+}
+
+.achieved-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.achieved-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  text-align: left;
+  transition: transform 0.2s var(--ease);
+}
+.achieved-card:active {
+  transform: scale(var(--press));
+  transition-duration: 0.1s;
+}
+.achieved-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--alloc-wash);
+  color: var(--alloc);
+}
+.achieved-cover > svg {
+  width: 34px;
+  height: 34px;
+}
+.achieved-cover .photo {
+  width: 100%;
+  height: 100%;
+}
+.achieved-cover .photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.achieved-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+}
+.achieved-text b {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.achieved-text .money {
+  font-size: 20px;
+}
+.achieved-text > small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.achieved-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 6px;
+  border-radius: 20px;
+  background: var(--alloc-wash);
+  color: var(--alloc);
+}
+.achieved-mark svg {
+  width: 28px;
+  height: 28px;
+}
+.achieved-cheer {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  outline: none;
+}
+
+/* A goal's photos, side by side and uncropped: one height, their own widths. */
+.photo-rail {
+  display: flex;
+  gap: 10px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+.photo-rail::-webkit-scrollbar {
+  display: none;
+}
+.photo-rail li {
+  position: relative;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+}
+.photo-rail .icon-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.photo {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.photo[data-state='loading'] {
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 0%,
+    var(--surface-3) 50%,
+    var(--surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+.photo-rail .photo {
+  height: 260px;
+  min-width: 120px;
+  border-radius: var(--r);
+}
+.photo-rail .photo:not([data-state='shown']) {
+  width: 200px;
+}
+.photo-rail .photo img {
+  width: auto;
+  max-width: calc(100vw - 32px);
+  height: 100%;
+  object-fit: contain;
+}
+.photo-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: var(--ink-3);
+  text-align: center;
+}
+.photo-none svg {
+  width: 26px;
+  height: 26px;
+}
+.photo-none small {
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .achieved-card:active {
+    transform: none;
+  }
+}
+
 /* Keep the sheet, and so its save button, above the on-screen keyboard
    (--keyboard comes from lib/keyboard.ts; 0 when the page shrinks itself). */
 dialog.sheet {

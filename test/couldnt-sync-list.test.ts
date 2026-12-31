@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { grouped, staleFields, type Names } from '@/lib/couldnt-sync';
+import {
+  describe as said,
+  grouped,
+  staleFields,
+  type Names,
+} from '@/lib/couldnt-sync';
 import { money } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import type { Refused } from '@/lib/store/outbox';
@@ -41,6 +46,7 @@ const names: Names = {
   ],
   buckets: [],
   goals: [],
+  completed: [],
   recurring: [],
 };
 
@@ -85,4 +91,75 @@ it('setsAStaleEditBesideTheServersRecordInTheWordsOfTheScreens', () => {
     },
   ]);
   expect(staleFields(refused('b', 'Busy', 409, ['b1', {}]), names)).toEqual([]);
+});
+
+const achieved: Names = {
+  ...names,
+  completed: [
+    {
+      id: 'g1',
+      bucketId: 'gone',
+      bucketName: 'Bike',
+      bucketArchived: true,
+      goalAmount: 500,
+      goalObjective: null,
+      completedOn: '2026-12-01',
+      spentAmount: null,
+      photos: [],
+    },
+  ],
+};
+
+it('saysWhatWasAskedOfASpentGoalEvenWithItsBucketArchived', () => {
+  const change = (call: Refused['call'], args: unknown[]) =>
+    said({ ...refused('a', 'No'), call, args }, achieved);
+  const say = t().couldntSync;
+  const spent = { completedOn: '2026-12-01' };
+  expect(change('completeGoal', ['g1', spent])).toEqual({
+    text: say.completeGoal('Bike'),
+    on: '2026-12-01',
+  });
+  expect(
+    change('completeGoal', [
+      'g1',
+      { ...spent, expense: { id: 'x', amount: '450', category: 'OTHER' } },
+    ]),
+  ).toEqual({
+    text: say.completeGoalFor('Bike', money(450)),
+    on: '2026-12-01',
+  });
+  expect(change('reopenGoal', ['g1', { on: '2026-12-02' }])).toEqual({
+    text: say.reopenGoal('Bike'),
+    on: '2026-12-02',
+  });
+  expect(change('createGoalPhoto', ['g1', { id: 'p1' }]).text).toBe(
+    say.createGoalPhoto('Bike'),
+  );
+  expect(change('deleteGoalPhoto', ['g1', 'p1']).text).toBe(
+    say.deleteGoalPhoto('Bike'),
+  );
+  // Calls from before it was spent find its name too.
+  expect(change('updateGoal', ['g1', { goalAmount: '1' }]).text).toBe(
+    say.updateGoal('Bike'),
+  );
+  expect(change('deleteGoal', ['g1']).text).toBe(say.deleteGoal('Bike'));
+});
+
+it('namesARefusedCompletionByItsExpenseWhenTheGoalIsGone', () => {
+  expect(
+    said(
+      {
+        ...refused('a', 'No'),
+        call: 'completeGoal',
+        args: [
+          'g9',
+          {
+            completedOn: '2026-12-01',
+            expense: { amount: '10', category: 'OTHER', description: 'Boat' },
+          },
+        ],
+      },
+      names,
+    ).text,
+  ).toBe(t().couldntSync.completeGoalFor('Boat', money(10)));
 });

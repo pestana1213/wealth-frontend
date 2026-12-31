@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { isApiError } from '@/lib/api';
 import type { WealthStore } from '@/lib/store';
@@ -13,6 +14,8 @@ import type { WealthStore } from '@/lib/store';
  *   date, as a number;
  * - "@account:Main", "@bucket:Car", "@goal:…", "@transaction:…",
  *   "@recurring:…": the id of what an earlier step created under that name;
+ * - "@new:Buy car": an id made for this run, for a call that names the id of
+ *   what it creates; the same name is the same id;
  * - "@user": the id register() gave.
  *
  * In what the store returns, every known id is replaced by its reference
@@ -63,6 +66,8 @@ const CREATES: Partial<Record<Step['call'], Kind>> = {
   createTransaction: 'transaction',
   reverseTransaction: 'transaction',
   confirmOccurrence: 'transaction',
+  completeGoal: 'transaction',
+  reopenGoal: 'transaction',
 };
 const NAMED = new Set<Step['call']>([
   'createAccount',
@@ -118,6 +123,8 @@ export async function runScenario(scenario: Scenario, target: Target) {
 
   const resolve = (value: unknown): unknown => {
     if (typeof value === 'string' && /^@(user|\w+:.+)$/.test(value)) {
+      if (value.startsWith('@new:') && !ids.has(value))
+        ids.set(value, randomUUID());
       const id = ids.get(value);
       if (id === undefined) throw new Error(`Unknown reference ${value}`);
       return id;

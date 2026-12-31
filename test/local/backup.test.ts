@@ -6,6 +6,7 @@ import {
   cancelled,
   exportBackup,
   importBackup,
+  pieces,
   readBackup,
   reminderDue,
   TABLES,
@@ -13,7 +14,9 @@ import {
 } from '@/lib/local/backup';
 import type { Db } from '@/lib/local/db';
 import { openNodeDb } from '@/lib/local/node-db';
+import { memoryPhotoFiles, type PhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore, type LocalStore } from '@/lib/local/store';
+import version1 from './fixtures/backup-v1.json';
 
 vi.mock('@/lib/platform', () => ({ isNative: () => false }));
 
@@ -28,11 +31,22 @@ const none = {
 async function open() {
   const db = openNodeDb();
   const store = await openLocalStore(db, () => TODAY);
-  return { db, store };
+  return { db, store, files: memoryPhotoFiles() };
 }
 
+const PHOTO = '0190a1b2-0000-7000-8000-000000000001';
+const DELETED_PHOTO = '0190a1b2-0000-7000-8000-000000000002';
+const LOST_PHOTO = '0190a1b2-0000-7000-8000-000000000003';
+const JPEG = '/9j/4AAQSkZJRg==';
+
 // One of everything the tables can hold, archived and deleted rows included.
-async function fill(store: LocalStore) {
+async function fill({
+  store,
+  files,
+}: {
+  store: LocalStore;
+  files: PhotoFiles;
+}) {
   await store.createAccount({
     name: 'Bank',
     type: 'SAVINGS',
@@ -67,6 +81,15 @@ async function fill(store: LocalStore) {
   });
   const goals = (await store.dashboard()).accounts[0].buckets[0].goals;
   await store.deleteGoal(goals[1].id);
+  await store.completeGoal(goals[0].id, {
+    completedOn: '2026-11-10',
+    expense: { amount: '20.00', category: 'HOUSE' },
+  });
+  for (const id of [PHOTO, DELETED_PHOTO, LOST_PHOTO]) {
+    if (id !== LOST_PHOTO) await files.put(id, JPEG);
+    await store.createGoalPhoto(goals[0].id, { id });
+  }
+  await store.deleteGoalPhoto(goals[0].id, DELETED_PHOTO);
   await store.createTransaction({
     ...none,
     toAccountId: bank.id,
@@ -127,12 +150,25 @@ const deviceIdOf = async (db: Db) =>
   )[0].value;
 
 // Reads a file into db and imports it, as the Settings screen does.
-async function restore(db: Db, text: string) {
+async function restore(
+  { db, files }: { db: Db; files: PhotoFiles },
+  text: string,
+) {
   const opened = await readBackup(db, text);
   if (!opened.ok) throw new Error(opened.reason);
-  await importBackup(db, opened.backup);
+  await importBackup(db, files, opened.backup);
   return opened;
 }
+
+describe('writing a large file on Android', () => {
+  it('splits the text without losing or breaking a character', () => {
+    const text = 'ab😀cd😀';
+    expect(pieces(text, 3)).toEqual(['ab😀', 'cd😀']);
+    for (const size of [1, 2, 3, 5, 100])
+      expect(pieces(text, size).join('')).toBe(text);
+    expect(pieces('', 3)).toEqual([]);
+  });
+});
 
 describe('export and import', () => {
   let source: Awaited<ReturnType<typeof open>>;
@@ -140,8 +176,12 @@ describe('export and import', () => {
 
   beforeEach(async () => {
     source = await open();
-    await fill(source.store);
-    file = await exportBackup(source.db, '2026-12-03T10:00:00.000Z');
+    await fill(source);
+    file = await exportBackup(
+      source.db,
+      source.files,
+      '2026-12-03T10:00:00.000Z',
+    );
   });
 
   // The outbox is server mode's queue; local mode never fills it.
@@ -155,7 +195,7 @@ describe('export and import', () => {
   it('writes archived and soft-deleted rows too', () => {
     expect(file).toMatchObject({
       format: 'wealth-backup',
-      version: 1,
+      version: 2,
       exportedAt: '2026-12-03T10:00:00.000Z',
     });
     expect(file.data.buckets.some((row) => row.archived === 1)).toBe(true);
@@ -163,6 +203,7 @@ describe('export and import', () => {
     expect(file.data.recurring.some((row) => row.deleted_at !== null)).toBe(
       true,
     );
+    expect(file.data.goal_photos).toHaveLength(3);
     expect(file.data.recurring_skips).toHaveLength(1);
     expect(file.data.account_valuations).toHaveLength(1);
     expect(file.data.balance_adjustments.length).toBeGreaterThan(0);
@@ -177,9 +218,9 @@ describe('export and import', () => {
     });
     const ownId = await deviceIdOf(target.db);
 
-    await restore(target.db, JSON.stringify(file));
+    await restore(target, JSON.stringify(file));
 
-    const again = await exportBackup(target.db, file.exportedAt);
+    const again = await exportBackup(target.db, target.files, file.exportedAt);
     expect(JSON.stringify(again.data)).toBe(JSON.stringify(file.data));
     expect(await deviceIdOf(target.db)).toBe(ownId);
     expect(again.deviceId).toBe(ownId);
@@ -196,7 +237,7 @@ describe('export and import', () => {
     const opened = await readBackup(target.db, JSON.stringify(file));
     expect(opened.ok && opened.contents).toEqual({
       accounts: 2,
-      movements: 3,
+      movements: 4,
       from: '2026-01-15',
       to: TODAY,
       exportedAt: '2026-12-03T10:00:00.000Z',
@@ -211,7 +252,7 @@ describe('export and import', () => {
     for (const row of older.data.accounts) delete row.version;
     for (const row of older.data.buckets) delete row.version;
     const target = await open();
-    await restore(target.db, JSON.stringify(older));
+    await restore(target, JSON.stringify(older));
     expect((await target.store.dashboard()).totalAmount).toBe(
       (await source.store.dashboard()).totalAmount,
     );
@@ -220,36 +261,82 @@ describe('export and import', () => {
     ).toEqual([{ version: null }]);
   });
 
+  it('carries the photos not deleted, leaving out one whose bytes are gone', async () => {
+    expect(file.photos).toEqual({ [PHOTO]: JPEG });
+    const target = await open();
+    await restore(target, JSON.stringify(file));
+    expect(await target.files.get(PHOTO)).toBe(JPEG);
+    const completed = await target.store.completedGoals();
+    expect(completed).toEqual(await source.store.completedGoals());
+    expect(completed[0].photos).toEqual([PHOTO, LOST_PHOTO]);
+  });
+
+  // The fixture is a file the app wrote before goals had photos.
+  it('imports a version 1 file, which has no photos', async () => {
+    expect(version1.version).toBe(1);
+    expect(version1.data).not.toHaveProperty('goal_photos');
+    const target = await open();
+    const opened = await restore(target, JSON.stringify(version1));
+    expect(opened.contents).toMatchObject({ accounts: 2, movements: 3 });
+    const again = await exportBackup(target.db, target.files, 'x');
+    expect(again).toMatchObject({ version: 2, photos: {} });
+    expect(again.data).toMatchObject(version1.data);
+    expect(again.data.goal_photos).toEqual([]);
+  });
+
+  it('imports no row when a photo cannot be saved', async () => {
+    const target = await open();
+    const opened = await readBackup(target.db, JSON.stringify(file));
+    if (!opened.ok) throw new Error(opened.reason);
+    const full = {
+      ...target.files,
+      put: async () => {
+        throw new Error('disk full');
+      },
+    };
+    await expect(importBackup(target.db, full, opened.backup)).rejects.toThrow(
+      'disk full',
+    );
+    expect((await target.store.dashboard()).accounts).toEqual([]);
+  });
+
   it('counts the import as the last export', async () => {
     const target = await open();
-    await restore(target.db, JSON.stringify(file));
-    expect((await backupsOn(target.db).state()).lastExportAt).toBe(
-      file.exportedAt,
-    );
+    await restore(target, JSON.stringify(file));
+    expect(
+      (await backupsOn(target.db, target.files).state()).lastExportAt,
+    ).toBe(file.exportedAt);
   });
 });
 
 describe('a wrong file', () => {
   let db: Db;
+  let files: PhotoFiles;
   let file: Backup;
   let before: string;
 
   beforeEach(async () => {
     const source = await open();
-    await fill(source.store);
-    file = await exportBackup(source.db, '2026-12-03T10:00:00.000Z');
+    await fill(source);
+    file = await exportBackup(
+      source.db,
+      source.files,
+      '2026-12-03T10:00:00.000Z',
+    );
     const target = await open();
     await target.store.createAccount({
       name: 'Mine',
       type: 'SAVINGS',
       currentAmount: '7.00',
     });
-    db = target.db;
-    before = JSON.stringify((await exportBackup(db, 'x')).data);
+    ({ db, files } = target);
+    before = JSON.stringify((await exportBackup(db, files, 'x')).data);
   });
 
   const unchanged = async () =>
-    expect(JSON.stringify((await exportBackup(db, 'x')).data)).toBe(before);
+    expect(JSON.stringify((await exportBackup(db, files, 'x')).data)).toBe(
+      before,
+    );
 
   const changed = (change: (copy: Backup) => unknown) => {
     const copy = structuredClone(file);
@@ -261,7 +348,7 @@ describe('a wrong file', () => {
     ['not JSON', '{"format": "wealth-backup",', 'unreadable'],
     ['another JSON file', '{"name": "package"}', 'notBackup'],
     ['a list', '[]', 'notBackup'],
-    ['a newer version', () => changed((copy) => (copy.version = 2)), 'version'],
+    ['a newer version', () => changed((copy) => (copy.version = 3)), 'version'],
     [
       'a table missing',
       () =>
@@ -302,6 +389,53 @@ describe('a wrong file', () => {
       'damaged',
     ],
     [
+      'a version 1 file with a table missing',
+      () => {
+        const { goals: _, ...data } = version1.data;
+        return JSON.stringify({ ...version1, data });
+      },
+      'damaged',
+    ],
+    [
+      'no photos',
+      () => changed((copy) => delete (copy as Partial<Backup>).photos),
+      'damaged',
+    ],
+    [
+      'photos in a list',
+      () => changed((copy) => (copy.photos = [JPEG] as never)),
+      'damaged',
+    ],
+    [
+      'a photo that is not text',
+      () => changed((copy) => (copy.photos[PHOTO] = 5 as never)),
+      'damaged',
+    ],
+    [
+      'a photo that is not base64',
+      () => changed((copy) => (copy.photos[PHOTO] = '/9j/4AA!')),
+      'damaged',
+    ],
+    [
+      'a photo that is not a JPEG',
+      () => changed((copy) => (copy.photos[PHOTO] = 'iVBORw0KGgo=')),
+      'damaged',
+    ],
+    [
+      'a photo of a deleted row',
+      () => changed((copy) => (copy.photos[DELETED_PHOTO] = JPEG)),
+      'damaged',
+    ],
+    [
+      'a photo named as a path',
+      () =>
+        changed((copy) => {
+          copy.data.goal_photos[0].id = '../photo';
+          copy.photos = { '../photo': JPEG };
+        }),
+      'damaged',
+    ],
+    [
       'no export date',
       () => changed((copy) => (copy.exportedAt = 'yesterday')),
       'damaged',
@@ -312,6 +446,7 @@ describe('a wrong file', () => {
       typeof text === 'function' ? text() : text,
     );
     expect(opened).toEqual({ ok: false, reason });
+    expect(await files.get(PHOTO)).toBeNull();
     await unchanged();
   });
 
@@ -323,18 +458,19 @@ describe('a wrong file', () => {
       changed((copy) => (copy.data.buckets[0].account_id = 'nowhere')),
     );
     if (!opened.ok) throw new Error(opened.reason);
-    await expect(importBackup(db, opened.backup)).rejects.toThrow();
+    await expect(importBackup(db, files, opened.backup)).rejects.toThrow();
     await unchanged();
   });
 });
 
 describe('exporting from the screens', () => {
   it('hands over the file, then records the export', async () => {
-    const { db, store } = await open();
-    await fill(store);
+    const { db, store, files } = await open();
+    await fill({ store, files });
     const save = vi.fn(async () => undefined);
     const backups = backupsOn(
       db,
+      files,
       save,
       () => new Date('2026-12-03T10:00:00.000Z'),
     );
@@ -344,7 +480,7 @@ describe('exporting from the screens', () => {
     const [[name, text]] = save.mock.calls as unknown as [string, string][];
     expect(name).toMatch(/^wealth-backup-\d{4}-\d{2}-\d{2}\.json$/);
     expect(JSON.parse(text)).toEqual(
-      await exportBackup(db, '2026-12-03T10:00:00.000Z'),
+      await exportBackup(db, files, '2026-12-03T10:00:00.000Z'),
     );
     expect((await backups.state()).lastExportAt).toBe(
       '2026-12-03T10:00:00.000Z',
@@ -352,9 +488,9 @@ describe('exporting from the screens', () => {
   });
 
   it('records nothing when the person closes the share sheet', async () => {
-    const { db, store } = await open();
-    await fill(store);
-    const backups = backupsOn(db, async () => {
+    const { db, store, files } = await open();
+    await fill({ store, files });
+    const backups = backupsOn(db, files, async () => {
       throw new Error('Share canceled');
     });
 
@@ -401,10 +537,11 @@ describe('the reminder', () => {
   });
 
   it('starts once the first account exists and stops when put away', async () => {
-    const { db, store } = await open();
+    const { db, store, files } = await open();
     const later = new Date(Date.now() + 31 * 86_400_000);
     const backups = backupsOn(
       db,
+      files,
       async () => undefined,
       () => later,
     );

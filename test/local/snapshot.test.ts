@@ -136,6 +136,38 @@ async function screens(store: LocalStore, accountId: string) {
 }
 
 describe('importSnapshot', () => {
+  it('bringsCompletedGoalsAndTheirPhotos', async () => {
+    const goal = snapshot.goals[0].id;
+    await source.store.completeGoal(goal, {
+      completedOn: '2026-11-30',
+      expense: { amount: '10.00', category: 'HOUSE' },
+    });
+    await source.store.createGoalPhoto(goal, {});
+    await source.store.createGoalPhoto(goal, {});
+    await importSnapshot(copy, await snapshotOf(source.db), 'u1', AT);
+    const [original] = await source.store.completedGoals();
+    expect(original.photos).toHaveLength(2);
+    expect(await reader.completedGoals()).toEqual([
+      { ...original, version: 0 },
+    ]);
+    expect(await drift(copy)).toEqual([]);
+    // The next pull replaces the photos with the goals they are of.
+    await importSnapshot(copy, snapshot, 'u1', AT);
+    expect(await reader.completedGoals()).toEqual([]);
+  });
+
+  it('readsAServerThatCannotCompleteGoals', async () => {
+    const { goalPhotos: _, ...older } = snapshot;
+    const goals = older.goals.map(
+      ({ completedOn: _on, spentTransactionId: _id, ...goal }) => goal,
+    );
+    await importSnapshot(copy, { ...older, goals }, 'u1', AT);
+    expect((await reader.dashboard()).accounts).toEqual(
+      (await source.store.dashboard()).accounts,
+    );
+    expect(await reader.completedGoals()).toEqual([]);
+  });
+
   it('readsAsTheDataItWasPulledFrom', async () => {
     await importSnapshot(copy, snapshot, 'u1', AT);
     const broker = snapshot.accounts.find((a) => a.name === 'Broker')!.id;

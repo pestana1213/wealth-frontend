@@ -13,6 +13,8 @@ import { dependsOn, type Entry, type Refused } from '@/lib/store/outbox';
 import {
   categoryLabel,
   type AccountType,
+  type CompletedGoal,
+  type Completion,
   type ConfirmBody,
   type Goal,
   type Recurring,
@@ -26,7 +28,12 @@ import {
 
 // What the copy knows by id. A record a refused change was to create is not
 // there, so its own args name it.
-export type Names = Places & { goals: Goal[]; recurring: Recurring[] };
+// Spent goals are apart from the open ones, which come with their bucket.
+export type Names = Places & {
+  goals: Goal[];
+  completed: CompletedGoal[];
+  recurring: Recurring[];
+};
 
 type Body = Record<string, unknown>;
 const bodyOf = (value: unknown): Body =>
@@ -39,8 +46,10 @@ const bucketName = (names: Names, id: unknown) =>
   names.buckets.find((item) => item.id === id)?.name;
 const recurringName = (names: Names, id: unknown) =>
   names.recurring.find((item) => item.id === id)?.name;
+// A spent goal knows its bucket's name itself: the bucket may be archived.
 const goalBucket = (names: Names, id: unknown) =>
-  bucketName(names, names.goals.find((item) => item.id === id)?.bucketId);
+  bucketName(names, names.goals.find((item) => item.id === id)?.bucketId) ??
+  names.completed.find((item) => item.id === id)?.bucketName;
 
 // The movement form's draft for a movement's body.
 export function draftOf(movement: Movement): Draft {
@@ -140,6 +149,26 @@ export function describe(
       };
     case 'deleteGoal':
       return { text: say.deleteGoal(or(goalBucket(names, first))) };
+    case 'completeGoal': {
+      const { completedOn, expense } = patch as Partial<Completion>;
+      // The expense is described by the bucket's name.
+      const bucket = or(goalBucket(names, first), expense?.description);
+      return {
+        text: expense
+          ? say.completeGoalFor(bucket, money(expense.amount))
+          : say.completeGoal(bucket),
+        on: completedOn,
+      };
+    }
+    case 'reopenGoal':
+      return {
+        text: say.reopenGoal(or(goalBucket(names, first))),
+        on: text(patch.on) || undefined,
+      };
+    case 'createGoalPhoto':
+      return { text: say.createGoalPhoto(or(goalBucket(names, first))) };
+    case 'deleteGoalPhoto':
+      return { text: say.deleteGoalPhoto(or(goalBucket(names, first))) };
     case 'createRecurring':
       return { text: say.createRecurring(text(body.name)) };
     case 'updateRecurring':

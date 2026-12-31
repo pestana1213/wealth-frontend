@@ -78,6 +78,13 @@ describe('request', () => {
     expect(timeout).toHaveBeenCalledWith(20_000);
     timeout.mockRestore();
   });
+  it('givesAPhotoTheTimeASlowUplinkNeeds', async () => {
+    fetchMock.mockResolvedValue(reply(201, {}));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await request('/goals/g/photos', { data: 'a'.repeat(667_000) });
+    expect(timeout.mock.lastCall![0]).toBeGreaterThan(80_000);
+    timeout.mockRestore();
+  });
   it.each([502, 503, 504])(
     'takesAProxysAnswer%sForAServerThatIsDown',
     async (status) => {

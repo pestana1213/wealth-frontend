@@ -24,6 +24,13 @@ const store = vi.hoisted(() => ({
   sync: vi.fn(async () => ({ waiting: 0, refused: 0, offline: false })),
   outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
   refusedChanges: vi.fn(async () => []),
+  completedGoals: vi.fn(async (): Promise<object[]> => []),
+  completeGoal: vi.fn(async () => {}),
+  deleteGoalPhoto: vi.fn(async () => {}),
+}));
+const addPhoto = vi.hoisted(() => vi.fn(async (_goal: string) => {}));
+vi.mock('@/lib/photos', () => ({
+  currentPhotos: () => ({ add: addPhoto, src: async () => null }),
 }));
 vi.mock('@/lib/store', () => ({
   currentStore: () => store,
@@ -308,6 +315,61 @@ describe('useWealth on this device', () => {
       kind: 'server',
       url: '',
     });
+    act(() => root.unmount());
+  });
+});
+
+describe('useWealth and the goals already spent', () => {
+  beforeEach(() => {
+    useMode({ kind: 'local' });
+    vi.mocked(isNative).mockReturnValue(true);
+    store.dashboard.mockResolvedValue({
+      ...emptyDashboard,
+      userId: 'u1',
+    } as never);
+  });
+
+  it('fetchesThemOnlyWhileShownAndAgainAfterEachChange', async () => {
+    const root = await mount();
+    await act(() => w.completeGoal('g1', { completedOn: '2026-12-01' }));
+    expect(store.completeGoal).toHaveBeenCalledWith('g1', {
+      completedOn: '2026-12-01',
+    });
+    expect(w.notice).toBe(t().notices.goalCompleted);
+    expect(store.completedGoals).not.toHaveBeenCalled();
+
+    store.completedGoals.mockResolvedValueOnce([{ id: 'g1' }]);
+    let release = () => {};
+    await act(async () => {
+      release = w.want('completed');
+    });
+    expect(w.loaded.completed).toBe(true);
+    expect(w.completed).toEqual([{ id: 'g1' }]);
+    await act(() => w.removePhoto('g1', 'p1'));
+    expect(store.completedGoals).toHaveBeenCalledTimes(2);
+    // A pull, or a backup restored.
+    await act(() => w.reload());
+    expect(store.completedGoals).toHaveBeenCalledTimes(3);
+    release();
+    act(() => root.unmount());
+  });
+
+  it('showsThePhotosAddedBeforeOneIsRefused', async () => {
+    const root = await mount();
+    let release = () => {};
+    await act(async () => {
+      release = w.want('completed');
+    });
+    store.completedGoals.mockClear();
+    addPhoto
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error(t().errors.badPhoto));
+    const files = [new Blob(), new Blob(), new Blob()];
+    expect(await act(() => w.addPhotos('g1', files))).toBe(false);
+    expect(addPhoto).toHaveBeenCalledTimes(2);
+    expect(store.completedGoals).toHaveBeenCalledOnce();
+    expect(w.error).toBe(t().errors.badPhoto);
+    release();
     act(() => root.unmount());
   });
 });

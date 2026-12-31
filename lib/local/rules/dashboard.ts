@@ -10,7 +10,7 @@ import type { Account, Dashboard } from '@/lib/types';
 
 /*
  * GET /dashboard, as wealth-service's GetDashboardAction builds it. Only
- * active buckets count. Per account, allocated is the sum of its buckets and
+ * active buckets count, and only goals still open. Per account, allocated is the sum of its buckets and
  * available what is left of the balance. An account's market value is its
  * latest valuation plus what moved in or out since, or its balance when it
  * has none; the gain sums value - invested over the valued accounts.
@@ -60,7 +60,10 @@ export function dashboard(
 ): Dashboard {
   const active = [...places.buckets.values()].filter((b) => !b.archived);
   const bucketsOf = groupBy(active.sort(byName), (b) => b.accountId);
-  const goalsOf = groupBy([...goals].sort(byObjective), (g) => g.bucketId);
+  const goalsOf = groupBy(
+    goals.filter((goal) => goal.completedOn === null).sort(byObjective),
+    (g) => g.bucketId,
+  );
   const latest = new Map<string, ValuationRow>();
   for (const valuation of valuations) {
     const known = latest.get(valuation.accountId);

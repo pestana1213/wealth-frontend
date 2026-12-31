@@ -5,8 +5,8 @@
  * - Ids are UUIDv7s made on the device (uuidv7 below), so rows made on two
  *   devices never collide and still sort by creation.
  * - Every row has created_at, updated_at and deleted_at (ISO 8601, UTC).
- *   Nothing is deleted outright: goals and recurrings, which the server
- *   deletes, get a deleted_at, so a sync can pass the deletion on.
+ *   Nothing is deleted outright: goals, their photos and recurrings, which the
+ *   server deletes, get a deleted_at, so a sync can pass the deletion on.
  * - Money is integer cents. The service keeps NUMERIC(19,2), so cents are
  *   exact, and JavaScript numbers hold whole cents exactly far past any
  *   personal balance.
@@ -20,8 +20,9 @@
  *   arrive in SCHEMA_V2, for a server copy.
  */
 
-// The data format's version, kept in meta beside the device id.
-export const FORMAT_VERSION = 1;
+// The data format's version: what a backup file says it is, and what meta
+// keeps beside the device id. A migration that raises it writes meta too.
+export const FORMAT_VERSION = 2;
 
 const timestamps =
   'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT';
@@ -166,6 +167,22 @@ export const SCHEMA_V2: readonly string[] = [
 // due with its reason. Null in local mode, which records AUTO itself.
 export const SCHEMA_V4: readonly string[] = [
   `ALTER TABLE recurring ADD COLUMN pending_reason TEXT`,
+];
+
+// Spent goals. spent_transaction_id has no foreign key: goals are inserted
+// before transactions. A photo's row holds no bytes, which are in files
+// (lib/local/photo-files.ts) named by its id.
+export const SCHEMA_V5: readonly string[] = [
+  `ALTER TABLE goals ADD COLUMN completed_on TEXT`,
+  `ALTER TABLE goals ADD COLUMN spent_transaction_id TEXT
+    CHECK (spent_transaction_id IS NULL OR completed_on IS NOT NULL)`,
+  `CREATE TABLE goal_photos (
+    id TEXT PRIMARY KEY,
+    goal_id TEXT NOT NULL REFERENCES goals(id),
+    ${timestamps}
+  )`,
+  `CREATE INDEX goal_photos_goal_idx ON goal_photos(goal_id)`,
+  `UPDATE meta SET value = '2' WHERE key = 'format_version'`,
 ];
 
 let lastMs = 0;

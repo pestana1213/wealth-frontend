@@ -156,12 +156,16 @@ export type SheetState =
   | { kind: 'new-account' }
   | { kind: 'new-bucket'; accountId?: string }
   | { kind: 'new-goal'; bucketId?: string }
+  // Marks an open goal as spent, and one goal already spent; `fresh` right
+  // after marking it (components/achievements.tsx).
+  | { kind: 'complete-goal'; id: string; bucketId: string }
+  | { kind: 'achievement'; id: string; fresh?: boolean }
   | { kind: 'settings' }
   // Server mode's connection state and "Couldn't sync" list.
   | { kind: 'sync' };
 export type Open = (state: SheetState) => void;
 
-type FlowProps = { w: Wealth; open: Open; close: () => void };
+export type FlowProps = { w: Wealth; open: Open; close: () => void };
 
 // Entry points into the movement form. They only point it somewhere: the type
 // of what is saved follows from the sides chosen.
@@ -244,6 +248,18 @@ export function sheetTitle(
       return { title: say.newBucket, subtitle: say.newBucketHint };
     case 'new-goal':
       return { title: say.newGoal, subtitle: say.newGoalHint };
+    case 'complete-goal':
+      return {
+        title: say.completeGoal,
+        subtitle: w.buckets.find((item) => item.id === state.bucketId)?.name,
+      };
+    case 'achievement':
+      return {
+        title:
+          w.completed.find((item) => item.id === state.id)?.bucketName ??
+          say.achievement,
+        subtitle: say.achievement,
+      };
     case 'settings':
       return { title: say.settings };
     case 'sync':
@@ -282,7 +298,7 @@ const showForm = (node: HTMLElement | null) =>
 const dateModeOf = (date: string) =>
   date === today() ? 'today' : date === yesterday() ? 'yesterday' : 'other';
 
-const categoryChips = (): ChipOption[] =>
+export const categoryChips = (): ChipOption[] =>
   CATEGORIES.map((value) => ({ id: value, label: categoryLabel(value) }));
 const accountChips = (items: Account[]): ChipOption[] =>
   items.map((item, index) => ({
@@ -301,7 +317,7 @@ const bucketChips = (w: Wealth): ChipOption[] =>
 
 // The save button's place. Once saved, it says what was done instead, for a
 // moment, and the sheet closes. It stays above the on-screen keyboard.
-function Footer({
+export function Footer({
   children,
   saved = '',
 }: {
@@ -1632,6 +1648,28 @@ export function BucketSheet({
                     onClick={() => void w.deleteGoal(goal.id)}
                   >
                     <Trash2 />
+                  </button>
+                  {/* Quiet until the money is there; spending recorded
+                      already can mark any goal. */}
+                  <button
+                    type="button"
+                    className={
+                      progress.reached
+                        ? 'btn primary compact goal-spent'
+                        : 'text-btn goal-spent'
+                    }
+                    aria-label={t().bucketSheet.markSpentOf(
+                      money(goal.goalAmount),
+                    )}
+                    onClick={() =>
+                      open({
+                        kind: 'complete-goal',
+                        id: goal.id,
+                        bucketId: bucket.id,
+                      })
+                    }
+                  >
+                    <Check /> {t().bucketSheet.markSpent}
                   </button>
                 </li>
               );

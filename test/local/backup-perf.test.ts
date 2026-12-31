@@ -4,6 +4,7 @@ import { beforeAll, expect, it, vi } from 'vitest';
 import { exportBackup, importBackup, readBackup } from '@/lib/local/backup';
 import type { Db } from '@/lib/local/db';
 import { openNodeDb } from '@/lib/local/node-db';
+import { memoryPhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore } from '@/lib/local/store';
 
 vi.mock('@/lib/platform', () => ({ isNative: () => false }));
@@ -88,14 +89,16 @@ async function timed<T>(name: string, work: () => Promise<T>) {
 
 it(`exports and imports ${MOVEMENTS} movements in under ${LIMIT_MS} ms each`, async () => {
   const text = await timed('export', async () =>
-    JSON.stringify(await exportBackup(source, new Date().toISOString())),
+    JSON.stringify(
+      await exportBackup(source, memoryPhotoFiles(), new Date().toISOString()),
+    ),
   );
   const target = openNodeDb();
   await openLocalStore(target, () => TODAY);
   await timed('import', async () => {
     const opened = await readBackup(target, text);
     if (!opened.ok) throw new Error(opened.reason);
-    await importBackup(target, opened.backup);
+    await importBackup(target, memoryPhotoFiles(), opened.backup);
   });
   const [{ count }] = await target.query<{ count: number }>(
     'SELECT COUNT(*) AS count FROM transactions',

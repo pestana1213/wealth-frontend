@@ -1,8 +1,9 @@
 /*
- * The wealth-service contract for offline sync (plan 3, S1-S5), written as
- * data. Each file s1-…ts to s5-…ts is one area. An area is a list of tests,
- * and a test is a list of HTTP requests sent in order, each with the answer
- * it must get. A test stops at the first answer that differs.
+ * The wealth-service contract for offline sync (plan 3, S1-S5) and for
+ * spent goals (S6), written as data. Each file s1-…ts to s6-…ts is one area.
+ * An area is a list of tests, and a test is a list of HTTP requests sent in
+ * order, each with the answer it must get. A test stops at the first answer
+ * that differs.
  *
  * Every test signs in as a new user (and a second one when a step says
  * `user: 'other'`), so it starts with no data.

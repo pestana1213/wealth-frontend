@@ -44,6 +44,7 @@ Plan 3 (offline sync) gave the frontend items F2 to F5. On 2026-12-13 the owner 
   4. Deletes and the switch to AUTO.
 
   The AUTO job therefore starts only at the end.
+
 - **Recurrings are created in CONFIRM mode, then switched to AUTO,** so the server's job records nothing during the move.
 - **A schedule changed after occurrences were recorded on the old one is not moved.** The preview refuses the move and names the step.
 - **A reversal of a confirmed or AUTO occurrence finds the movement's id in a pulled copy,** because only the server knows that id. This needs no server change.
@@ -62,6 +63,18 @@ Plan 3 (offline sync) gave the frontend items F2 to F5. On 2026-12-13 the owner 
 - **A move crossing midnight needs no rule of its own.** The window is the few seconds between the last switch to AUTO and the final comparison. If the server's job records an occurrence in that window, it shows as a difference, and "Use my server anyway" covers it.
 - **Measured on the emulator, 5 000 movements (5 025 steps):** checking the server, which plans and rehearses the move, took about 8 s. Copying took about 27 s. Sending took about 5 minutes: one request per step, about 60 ms each. In Node against the local service, sending took 31.5 s. Killing the app at 2 750 copied steps and reopening it went on from 2 750, and the server ended with each movement once.
 - **Not measured: the same move in a browser,** where each batch saves the whole database to IndexedDB. This machine has no browser to drive.
+
+## Spent goals in a move (goal completion)
+
+The design is `docs/superpowers/specs/2026-12-31-goal-completion-design.md` in wealth-service.
+
+- **The expense a goal was completed with replays as `completeGoal`, at the expense's place in the history,** with its own id, amount, category, description and date. The description is always sent. The server's default is the bucket's name, which may have changed since.
+- **Only the link a live goal has now makes a completion.** The expense of a deleted goal, or of a goal reopened since, replays as a plain expense. A reversal made from History replays as a reversal, after the completion.
+- **A completion without an expense goes after the history and before archiving,** because it moves no money and an archived bucket refuses it. Photos follow it, before anything is switched to AUTO, so slow uploads happen while the AUTO job still has nothing to record.
+- **Photo bytes are copied to the server's files when the move starts, before any step is queued, and again on a resumed move.** Files that no change names yet can be deleted when the app next opens. The device's rows and files are only read.
+- **A photo with no file is left out instead of stopping the move.** The preview says how many there are, and neither comparison counts them. If the file goes missing between two tries, the stored plan's step for it is passed over.
+- **The preview counts achieved goals and photos,** and the comparison checks each goal's completion date and expense, and each photo's goal. It does not compare bytes, because a pull does not carry them.
+- **The stored plan keeps its format,** so a move started by the version before this one resumes. As with any change made between two tries, a goal completed in between is not in that plan: with steps still to copy, the preview refuses the move as different.
 
 ## Found on the device
 

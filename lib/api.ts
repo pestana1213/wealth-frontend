@@ -73,6 +73,13 @@ export class Unreachable extends Error {}
 // Long enough for a snapshot over a slow phone network; a server that is
 // asleep never answers at all.
 const TIMEOUT_MS = 20_000;
+// More for a large body, such as a photo's: at 8 KB/s, about the slowest
+// phone network. Otherwise it would time out on every try, and hold up the
+// changes queued behind it for good.
+const UPLOAD_BYTES_PER_MS = 8;
+const FREE_BYTES = 16_384;
+const timeoutFor = (bytes: number) =>
+  TIMEOUT_MS + Math.ceil(Math.max(0, bytes - FREE_BYTES) / UPLOAD_BYTES_PER_MS);
 // What a reverse proxy answers while the service behind it is down.
 const PROXY_DOWN = new Set([502, 503, 504]);
 
@@ -97,13 +104,14 @@ export async function request<T>(
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw error;
   }
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const sent = body && JSON.stringify(body);
+  const signal = AbortSignal.timeout(timeoutFor(sent?.length ?? 0));
   let response: Response;
   try {
     response = await fetch(
       `${server}${path}`,
-      body
-        ? { method, headers, body: JSON.stringify(body), signal }
+      sent
+        ? { method, headers, body: sent, signal }
         : { method, headers, signal },
     );
   } catch {

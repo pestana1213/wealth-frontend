@@ -21,6 +21,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
+import { AchievedList } from '@/components/achievements';
 import { AnimatedAmount } from '@/components/animated-amount';
 import { DueCard, RecurringList, UpcomingRail } from '@/components/recurring';
 import { Empty, Segmented, SkeletonList } from '@/components/kit';
@@ -588,24 +589,75 @@ export function AccountsScreen({ w, open }: ScreenProps) {
 }
 
 /* ================================================================== Buckets */
-export function BucketsScreen({ w, open }: ScreenProps) {
-  const { data, summary } = w;
-  const segments = purposeSegments(w);
+// The buckets in use, and the goals already spent (#finalidades/conquistas).
+// The second stays in reach with no bucket left: an archived one keeps its
+// achieved goals.
+type BucketsView = 'finalidades' | 'conquistas';
+const bucketsViews = (
+  say = t().achieved,
+): { value: BucketsView; label: string }[] => [
+  { value: 'finalidades', label: say.buckets },
+  { value: 'conquistas', label: say.title },
+];
+
+export function BucketsScreen({
+  w,
+  open,
+  go,
+  view: hashView,
+}: ScreenProps & { view: string }) {
+  const view: BucketsView =
+    hashView === 'conquistas' ? 'conquistas' : 'finalidades';
+  const setView = (next: BucketsView) =>
+    go('finalidades', next === 'conquistas' ? next : '');
   return (
     <div className="screen">
       <header className="screen-head">
         <div>
-          <p className="eyebrow">{t().buckets.eyebrow}</p>
+          <p className="eyebrow">
+            {view === 'conquistas' && w.completed.length > 0
+              ? t().achieved.count(w.completed.length)
+              : t().buckets.eyebrow}
+          </p>
           <h1>{t().tabs.finalidades}</h1>
         </div>
-        <button
-          type="button"
-          className="pill-btn"
-          onClick={() => open({ kind: 'new-bucket' })}
-        >
-          <Plus /> {t().buckets.new}
-        </button>
+        {view === 'finalidades' && (
+          <button
+            type="button"
+            className="pill-btn"
+            onClick={() => open({ kind: 'new-bucket' })}
+          >
+            <Plus /> {t().buckets.new}
+          </button>
+        )}
       </header>
+      <div className="view-tabs" role="tablist" aria-label={t().achieved.view}>
+        {bucketsViews().map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            aria-selected={view === item.value}
+            onClick={() => setView(item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {view === 'finalidades' ? (
+        <BucketsInUse w={w} open={open} />
+      ) : (
+        <AchievedList w={w} open={open} />
+      )}
+    </div>
+  );
+}
+
+function BucketsInUse({ w, open }: { w: Wealth; open: Open }) {
+  const { data, summary } = w;
+  const segments = purposeSegments(w);
+  return (
+    <>
       {w.buckets.length ? (
         <>
           <section className="card summary">
@@ -693,7 +745,7 @@ export function BucketsScreen({ w, open }: ScreenProps) {
           }
         />
       )}
-    </div>
+    </>
   );
 }
 

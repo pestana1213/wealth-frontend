@@ -672,6 +672,8 @@ describe('expected versions', () => {
       bucketId: house,
       goalAmount: 1,
       goalObjective: null,
+      completedOn: null,
+      spentTransactionId: null,
       version: 0,
     });
     const recurringStale = await refusal(

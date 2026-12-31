@@ -1,4 +1,5 @@
 import type { Db } from '@/lib/local/db';
+import type { PhotoFiles } from '@/lib/local/photo-files';
 import type { LocalStore } from '@/lib/local/store';
 import { uuidv7 } from '@/lib/local/schema';
 
@@ -8,8 +9,8 @@ import { uuidv7 } from '@/lib/local/schema';
  * other account), goals (one deleted), a CONFIRM recurring with confirms, a
  * skip, a reversal and a rename, an AUTO recurring caught up, a deleted
  * recurring that recorded a movement, a bucket corrected down, a movement
- * dated before the one that funded it, and a valuation. `today` is the
- * device's date.
+ * dated before the one that funded it, and a valuation. Goals marked as
+ * spent come from spendGoals. `today` is the device's date.
  */
 
 const DAY = 86_400_000;
@@ -32,7 +33,125 @@ const none: Sides = {
   toBucketId: null,
 };
 
-export async function buildHistory(store: LocalStore, db: Db, today: string) {
+// A photo's bytes as the app keeps them: base64 that starts as a JPEG does.
+export const jpeg = (text: string) => btoa(`\xff\xd8\xff\xe0${text}`);
+
+/*
+ * Goals marked as spent, each in a bucket of its own in `from`:
+ * - camera: with an expense, then the bucket was renamed, emptied, moved to
+ *   `to` and archived; two photos.
+ * - concert: spending recorded before, so without an expense; archived.
+ * - bike: its expense was reversed from History, and it stays achieved.
+ * - phone: reopened, which reversed its expense, and spent again.
+ * - lamp: deleted after it was spent, with its photo; the expense stays.
+ * - sofa: reopened and still open, with a photo.
+ */
+export async function spendGoals(
+  store: LocalStore,
+  files: PhotoFiles,
+  today: string,
+  from: string,
+  to: string,
+) {
+  const day = daysFrom(today);
+  const fund = (bucket: string, amount: string) =>
+    store.createTransaction({
+      ...none,
+      toBucketId: bucket,
+      transactionAmount: amount,
+      category: 'OTHER',
+      occurredAt: day(-39),
+    });
+  const goalIn = async (name: string, amount: string) => {
+    const bucket = (
+      await store.createBucket({ accountId: from, name, currentAmount: '0' })
+    ).id;
+    await fund(bucket, amount);
+    const goal = uuidv7();
+    await store.createGoal({
+      id: goal,
+      bucketId: bucket,
+      goalAmount: amount,
+      goalObjective: null,
+    });
+    return { bucket, goal };
+  };
+  const spend = async (goal: string, amount: string, description?: string) => {
+    const id = uuidv7();
+    await store.completeGoal(goal, {
+      completedOn: day(-35),
+      expense: { id, amount, category: 'HOUSE', description },
+    });
+    return id;
+  };
+  const photo = async (goal: string) => {
+    const id = uuidv7();
+    await files.put(id, jpeg(id));
+    await store.createGoalPhoto(goal, { id });
+    return id;
+  };
+
+  const camera = await goalIn('Camera', '800');
+  const cameraSpent = await spend(camera.goal, '750');
+  const cameraPhotos = [await photo(camera.goal), await photo(camera.goal)];
+  await store.createTransaction({
+    ...none,
+    fromBucketId: camera.bucket,
+    transactionAmount: '50',
+    category: 'OTHER',
+    occurredAt: day(-34),
+  });
+  await store.updateBucket(camera.bucket, { name: 'New camera' });
+  await store.updateBucket(camera.bucket, { accountId: to });
+  await store.archiveBucket(camera.bucket);
+
+  const concert = await goalIn('Concert', '60');
+  await store.createTransaction({
+    ...none,
+    fromBucketId: concert.bucket,
+    transactionAmount: '60',
+    category: 'OTHER',
+    occurredAt: day(-33),
+    description: 'Tickets',
+  });
+  await store.completeGoal(concert.goal, { completedOn: day(-33) });
+  await store.archiveBucket(concert.bucket);
+
+  const bike = await goalIn('Bike', '300');
+  const bikeSpent = await spend(bike.goal, '280.50', 'Second-hand bike');
+  await store.reverseTransaction(bikeSpent, { occurredAt: day(-30) });
+
+  const phone = await goalIn('Phone', '400');
+  const phoneReturned = await spend(phone.goal, '400');
+  await store.reopenGoal(phone.goal, { on: day(-32) });
+  const phoneSpent = await spend(phone.goal, '390');
+
+  const lamp = await goalIn('Lamp', '40');
+  const lampSpent = await spend(lamp.goal, '40');
+  const lampPhoto = await photo(lamp.goal);
+  await store.deleteGoal(lamp.goal);
+
+  const sofa = await goalIn('Sofa', '500');
+  await spend(sofa.goal, '450');
+  const sofaPhoto = await photo(sofa.goal);
+  await store.reopenGoal(sofa.goal, { on: day(-31) });
+
+  return {
+    camera: { ...camera, spent: cameraSpent, photos: cameraPhotos },
+    concert,
+    bike: { ...bike, spent: bikeSpent },
+    phone: { ...phone, spent: phoneSpent, returned: phoneReturned },
+    lamp: { ...lamp, spent: lampSpent, photo: lampPhoto },
+    sofa: { ...sofa, photo: sofaPhoto },
+  };
+}
+
+export async function buildHistory(
+  store: LocalStore,
+  db: Db,
+  files: PhotoFiles,
+  today: string,
+) {
   const day = daysFrom(today);
   const weekday = (date: string) =>
     ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
@@ -196,10 +315,12 @@ export async function buildHistory(store: LocalStore, db: Db, today: string) {
   await store.confirmOccurrence(gym);
   await store.deleteRecurring(gym);
 
+  const spent = await spendGoals(store, files, today, main, broker);
+
   await store.updateAccount(main, { name: 'Main account' });
   await store.updateBucket(car, { name: 'Car fund' });
   await store.updateGoal(goal, { goalAmount: '2500' });
-  return { main, broker, car, trip, moving, rent, savings, gym };
+  return { main, broker, car, trip, moving, rent, savings, gym, spent };
 }
 
 // A year of history, as in test/local/snapshot-perf.test.ts.

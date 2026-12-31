@@ -1,6 +1,7 @@
 import { t } from '@/lib/i18n';
 import type { Db } from '@/lib/local/db';
 import type { WriteCall } from '@/lib/local/explicit';
+import type { PhotoFiles } from '@/lib/local/photo-files';
 import type { Leg } from '@/lib/local/rules/model';
 import {
   occurrenceOnOrAfter,
@@ -45,6 +46,12 @@ import type {
  * the end gets today's values, its nextOn, and AUTO if it is AUTO: the
  * server's job never records an occurrence twice. Archiving and deleting
  * come last. Deleted goals are left out: nothing refers to them.
+ *
+ * The expense a goal was completed with replays as that completion, at the
+ * expense's place in the history. A completion without one moves no money,
+ * so it waits for the end, before its bucket is archived, and photos follow
+ * it. Their bytes are in files, copied to the server's files before the
+ * changes that name them are queued.
  */
 
 type Stamped = { id: string; createdAt: string };
@@ -64,8 +71,12 @@ export type Data = {
     bucketId: string;
     amount: Cents;
     objective: string | null;
+    completedOn: string | null;
+    // The expense its completion recorded.
+    spentTransactionId: string | null;
     deleted: boolean;
   })[];
+  photos: (Stamped & { goalId: string })[];
   recurrings: (Stamped &
     Schedule & {
       name: string;
@@ -144,8 +155,14 @@ export async function readData(db: Db): Promise<Data> {
     Omit<Data['goals'][number], 'deleted'> & { deleted: number }
   >(
     `SELECT ${STAMPS}, bucket_id AS bucketId, goal_amount AS amount,
-       goal_objective AS objective, deleted_at IS NOT NULL AS deleted
+       goal_objective AS objective, completed_on AS completedOn,
+       spent_transaction_id AS spentTransactionId,
+       deleted_at IS NOT NULL AS deleted
      FROM goals ${ORDER}`,
+  );
+  const photos = await db.query<Data['photos'][number]>(
+    `SELECT ${STAMPS}, goal_id AS goalId FROM goal_photos
+     WHERE deleted_at IS NULL ${ORDER}`,
   );
   const recurrings = await db.query<
     Omit<Data['recurrings'][number], 'from' | 'to' | 'deleted'> &
@@ -188,6 +205,7 @@ export async function readData(db: Db): Promise<Data> {
     accounts,
     buckets: buckets.map((row) => ({ ...row, archived: row.archived === 1 })),
     goals: goals.map(flag),
+    photos,
     recurrings: recurrings.map((row) => flag(legs(row))),
     skips: skips.map(flag),
     transactions: transactions.map(legs),
@@ -202,6 +220,11 @@ export type Preview = {
   accounts: number;
   buckets: number;
   goals: number;
+  // Of those goals, the ones marked as spent.
+  completed: number;
+  photos: number;
+  // Photos whose bytes this device no longer has, which are not sent.
+  photosMissing: number;
   recurrings: number;
   movements: number;
   valuations: number;
@@ -289,8 +312,13 @@ const byCreation = (a: Stamped, b: Stamped) =>
 // The changes that rebuild `data` on an empty server, in order. Refuses with
 // "unbalanced" when a balance is not what the device's own history adds up
 // to: replayed, it could not end where the device is. `today` dates the
-// edit that sets a recurring's nextOn when that is still ahead.
-export function planMove(data: Data, today: string): Plan {
+// edit that sets a recurring's nextOn when that is still ahead. The photos
+// in `lost` have no bytes to send and are left out.
+export function planMove(
+  data: Data,
+  today: string,
+  lost: ReadonlySet<string> = new Set(),
+): Plan {
   const head: Step[] = [];
   const stream: Step[] = [];
   const tail: Step[] = [];
@@ -300,6 +328,17 @@ export function planMove(data: Data, today: string): Plan {
   const step = (call: WriteCall, ...args: unknown[]): Step => ({ call, args });
 
   const byId = new Map(data.transactions.map((row) => [row.id, row]));
+  const goals = data.goals.filter((row) => !row.deleted);
+  const goalIds = new Set(goals.map((row) => row.id));
+  const photos = data.photos.filter((row) => goalIds.has(row.goalId));
+  // The live goal each linked expense completed.
+  const completedBy = new Map(
+    goals.flatMap((row) =>
+      row.spentTransactionId === null
+        ? []
+        : [[row.spentTransactionId, row] as const],
+    ),
+  );
   const withHistory = new Set(
     data.transactions.map((row) => row.recurringId).filter(Boolean),
   );
@@ -379,16 +418,15 @@ export function planMove(data: Data, today: string): Plan {
     );
   }
 
-  for (const goal of data.goals)
-    if (!goal.deleted)
-      head.push(
-        step('createGoal', {
-          id: goal.id,
-          bucketId: goal.bucketId,
-          goalAmount: euros(goal.amount),
-          goalObjective: goal.objective,
-        }),
-      );
+  for (const goal of goals)
+    head.push(
+      step('createGoal', {
+        id: goal.id,
+        bucketId: goal.bucketId,
+        goalAmount: euros(goal.amount),
+        goalObjective: goal.objective,
+      }),
+    );
 
   // A side as the replay holds it: a bucket in the account it is in now.
   const resolved = (leg: Leg | null): Leg | null =>
@@ -530,6 +568,7 @@ export function planMove(data: Data, today: string): Plan {
       followBucket(row.from);
       followBucket(row.to);
       const original = row.reversalOf ? byId.get(row.reversalOf) : undefined;
+      const goal = completedBy.get(row.id);
       if (original) {
         const target: string | Occurrence =
           original.recurringId && original.occurrenceOn
@@ -560,6 +599,20 @@ export function planMove(data: Data, today: string): Plan {
           }),
         );
         handled(recurring, row.occurrenceOn);
+      } else if (goal) {
+        // The description always goes: left out, it would be the bucket's
+        // name as it is now, not as it was.
+        stream.push(
+          step('completeGoal', goal.id, {
+            completedOn: goal.completedOn,
+            expense: {
+              id: row.id,
+              amount: euros(row.amount),
+              category: row.category,
+              description: row.description,
+            },
+          }),
+        );
       } else {
         stream.push(
           step('createTransaction', {
@@ -638,6 +691,14 @@ export function planMove(data: Data, today: string): Plan {
     if (row.mode === 'AUTO')
       last.push(step('updateRecurring', row.id, { mode: 'AUTO' }));
   }
+  for (const goal of goals)
+    if (goal.completedOn !== null && goal.spentTransactionId === null)
+      tail.push(
+        step('completeGoal', goal.id, { completedOn: goal.completedOn }),
+      );
+  for (const photo of photos)
+    if (!lost.has(photo.id))
+      tail.push(step('createGoalPhoto', photo.goalId, { id: photo.id }));
   for (const bucket of data.buckets)
     if (bucket.archived) tail.push(step('archiveBucket', bucket.id));
 
@@ -654,7 +715,10 @@ export function planMove(data: Data, today: string): Plan {
     preview: {
       accounts: data.accounts.length,
       buckets: data.buckets.length,
-      goals: data.goals.filter((row) => !row.deleted).length,
+      goals: goals.length,
+      completed: goals.filter((row) => row.completedOn !== null).length,
+      photos: photos.filter((row) => !lost.has(row.id)).length,
+      photosMissing: photos.filter((row) => lost.has(row.id)).length,
       recurrings: data.recurrings.filter((row) => !row.deleted).length,
       movements: data.transactions.length,
       valuations: data.valuations.length,
@@ -669,12 +733,17 @@ export function planMove(data: Data, today: string): Plan {
  * device's throughout, except for what a confirm or a reversal recorded,
  * which only the server names: those are known by their occurrence or by
  * what they reversed. A deleted recurring is gone from the movements it
- * recorded, as on the server.
+ * recorded, as on the server. The photos in `lost` are left out of both.
  */
-function canonical(data: Data): Record<string, string[]> {
+function canonical(
+  data: Data,
+  lost: ReadonlySet<string>,
+): Record<string, string[]> {
   const live = new Set(
     data.recurrings.filter((row) => !row.deleted).map((row) => row.id),
   );
+  const goals = data.goals.filter((row) => !row.deleted);
+  const goalIds = new Set(goals.map((row) => row.id));
   const byId = new Map(data.transactions.map((row) => [row.id, row]));
   const keyOf = (row: Data['transactions'][number]): string => {
     const original = row.reversalOf ? byId.get(row.reversalOf) : undefined;
@@ -705,14 +774,10 @@ function canonical(data: Data): Record<string, string[]> {
         archived,
       }),
     ),
-    goals: all(
-      data.goals.filter((row) => !row.deleted),
-      ({ id, bucketId, amount, objective }) => ({
-        id,
-        bucketId,
-        amount,
-        objective,
-      }),
+    goals: all(goals, ({ createdAt: _, deleted: __, ...row }) => row),
+    photos: all(
+      data.photos.filter((row) => goalIds.has(row.goalId) && !lost.has(row.id)),
+      ({ id, goalId }) => ({ id, goalId }),
     ),
     recurrings: all(
       data.recurrings.filter((row) => !row.deleted),
@@ -752,9 +817,13 @@ function canonical(data: Data): Record<string, string[]> {
 }
 
 // What `actual` lacks of `expected` and holds beyond it, one line each.
-export function differences(expected: Data, actual: Data): string[] {
-  const want = canonical(expected);
-  const have = canonical(actual);
+export function differences(
+  expected: Data,
+  actual: Data,
+  lost: ReadonlySet<string> = new Set(),
+): string[] {
+  const want = canonical(expected, lost);
+  const have = canonical(actual, lost);
   const found: string[] = [];
   for (const table of Object.keys(want)) {
     const left = [...have[table]];
@@ -795,6 +864,44 @@ function toChange(step: Step): Change {
     },
   };
 }
+
+// Where photo bytes are kept: this device's files and the server copy's.
+export type MoveFiles = { device: PhotoFiles; server: PhotoFiles };
+
+// The photo a step creates, if it creates one.
+const photoOf = ({ call, args }: Step) =>
+  call === 'createGoalPhoto' ? (args[1] as { id: string }).id : undefined;
+
+// The photos of the device and of the plan, which may name one deleted since,
+// whose bytes are in neither place. One is read at a time, so only one is in
+// memory. With `copy`, those the server's files lack are put there from the
+// device's. A move that stops before their changes are queued can lose the
+// copies, since nothing names them when the files are next opened, so a
+// resumed move copies again.
+async function lostPhotos(
+  data: Data,
+  steps: Step[],
+  files: MoveFiles,
+  copy = false,
+): Promise<Set<string>> {
+  const ids = new Set(data.photos.map((row) => row.id));
+  for (const step of steps) {
+    const id = photoOf(step);
+    if (id !== undefined) ids.add(id);
+  }
+  const lost = new Set<string>();
+  for (const id of ids) {
+    if ((await files.server.get(id)) !== null) continue;
+    const data = await files.device.get(id);
+    if (data === null) lost.add(id);
+    else if (copy) await files.server.put(id, data);
+  }
+  return lost;
+}
+
+// The steps that can be taken: a lost photo's is passed over.
+const takeable = (steps: Step[], lost: ReadonlySet<string>) =>
+  steps.filter((step) => !lost.has(photoOf(step) ?? ''));
 
 // A move's plan and how many of its steps are queued, kept in the server
 // database beside the outbox, so a move that stops can go on where it was.
@@ -839,20 +946,22 @@ export async function prepareMove(
   server: ServerStore,
   userId: string,
   today: string,
+  files: MoveFiles,
 ): Promise<Prepared> {
   await server.pull(userId);
   const data = await readData(device);
   const saved = await server.rehearse([], progress);
   if (!saved && !isEmpty(await server.rehearse([], readData)))
     throw new MoveRefused('notEmpty');
-  const plan = planMove(data, today);
+  const lost = await lostPhotos(data, saved?.steps ?? [], files);
+  const plan = planMove(data, today, lost);
   const steps = saved?.steps ?? plan.steps;
   const done = saved?.done ?? 0;
-  const left = steps.slice(done);
+  const left = takeable(steps.slice(done), lost);
   let found: string[];
   try {
     found = await server.rehearse(left.map(toChange), async (copy) =>
-      differences(data, await readData(copy)),
+      differences(data, await readData(copy), lost),
     );
   } catch (error) {
     if (!(error instanceof ChangeRefused)) throw error;
@@ -892,14 +1001,16 @@ async function sendAll(server: ServerStore, before: number) {
   if (result.waiting > 0) await sendAll(server, before);
 }
 
-// Queues the steps not yet queued, a batch per transaction with the count
-// done, then sends them all. Resolves with what still differs between the
-// server's data, pulled afresh, and the device's: nothing, when it went well,
-// and then the plan is forgotten.
+// Copies the photos' bytes to the server's files, queues the steps not yet
+// queued, a batch per transaction with the count done, then sends them all.
+// Resolves with what still differs between the server's data, pulled afresh,
+// and the device's: nothing, when it went well, and then the plan is
+// forgotten.
 export async function runMove(
   device: Db,
   server: ServerStore,
   prepared: Prepared,
+  files: MoveFiles,
   onProgress: (progress: Progress) => void = () => {},
   batch = BATCH,
 ): Promise<string[]> {
@@ -908,6 +1019,7 @@ export async function runMove(
   let done = prepared.done;
   const before = (await server.outbox()).refused;
   onProgress({ phase: 'copying', done, total });
+  const lost = await lostPhotos(await readData(device), steps, files, true);
   while (done < total) {
     // A step that needs the server's id goes after a sync, at a batch's head.
     let end = Math.min(done + batch, total);
@@ -915,10 +1027,13 @@ export async function runMove(
     if (lazy !== -1) end = done + 1 + lazy;
     if (isLazy(steps[done])) await sendAll(server, before);
     const start = done;
-    await server.writeAll(steps.slice(start, end).map(toChange), async (tx) => {
-      if (start === 0) await keep(tx, PLAN, JSON.stringify(steps));
-      await keep(tx, DONE, String(end));
-    });
+    await server.writeAll(
+      takeable(steps.slice(start, end), lost).map(toChange),
+      async (tx) => {
+        if (start === 0) await keep(tx, PLAN, JSON.stringify(steps));
+        await keep(tx, DONE, String(end));
+      },
+    );
     done = end;
     onProgress({ phase: 'copying', done, total });
   }
@@ -942,7 +1057,7 @@ export async function runMove(
   onProgress({ phase: 'sending', done: total, total });
 
   const found = await server.rehearse([], async (copy) =>
-    differences(await readData(device), await readData(copy)),
+    differences(await readData(device), await readData(copy), lost),
   );
   if (!found.length) await finishMove(server);
   return found;

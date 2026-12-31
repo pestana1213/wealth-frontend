@@ -54,6 +54,31 @@ const run = (store: WealthStore, scenario: Omit<Scenario, 'name'>) =>
   runScenario({ name: 'test', ...scenario }, { store, today: '2026-03-02' });
 
 describe('runScenario', () => {
+  it('makes one new id per @new name and shows it by that name', async () => {
+    const store = fakeStore();
+    await run(store, {
+      steps: [
+        {
+          call: 'createTransaction',
+          args: [{ id: '@new:Gift', description: '@new:Gift' }],
+        },
+        {
+          call: 'transactions',
+          args: [0],
+          returns: { content: [{ description: '@new:Gift' }] },
+        },
+        { call: 'createTransaction', args: [{ id: '@new:Other' }] },
+      ],
+    });
+    const [[gift], [other]] = store.createTransaction.mock.calls as unknown as {
+      id: string;
+      description?: string;
+    }[][];
+    expect(gift.id).toMatch(/^[0-9a-f]{8}-/);
+    expect(gift.description).toBe(gift.id);
+    expect(other.id).not.toBe(gift.id);
+  });
+
   it('counts dates and weekdays from today and fills in the defaults', async () => {
     const store = fakeStore();
     await run(store, {

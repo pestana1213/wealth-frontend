@@ -1,0 +1,243 @@
+{
+  "format": "wealth-backup",
+  "version": 1,
+  "exportedAt": "2026-12-03T10:00:00.000Z",
+  "deviceId": "01a2ccff-2a63-74a9-a578-aa8aae265f67",
+  "data": {
+    "accounts": [
+      {
+        "id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "name": "Bank",
+        "type": "SAVINGS",
+        "current_amount": 130000,
+        "created_at": "2026-12-31T16:46:44.327Z",
+        "updated_at": "2026-12-31T16:46:44.332Z",
+        "deleted_at": null,
+        "version": null
+      },
+      {
+        "id": "01a2ccff-2a67-71c7-bd7d-1ba85678098f",
+        "name": "Broker",
+        "type": "INVESTMENT",
+        "current_amount": 50000,
+        "created_at": "2026-12-31T16:46:44.327Z",
+        "updated_at": "2026-12-31T16:46:44.327Z",
+        "deleted_at": null,
+        "version": null
+      }
+    ],
+    "buckets": [
+      {
+        "id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "name": "House",
+        "current_amount": 20000,
+        "archived": 0,
+        "created_at": "2026-12-31T16:46:44.328Z",
+        "updated_at": "2026-12-31T16:46:44.333Z",
+        "deleted_at": null,
+        "version": null
+      },
+      {
+        "id": "01a2ccff-2a69-7251-ab72-b664bcfad894",
+        "account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "name": "Old",
+        "current_amount": 0,
+        "archived": 1,
+        "created_at": "2026-12-31T16:46:44.329Z",
+        "updated_at": "2026-12-31T16:46:44.329Z",
+        "deleted_at": null,
+        "version": null
+      }
+    ],
+    "goals": [
+      {
+        "id": "01a2ccff-2a6a-7731-8f81-525b8c9eab2c",
+        "bucket_id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "goal_amount": 500000,
+        "goal_objective": "2027-06-01",
+        "created_at": "2026-12-31T16:46:44.331Z",
+        "updated_at": "2026-12-31T16:46:44.331Z",
+        "deleted_at": null,
+        "version": null
+      },
+      {
+        "id": "01a2ccff-2a6b-735f-9c83-c050a1d69776",
+        "bucket_id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "goal_amount": 10000,
+        "goal_objective": null,
+        "created_at": "2026-12-31T16:46:44.331Z",
+        "updated_at": "2026-12-31T16:46:44.331Z",
+        "deleted_at": "2026-12-31T16:46:44.331Z",
+        "version": null
+      }
+    ],
+    "recurring": [
+      {
+        "id": "01a2ccff-2a6e-70b6-bbc0-d865518ec45a",
+        "name": "Rent",
+        "provider_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "destination_account_id": null,
+        "source_bucket_id": null,
+        "destination_bucket_id": null,
+        "transaction_amount": 40000,
+        "category": "HOUSE",
+        "frequency": "MONTHLY",
+        "day": 1,
+        "starts_on": "2026-10-01",
+        "ends_on": null,
+        "mode": "CONFIRM",
+        "next_on": "2026-11-01",
+        "created_at": "2026-12-31T16:46:44.335Z",
+        "updated_at": "2026-12-31T16:46:44.336Z",
+        "deleted_at": null,
+        "version": null,
+        "pending_reason": null
+      },
+      {
+        "id": "01a2ccff-2a70-742c-b689-fd53ab1ec561",
+        "name": "Gone",
+        "provider_account_id": null,
+        "destination_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "source_bucket_id": null,
+        "destination_bucket_id": null,
+        "transaction_amount": 100,
+        "category": "OTHER",
+        "frequency": "WEEKLY",
+        "day": 1,
+        "starts_on": "2026-12-01",
+        "ends_on": null,
+        "mode": "AUTO",
+        "next_on": "2026-12-07",
+        "created_at": "2026-12-31T16:46:44.336Z",
+        "updated_at": "2026-12-31T16:46:44.336Z",
+        "deleted_at": "2026-12-31T16:46:44.336Z",
+        "version": null,
+        "pending_reason": null
+      }
+    ],
+    "recurring_skips": [
+      {
+        "id": "01a2ccff-2a70-742b-aad2-9388a6e02b2b",
+        "recurring_id": "01a2ccff-2a6e-70b6-bbc0-d865518ec45a",
+        "occurrence_on": "2026-10-01",
+        "created_at": "2026-12-31T16:46:44.336Z",
+        "updated_at": "2026-12-31T16:46:44.336Z",
+        "deleted_at": null
+      }
+    ],
+    "transactions": [
+      {
+        "id": "01a2ccff-2a6b-7360-82dd-696eab54cbad",
+        "provider_account_id": null,
+        "destination_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "source_bucket_id": null,
+        "destination_bucket_id": null,
+        "transaction_amount": 30000,
+        "type": "INCOME",
+        "category": "OTHER",
+        "occurred_at": "2026-01-15",
+        "description": "Salary",
+        "reversal_of": null,
+        "recurring_id": null,
+        "occurrence_on": null,
+        "created_at": "2026-12-31T16:46:44.332Z",
+        "updated_at": "2026-12-31T16:46:44.332Z",
+        "deleted_at": null,
+        "device_id": "01a2ccff-2a63-74a9-a578-aa8aae265f67"
+      },
+      {
+        "id": "01a2ccff-2a6d-75b8-acb6-840b495a4ded",
+        "provider_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "destination_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "source_bucket_id": null,
+        "destination_bucket_id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "transaction_amount": 5000,
+        "type": "TRANSFER",
+        "category": "HOUSE",
+        "occurred_at": "2026-11-20",
+        "description": null,
+        "reversal_of": null,
+        "recurring_id": null,
+        "occurrence_on": null,
+        "created_at": "2026-12-31T16:46:44.333Z",
+        "updated_at": "2026-12-31T16:46:44.333Z",
+        "deleted_at": null,
+        "device_id": "01a2ccff-2a63-74a9-a578-aa8aae265f67"
+      },
+      {
+        "id": "01a2ccff-2a6d-75b9-a9d8-52b0b57baf1d",
+        "provider_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "destination_account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "source_bucket_id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "destination_bucket_id": null,
+        "transaction_amount": 5000,
+        "type": "TRANSFER",
+        "category": "HOUSE",
+        "occurred_at": "2026-12-03",
+        "description": "Reversal of 01a2ccff-2a6d-75b8-acb6-840b495a4ded",
+        "reversal_of": "01a2ccff-2a6d-75b8-acb6-840b495a4ded",
+        "recurring_id": null,
+        "occurrence_on": null,
+        "created_at": "2026-12-31T16:46:44.333Z",
+        "updated_at": "2026-12-31T16:46:44.333Z",
+        "deleted_at": null,
+        "device_id": "01a2ccff-2a63-74a9-a578-aa8aae265f67"
+      }
+    ],
+    "account_valuations": [
+      {
+        "id": "01a2ccff-2a6d-75ba-a74d-729e92554347",
+        "account_id": "01a2ccff-2a67-71c7-bd7d-1ba85678098f",
+        "value": 65000,
+        "invested_money": 50000,
+        "valued_at": "2026-11-30",
+        "created_at": "2026-12-31T16:46:44.334Z",
+        "updated_at": "2026-12-31T16:46:44.334Z",
+        "deleted_at": null
+      }
+    ],
+    "balance_adjustments": [
+      {
+        "id": "01a2ccff-2a67-71c6-9487-9d8c61315e66",
+        "account_id": "01a2ccff-2a67-71c5-89a1-14cd61eb57a7",
+        "bucket_id": null,
+        "amount": 100000,
+        "previous_amount": 0,
+        "created_at": "2026-12-31T16:46:44.327Z",
+        "updated_at": "2026-12-31T16:46:44.327Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2ccff-2a67-71c8-a5b1-1de097b184f4",
+        "account_id": "01a2ccff-2a67-71c7-bd7d-1ba85678098f",
+        "bucket_id": null,
+        "amount": 50000,
+        "previous_amount": 0,
+        "created_at": "2026-12-31T16:46:44.327Z",
+        "updated_at": "2026-12-31T16:46:44.327Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2ccff-2a68-7183-a0e5-30acd5e3c3dd",
+        "account_id": null,
+        "bucket_id": "01a2ccff-2a68-7182-a319-53c75c5fd6ec",
+        "amount": 20000,
+        "previous_amount": 0,
+        "created_at": "2026-12-31T16:46:44.328Z",
+        "updated_at": "2026-12-31T16:46:44.328Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2ccff-2a69-7252-89a4-2fe5afc7d2a0",
+        "account_id": null,
+        "bucket_id": "01a2ccff-2a69-7251-ab72-b664bcfad894",
+        "amount": 0,
+        "previous_amount": 0,
+        "created_at": "2026-12-31T16:46:44.329Z",
+        "updated_at": "2026-12-31T16:46:44.329Z",
+        "deleted_at": null
+      }
+    ]
+  }
+}

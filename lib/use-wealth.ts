@@ -18,6 +18,7 @@ import {
 } from '@/lib/store';
 import { day } from '@/lib/format';
 import { goalLine } from '@/lib/goals';
+import { currentPhotos } from '@/lib/photos';
 import { locale, t } from '@/lib/i18n';
 import type { Stuck } from '@/lib/local/rules/recurring';
 import { claimWriter, type WriterLock } from '@/lib/local/writer-lock';
@@ -36,6 +37,8 @@ import {
   type AccountUpdate,
   type Bucket,
   type BucketUpdate,
+  type CompletedGoal,
+  type Completion,
   type ConfirmBody,
   type Dashboard,
   type DueOccurrence,
@@ -123,9 +126,14 @@ function explainStuck(stuck: Stuck[]) {
  * After a change, what is on screen is fetched again and the rest is marked
  * out of date, to be fetched when it is next needed.
  */
-export type Resource = 'history' | 'recurring' | 'valuations';
+export type Resource = 'history' | 'recurring' | 'valuations' | 'completed';
 
-const RESOURCES: Resource[] = ['history', 'recurring', 'valuations'];
+const RESOURCES: Resource[] = [
+  'history',
+  'recurring',
+  'valuations',
+  'completed',
+];
 
 // Server mode's connection state: how the server was last found, or that a
 // round is under way; how many changes wait in the outbox and how many the
@@ -190,6 +198,9 @@ export function useWealth() {
   const [recurring, setRecurring] = useState<Recurring[]>([]);
   const [due, setDue] = useState<DueOccurrence[]>([]);
   const [recurringError, setRecurringError] = useState('');
+  // Goals already spent; the dashboard has only the open ones.
+  const [completed, setCompleted] = useState<CompletedGoal[]>([]);
+  const [completedError, setCompletedError] = useState('');
   const [valuations, setValuations] = useState<Record<string, Valuation[]>>({});
   const [valuationsLoading, setValuationsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -204,6 +215,7 @@ export function useWealth() {
     history: false,
     recurring: false,
     valuations: false,
+    completed: false,
   });
   // The dashboard the loaders read; a ref so a loader started from an effect
   // sees the latest one.
@@ -295,9 +307,20 @@ export function useWealth() {
       return false;
     }
   }
+  async function loadCompleted() {
+    try {
+      setCompleted((await currentStore().completedGoals()) ?? []);
+      setCompletedError('');
+      return true;
+    } catch (e) {
+      setCompletedError((e as Error).message);
+      return false;
+    }
+  }
   const loaders = {
     history: loadHistory,
     recurring: loadRecurring,
+    completed: loadCompleted,
     valuations: () => loadValuations(dashboardRef.current.accounts),
   };
   const loadersRef = useRef(loaders);
@@ -439,7 +462,12 @@ export function useWealth() {
     setMe(null);
     takeDashboard(emptyDashboard);
     fresh.current = new Set();
-    setLoaded({ history: false, recurring: false, valuations: false });
+    setLoaded({
+      history: false,
+      recurring: false,
+      valuations: false,
+      completed: false,
+    });
     historyGeneration.current += 1;
     nextPage.current = null;
     setTransactions([]);
@@ -449,6 +477,8 @@ export function useWealth() {
     setRecurring([]);
     setDue([]);
     setRecurringError('');
+    setCompleted([]);
+    setCompletedError('');
     setValuations({});
   }
 
@@ -789,6 +819,8 @@ export function useWealth() {
     recurring,
     due,
     recurringError,
+    completed,
+    completedError,
     loaded,
     want,
     buckets: summary.buckets,
@@ -1014,6 +1046,37 @@ export function useWealth() {
     },
     deleteGoal: (id: string) =>
       run(() => currentStore().deleteGoal(id), t().notices.goalRemoved),
+    // The money leaves the bucket and the goal is spent, in one change.
+    completeGoal: (id: string, body: Completion) =>
+      run(
+        () => withRetry(() => currentStore().completeGoal(id, body)),
+        t().notices.goalCompleted,
+      ),
+    reopenGoal: (id: string) =>
+      run(
+        () => withRetry(() => currentStore().reopenGoal(id)),
+        t().notices.goalReopened,
+      ),
+    // One change each: when one fails, those before it stay and are shown.
+    addPhotos: (goalId: string, files: Blob[]) => {
+      let added = 0;
+      return run(async () => {
+        try {
+          for (const file of files) {
+            await currentPhotos().add(goalId, file);
+            added += 1;
+          }
+        } catch (e) {
+          if (added) await changed().catch(() => undefined);
+          throw e;
+        }
+      }, t().notices.photosAdded(files.length));
+    },
+    removePhoto: (goalId: string, photoId: string) =>
+      run(
+        () => currentStore().deleteGoalPhoto(goalId, photoId),
+        t().notices.photoRemoved,
+      ),
   };
 }
 export type Wealth = ReturnType<typeof useWealth>;

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { memoryPhotoFiles } from '@/lib/local/photo-files';
 import { createHttpStore } from '@/lib/store/http';
 
 function setup(answer?: unknown) {
@@ -90,6 +91,55 @@ describe('HttpStore', () => {
     );
     await store.deleteGoal('g');
     expect(send).toHaveBeenLastCalledWith('/goals/g', undefined, 'DELETE');
+  });
+  it('spent goals', async () => {
+    const { send, store } = setup([]);
+    expect(await store.completedGoals()).toEqual([]);
+    expect(send).toHaveBeenLastCalledWith('/goals/completed', undefined, 'GET');
+    const body = {
+      completedOn: '2026-12-05',
+      expense: { id: 'e', amount: '5.00', category: 'OTHER' as const },
+    };
+    await store.completeGoal('g/1', body);
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g%2F1/completion',
+      body,
+      'POST',
+    );
+    await store.reopenGoal('g/1');
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g%2F1/completion',
+      undefined,
+      'DELETE',
+    );
+    await store.reopenGoal('g', { on: '2026-12-05&x' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g/completion?on=2026-12-05%26x',
+      undefined,
+      'DELETE',
+    );
+  });
+  it('photos, with the bytes read as they are sent', async () => {
+    const send = vi.fn(async () => undefined);
+    const files = memoryPhotoFiles();
+    const store = createHttpStore(send as never, files);
+    await expect(store.createGoalPhoto('g', { id: 'p' })).rejects.toMatchObject(
+      { status: 404 },
+    );
+    expect(send).not.toHaveBeenCalled();
+    await files.put('p', '/9j/');
+    await store.createGoalPhoto('g/1', { id: 'p' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g%2F1/photos',
+      { id: 'p', data: '/9j/' },
+      'POST',
+    );
+    await store.deleteGoalPhoto('g/1', 'p/2');
+    expect(send).toHaveBeenLastCalledWith(
+      '/goals/g%2F1/photos/p%2F2',
+      undefined,
+      'DELETE',
+    );
   });
   it('recurring', async () => {
     const { send, store } = setup([]);

@@ -142,6 +142,8 @@ export function Sheet({
       className="sheet"
       aria-labelledby={titleId}
       onCancel={(event) => {
+        // A file picker closed without a choice sends its own cancel up here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         close();
       }}

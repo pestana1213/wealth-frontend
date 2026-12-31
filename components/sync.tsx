@@ -111,12 +111,14 @@ const namesOf = (w: Wealth): Names => ({
   accounts: w.data.accounts,
   buckets: w.buckets,
   goals: w.goals,
+  completed: w.completed,
   recurring: w.recurring,
 });
 
 export function SyncSheet({ w, open }: { w: Wealth; open: Open }) {
-  // The names of recurrings, and whether an occurrence is still due to redo.
-  useNeed(w, 'recurring');
+  // The names of recurrings and spent goals, and whether an occurrence is
+  // still due to redo.
+  useNeed(w, 'recurring', 'completed');
   const { state, waiting, lastSyncedAt } = w.sync;
   const groups = grouped(w.couldntSync);
   return (

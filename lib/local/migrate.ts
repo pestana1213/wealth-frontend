@@ -1,9 +1,9 @@
 import type { Db } from '@/lib/local/db';
 import {
-  FORMAT_VERSION,
   SCHEMA_V1,
   SCHEMA_V2,
   SCHEMA_V4,
+  SCHEMA_V5,
   uuidv7,
 } from '@/lib/local/schema';
 
@@ -16,8 +16,8 @@ export const MIGRATIONS: readonly Migration[] = [
     up: async (tx) => {
       for (const statement of SCHEMA_V1) await tx.run(statement);
       await tx.run(
-        "INSERT INTO meta (key, value) VALUES ('device_id', ?), ('format_version', ?)",
-        [uuidv7(), String(FORMAT_VERSION)],
+        "INSERT INTO meta (key, value) VALUES ('device_id', ?), ('format_version', '1')",
+        [uuidv7()],
       );
     },
   },
@@ -40,6 +40,12 @@ export const MIGRATIONS: readonly Migration[] = [
     version: 4,
     up: async (tx) => {
       for (const statement of SCHEMA_V4) await tx.run(statement);
+    },
+  },
+  {
+    version: 5,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V5) await tx.run(statement);
     },
   },
 ];

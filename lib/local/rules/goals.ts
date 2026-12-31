@@ -41,7 +41,13 @@ export function createGoal(
   const bucket = places.buckets.get(fields.bucketId);
   if (!bucket) return new Refusal(404, 'bucketNotFound');
   if (bucket.archived) return new Refusal(409, 'bucketArchived');
-  return { id, ...fields, version };
+  return {
+    id,
+    ...fields,
+    completedOn: null,
+    spentTransactionId: null,
+    version,
+  };
 }
 
 // PATCH /goals/{id}, a JSON Merge Patch: an omitted field stays, and

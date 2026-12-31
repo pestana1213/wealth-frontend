@@ -1,0 +1,758 @@
+{
+  "name": "goals: marked as spent once, with or without an expense, and reopened with the money back",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Main",
+          "currentAmount": "1000.00"
+        }
+      ]
+    },
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Other"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Car",
+          "currentAmount": "500.00"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Phone",
+          "currentAmount": "80.00"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Old",
+          "currentAmount": "0.00"
+        }
+      ]
+    },
+    {
+      "call": "createBucket",
+      "args": [
+        {
+          "accountId": "@account:Main",
+          "name": "Trip",
+          "currentAmount": "30.00"
+        }
+      ]
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Car",
+          "goalAmount": "450.00"
+        }
+      ],
+      "as": "Car"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Car",
+          "goalAmount": "100.00",
+          "goalObjective": "2030-01-01"
+        }
+      ],
+      "as": "Tyres"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Phone",
+          "goalAmount": "80.00"
+        }
+      ],
+      "as": "Phone"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Old",
+          "goalAmount": "50.00"
+        }
+      ],
+      "as": "Old"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Old",
+          "goalAmount": "60.00"
+        }
+      ],
+      "as": "Old open"
+    },
+    {
+      "call": "createGoal",
+      "args": [
+        {
+          "bucketId": "@bucket:Trip",
+          "goalAmount": "30.00"
+        }
+      ],
+      "as": "Trip"
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today",
+          "expense": {
+            "amount": "500.01",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today",
+          "expense": {
+            "amount": "0.00",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today",
+          "expense": {
+            "amount": "1.001",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today+1",
+          "expense": {
+            "amount": "450.00",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today+1"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "0190a1b2-0000-7000-8000-000000000000",
+        {
+          "completedOn": "@today"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "completedGoals",
+      "returns": []
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "450.00",
+            "category": "CAR",
+            "description": "The car"
+          }
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "450.00",
+            "category": "CAR",
+            "description": "The car"
+          }
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "1.00",
+            "category": "OTHER"
+          }
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "amount": "450.00",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-1",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "450.00",
+            "category": "CAR",
+            "description": "The car"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "id": "@new:Another",
+            "amount": "450.00",
+            "category": "CAR",
+            "description": "The car"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today-2"
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Tyres",
+        {
+          "completedOn": "@today-2",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "10.00",
+            "category": "CAR",
+            "description": "The car"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromBucketId": "@bucket:Phone",
+          "transactionAmount": "80.00",
+          "occurredAt": "@today-1"
+        }
+      ],
+      "as": "Bought phone"
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Phone",
+        {
+          "completedOn": "@today-1"
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Phone",
+        {
+          "completedOn": "@today-1"
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Phone",
+        {
+          "completedOn": "@today-1",
+          "expense": {
+            "id": "@new:Another",
+            "amount": "1.00",
+            "category": "OTHER"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "updateGoal",
+      "args": [
+        "@goal:Phone",
+        {
+          "goalAmount": "70.00"
+        }
+      ]
+    },
+    {
+      "call": "completedGoals",
+      "returns": [
+        {
+          "id": "@goal:Phone",
+          "goalAmount": 70
+        },
+        {
+          "id": "@goal:Car"
+        }
+      ]
+    },
+    {
+      "call": "updateGoal",
+      "args": [
+        "@goal:Phone",
+        {
+          "goalAmount": "80.00"
+        }
+      ]
+    },
+    {
+      "call": "completedGoals",
+      "returns": [
+        {
+          "id": "@goal:Phone",
+          "bucketId": "@bucket:Phone",
+          "bucketName": "Phone",
+          "bucketArchived": false,
+          "goalAmount": 80,
+          "goalObjective": null,
+          "completedOn": "@today-1",
+          "spentAmount": null,
+          "photos": []
+        },
+        {
+          "id": "@goal:Car",
+          "bucketId": "@bucket:Car",
+          "bucketName": "Car",
+          "bucketArchived": false,
+          "goalAmount": 450,
+          "goalObjective": null,
+          "completedOn": "@today-2",
+          "spentAmount": 450,
+          "photos": []
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Bought phone"
+          },
+          {
+            "transactionId": "@new:Buy car",
+            "source": {
+              "id": "@bucket:Car",
+              "name": "Car",
+              "type": "BUCKET"
+            },
+            "destination": null,
+            "transactionAmount": 450,
+            "type": "EXPENSE",
+            "category": "CAR",
+            "occurredAt": "@today-2",
+            "description": "The car",
+            "reversalOf": null
+          }
+        ],
+        "totalElements": 2
+      }
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["0190a1b2-0000-7000-8000-000000000000"],
+      "status": 404
+    },
+    {
+      "call": "reopenGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "on": "@today+1"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "reopenGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "on": "@today-1"
+        }
+      ],
+      "as": "Undo car"
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["@goal:Car"]
+    },
+    {
+      "call": "completedGoals",
+      "returns": [
+        {
+          "id": "@goal:Phone",
+          "bucketId": "@bucket:Phone",
+          "bucketName": "Phone",
+          "bucketArchived": false,
+          "goalAmount": 80,
+          "goalObjective": null,
+          "completedOn": "@today-1",
+          "spentAmount": null,
+          "photos": []
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": [
+          {
+            "transactionId": "@transaction:Undo car",
+            "source": null,
+            "destination": {
+              "id": "@bucket:Car",
+              "name": "Car",
+              "type": "BUCKET"
+            },
+            "transactionAmount": 450,
+            "type": "INCOME",
+            "occurredAt": "@today-1",
+            "reversalOf": "@new:Buy car"
+          },
+          {
+            "transactionId": "@transaction:Bought phone"
+          },
+          {
+            "transactionId": "@new:Buy car"
+          }
+        ],
+        "totalElements": 3
+      }
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today",
+          "expense": {
+            "id": "@new:Buy car",
+            "amount": "450.00",
+            "category": "CAR"
+          }
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Car",
+        {
+          "completedOn": "@today",
+          "expense": {
+            "amount": "450.00",
+            "category": "CAR"
+          }
+        }
+      ],
+      "as": "Buy again"
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@transaction:Buy again"],
+      "as": "Undo again"
+    },
+    {
+      "call": "completedGoals",
+      "returns": [
+        {
+          "id": "@goal:Car",
+          "bucketId": "@bucket:Car",
+          "bucketName": "Car",
+          "bucketArchived": false,
+          "goalAmount": 450,
+          "goalObjective": null,
+          "completedOn": "@today",
+          "spentAmount": null,
+          "photos": []
+        },
+        {
+          "id": "@goal:Phone",
+          "bucketId": "@bucket:Phone",
+          "bucketName": "Phone",
+          "bucketArchived": false,
+          "goalAmount": 80,
+          "goalObjective": null,
+          "completedOn": "@today-1",
+          "spentAmount": null,
+          "photos": []
+        }
+      ]
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["@goal:Car"]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "content": {
+          "0": {
+            "transactionId": "@transaction:Undo again"
+          },
+          "1": {
+            "transactionId": "@transaction:Buy again",
+            "description": "Car"
+          }
+        },
+        "totalElements": 5
+      }
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Old",
+        {
+          "completedOn": "@today-3"
+        }
+      ]
+    },
+    {
+      "call": "archiveBucket",
+      "args": ["@bucket:Old"]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Old",
+        {
+          "completedOn": "@today-3"
+        }
+      ]
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Old open",
+        {
+          "completedOn": "@today"
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["@goal:Old open"]
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["@goal:Old"],
+      "status": 409
+    },
+    {
+      "call": "completeGoal",
+      "args": [
+        "@goal:Trip",
+        {
+          "completedOn": "@today-4",
+          "expense": {
+            "amount": "30.00",
+            "category": "OTHER"
+          }
+        }
+      ],
+      "as": "Took trip"
+    },
+    {
+      "call": "updateBucket",
+      "args": [
+        "@bucket:Trip",
+        {
+          "accountId": "@account:Other"
+        }
+      ]
+    },
+    {
+      "call": "reopenGoal",
+      "args": ["@goal:Trip"],
+      "status": 409
+    },
+    {
+      "call": "deleteGoal",
+      "args": ["@goal:Phone"]
+    },
+    {
+      "call": "completedGoals",
+      "returns": [
+        {
+          "id": "@goal:Old",
+          "bucketName": "Old",
+          "bucketArchived": true,
+          "spentAmount": null
+        },
+        {
+          "id": "@goal:Trip",
+          "completedOn": "@today-4",
+          "spentAmount": 30
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "totalElements": 6
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 890,
+    "allocatedAmount": 500,
+    "availableAmount": 390,
+    "marketAmount": 890,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 890,
+        "allocatedAmount": 500,
+        "availableAmount": 390,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Car",
+            "name": "Car",
+            "currentAmount": 500,
+            "goals": [
+              {
+                "id": "@goal:Tyres",
+                "goalAmount": 100,
+                "goalObjective": "2030-01-01"
+              },
+              {
+                "id": "@goal:Car",
+                "goalAmount": 450,
+                "goalObjective": null
+              }
+            ]
+          },
+          {
+            "id": "@bucket:Phone",
+            "name": "Phone",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      },
+      {
+        "id": "@account:Other",
+        "name": "Other",
+        "currentAmount": 0,
+        "allocatedAmount": 0,
+        "availableAmount": 0,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": [
+          {
+            "id": "@bucket:Trip",
+            "name": "Trip",
+            "currentAmount": 0,
+            "goals": []
+          }
+        ]
+      }
+    ]
+  }
+}

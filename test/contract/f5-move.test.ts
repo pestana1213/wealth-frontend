@@ -3,9 +3,11 @@ import '../local/node-page';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ApiError, problemOf, Unreachable, type request } from '@/lib/api';
 import { openNodeDb } from '@/lib/local/node-db';
+import { memoryPhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore } from '@/lib/local/store';
 import { differences, prepareMove, readData, runMove } from '@/lib/move';
 import { openServerStore } from '@/lib/store/server';
+import type { CompletedGoal } from '@/lib/types';
 import { buildHistory, yearOfHistory } from '../move/device';
 import { freshUser } from './run';
 
@@ -15,7 +17,8 @@ import { freshUser } from './run';
  * The server's snapshot must then hold the device's data field by field,
  * with the device's ids, and a second device must see the same. The AUTO
  * recurring must not gain an occurrence from the service's job, which runs
- * every 5 s here, so the check is made again after 10 s.
+ * every 5 s here, so the check is made again after 10 s. Goals marked as
+ * spent arrive completed, with their photos' bytes.
  */
 
 const SERVICE = process.env.WEALTH_SERVICE_URL ?? 'http://localhost:8080';
@@ -69,17 +72,19 @@ describe.skipIf(import.meta.env.MODE !== 'contract')(
     it('rebuilds the device on an empty account, once, for every device', async () => {
       const deviceDb = openNodeDb();
       const local = await openLocalStore(deviceDb, today);
-      const ids = await buildHistory(local, deviceDb, today());
+      const files = { device: memoryPhotoFiles(), server: memoryPhotoFiles() };
+      const ids = await buildHistory(local, deviceDb, files.device, today());
       const device = await readData(deviceDb);
 
       const { token, remove } = await freshUser();
       cleanups.push(remove);
-      const a = await openServerStore(openNodeDb(), sender(token), today);
+      const send = sender(token);
+      const a = await openServerStore(openNodeDb(), send, today, files.server);
       const { id: userId } = await a.register();
-      const prepared = await prepareMove(deviceDb, a, userId, today());
-      expect(await runMove(deviceDb, a, prepared)).toEqual([]);
+      const prepared = await prepareMove(deviceDb, a, userId, today(), files);
+      expect(await runMove(deviceDb, a, prepared, files)).toEqual([]);
 
-      const b = await openServerStore(openNodeDb(), sender(token), today);
+      const b = await openServerStore(openNodeDb(), send, today);
       const seen = async () => {
         await b.pull(userId);
         return b.rehearse([], readData);
@@ -102,6 +107,36 @@ describe.skipIf(import.meta.env.MODE !== 'contract')(
       const { userId: _, ...dashboard } = await b.dashboard();
       const { userId: __, ...expected } = await local.dashboard();
       expect(dashboard).toEqual(expected);
+
+      // Achieved, as the copy and the server itself list them. The versions
+      // are the server's own, and photos queued together may share a time.
+      const { camera, concert, bike, phone, lamp } = ids.spent;
+      const plainGoals = (goals: CompletedGoal[]) =>
+        goals.map(({ version: _version, photos, ...goal }) => ({
+          ...goal,
+          goalAmount: Number(goal.goalAmount),
+          spentAmount: goal.spentAmount && Number(goal.spentAmount),
+          photos: [...photos].sort(),
+        }));
+      const achieved = plainGoals(await local.completedGoals());
+      expect(achieved.map((goal) => goal.id).sort()).toEqual(
+        [camera.goal, concert.goal, bike.goal, phone.goal].sort(),
+      );
+      expect(plainGoals(await b.completedGoals())).toEqual(achieved);
+      expect(
+        plainGoals(await send<CompletedGoal[]>('/goals/completed')),
+      ).toEqual(achieved);
+      // Every photo that moved, byte for byte, and not the deleted goal's.
+      expect(server.photos).toHaveLength(3);
+      for (const { id, goalId } of server.photos) {
+        const photo = await send<{ data: string }>(
+          `/goals/${goalId}/photos/${id}`,
+        );
+        expect(photo.data).toBe(await files.device.get(id));
+      }
+      await expect(
+        send(`/goals/${lamp.goal}/photos/${lamp.photo}`),
+      ).rejects.toMatchObject({ status: 404 });
 
       // The AUTO job has run at least once since the recurring became AUTO.
       await new Promise((resolve) => setTimeout(resolve, 10_000));
@@ -133,10 +168,20 @@ describe.skipIf(import.meta.env.MODE !== 'contract')(
           today,
         );
         const { id: userId } = await server.register();
+        const files = {
+          device: memoryPhotoFiles(),
+          server: memoryPhotoFiles(),
+        };
         const started = performance.now();
-        const prepared = await prepareMove(deviceDb, server, userId, today());
+        const prepared = await prepareMove(
+          deviceDb,
+          server,
+          userId,
+          today(),
+          files,
+        );
         const planned = performance.now();
-        expect(await runMove(deviceDb, server, prepared)).toEqual([]);
+        expect(await runMove(deviceDb, server, prepared, files)).toEqual([]);
         const moved = performance.now();
         console.info(
           `F5 live move of 5000 movements (${prepared.steps.length} steps): ` +

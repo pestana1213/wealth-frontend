@@ -2,7 +2,7 @@ import { ApiError, type Problem } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import type { Db, SqlValue } from '@/lib/local/db';
 import { migrate } from '@/lib/local/migrate';
-import { toEuros } from '@/lib/local/money';
+import { toEuros, type Cents } from '@/lib/local/money';
 import { createAccount, updateAccount } from '@/lib/local/rules/accounts';
 import {
   archiveBucket,
@@ -10,6 +10,11 @@ import {
   createBucket,
   updateBucket,
 } from '@/lib/local/rules/buckets';
+import {
+  completeGoal,
+  listCompleted,
+  reopenGoal,
+} from '@/lib/local/rules/completion';
 import { dashboard } from '@/lib/local/rules/dashboard';
 import {
   createGoal,
@@ -27,11 +32,13 @@ import {
   type BucketRow,
   type GoalRow,
   type Leg,
+  type PhotoRow,
   type Places,
   type TransactionRow,
   type ValuationRow,
   type Version,
 } from '@/lib/local/rules/model';
+import { createGoalPhoto, deleteGoalPhoto } from '@/lib/local/rules/photos';
 import {
   catchUp,
   confirm,
@@ -204,8 +211,9 @@ async function loadRecurring(
   return recurring;
 }
 
-const GOAL =
-  'id, bucket_id AS bucketId, goal_amount AS amount, goal_objective AS objective, version';
+const GOAL = `id, bucket_id AS bucketId, goal_amount AS amount,
+  goal_objective AS objective, completed_on AS completedOn,
+  spent_transaction_id AS spentTransactionId, version`;
 
 async function loadGoal(tx: Db, id: string): Promise<GoalRow | undefined> {
   const [goal] = await tx.query<GoalRow>(
@@ -213,6 +221,14 @@ async function loadGoal(tx: Db, id: string): Promise<GoalRow | undefined> {
     [id],
   );
   return goal;
+}
+
+async function loadPhoto(tx: Db, id: string): Promise<PhotoRow | undefined> {
+  const [photo] = await tx.query<PhotoRow>(
+    'SELECT id, goal_id AS goalId FROM goal_photos WHERE id = ? AND deleted_at IS NULL',
+    [id],
+  );
+  return photo;
 }
 
 async function loadValuations(
@@ -430,8 +446,24 @@ async function insertGoal(tx: Db, goal: GoalRow) {
        goal_amount = excluded.goal_amount,
        goal_objective = excluded.goal_objective, version = excluded.version,
        created_at = excluded.created_at, updated_at = excluded.updated_at,
+       completed_on = NULL, spent_transaction_id = NULL,
        deleted_at = NULL`,
     [goal.id, goal.bucketId, goal.amount, goal.objective, goal.version, at, at],
+  );
+}
+
+// What completing or reopening a goal changed: the money first, if any moved.
+async function writeCompletion(
+  tx: Db,
+  { goal, posting }: { goal: GoalRow; posting: Posting | null },
+) {
+  if (posting) await writePosting(tx, posting, await deviceId(tx));
+  await save(
+    tx,
+    'goals',
+    goal.id,
+    ['completed_on', 'spent_transaction_id'],
+    [goal.completedOn, goal.spentTransactionId],
   );
 }
 
@@ -464,6 +496,8 @@ const goalView = (goal: GoalRow) => ({
   bucketId: goal.bucketId,
   goalAmount: toEuros(goal.amount),
   goalObjective: goal.objective,
+  completedOn: goal.completedOn,
+  spentTransactionId: goal.spentTransactionId,
   version: goal.version,
 });
 
@@ -770,7 +804,9 @@ export async function openLocalStore(
         );
       }),
 
-    // Soft: the row keeps a deleted_at, so a later sync can pass it on.
+    // Soft: the row keeps a deleted_at, so a later sync can pass it on. Its
+    // photos go with it, as the service's cascade removes them; the expense
+    // that completed it stays.
     deleteGoal: (id) =>
       inTransaction(async (tx) => {
         const goal = check(deleteGoal(id, await loadGoal(tx, id)));
@@ -778,6 +814,124 @@ export async function openLocalStore(
         await tx.run(
           'UPDATE goals SET deleted_at = ?, updated_at = ? WHERE id = ?',
           [at, at, goal.id],
+        );
+        await tx.run(
+          'UPDATE goal_photos SET deleted_at = ?, updated_at = ? WHERE goal_id = ? AND deleted_at IS NULL',
+          [at, at, goal.id],
+        );
+      }),
+
+    completedGoals: () =>
+      inTransaction(async (tx) => {
+        const goals = await tx.query<GoalRow>(
+          `SELECT ${GOAL} FROM goals WHERE completed_on IS NOT NULL AND deleted_at IS NULL
+           ORDER BY completed_on DESC, id`,
+        );
+        const spent = await tx.query<{ id: string; amount: Cents }>(
+          `SELECT t.id, t.transaction_amount AS amount
+           FROM goals g JOIN transactions t ON t.id = g.spent_transaction_id
+           WHERE t.deleted_at IS NULL AND NOT EXISTS (
+             SELECT 1 FROM transactions r WHERE r.reversal_of = t.id AND r.deleted_at IS NULL)`,
+        );
+        const photos = new Map<string, string[]>();
+        for (const { id, goalId } of await tx.query<PhotoRow>(
+          'SELECT id, goal_id AS goalId FROM goal_photos WHERE deleted_at IS NULL ORDER BY created_at, id',
+        ))
+          photos.set(goalId, [...(photos.get(goalId) ?? []), id]);
+        return listCompleted(
+          goals,
+          await loadPlaces(tx),
+          new Map(spent.map((row) => [row.id, row.amount])),
+          photos,
+        );
+      }),
+
+    completeGoal: (id, body) =>
+      inTransaction(async (tx) => {
+        const expenseId = body.expense?.id;
+        const taken =
+          expenseId != null &&
+          (await loadTransactions(tx, 'AND id = ?', [expenseId])).length > 0;
+        const completed = check(
+          completeGoal(
+            id,
+            body,
+            await loadGoal(tx, id),
+            taken,
+            await loadPlaces(tx),
+            today(),
+            uuidv7(),
+          ),
+        );
+        if (completed) await writeCompletion(tx, completed);
+      }),
+
+    reopenGoal: (id, body = {}) =>
+      inTransaction(async (tx) => {
+        const goal = await loadGoal(tx, id);
+        const spentId = goal?.spentTransactionId ?? '';
+        const [expense] = await loadTransactions(tx, 'AND id = ?', [spentId]);
+        const reversals = await loadTransactions(tx, 'AND reversal_of = ?', [
+          spentId,
+        ]);
+        const reopened = check(
+          reopenGoal(
+            id,
+            body.on,
+            goal,
+            expense,
+            reversals.length > 0,
+            await loadPlaces(tx),
+            today(),
+            uuidv7(),
+          ),
+        );
+        if (reopened) await writeCompletion(tx, reopened);
+      }),
+
+    // As for goals, a deleted photo's id can be created again.
+    createGoalPhoto: (goalId, input) =>
+      inTransaction(async (tx) => {
+        const id = idFor(input);
+        const [{ count }] = await tx.query<{ count: number }>(
+          'SELECT COUNT(*) AS count FROM goal_photos WHERE goal_id = ? AND deleted_at IS NULL',
+          [goalId],
+        );
+        const photo = check(
+          createGoalPhoto(
+            goalId,
+            id,
+            await loadGoal(tx, goalId),
+            await loadPhoto(tx, id),
+            count,
+          ),
+        );
+        if (!photo) return;
+        const at = now();
+        await tx.run(
+          `INSERT INTO goal_photos (id, goal_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET goal_id = excluded.goal_id,
+             created_at = excluded.created_at, updated_at = excluded.updated_at,
+             deleted_at = NULL`,
+          [photo.id, photo.goalId, at, at],
+        );
+      }),
+
+    deleteGoalPhoto: (goalId, photoId) =>
+      inTransaction(async (tx) => {
+        const photo = check(
+          deleteGoalPhoto(
+            goalId,
+            photoId,
+            await loadGoal(tx, goalId),
+            await loadPhoto(tx, photoId),
+          ),
+        );
+        const at = now();
+        await tx.run(
+          'UPDATE goal_photos SET deleted_at = ?, updated_at = ? WHERE id = ?',
+          [at, at, photo.id],
         );
       }),
 

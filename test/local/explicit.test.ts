@@ -97,6 +97,7 @@ describe('makeExplicit', () => {
       'dashboard',
       'transactions',
       'valuations',
+      'completedGoals',
       'recurring',
       'dueOccurrences',
     ];
@@ -114,6 +115,7 @@ describe('makeExplicit', () => {
       ['createBucket', [{ accountId: main, name: 'B' }], 0],
       ['createGoal', [{ bucketId: house, goalAmount: '1' }], 0],
       ['createRecurring', [{ name: 'R' }], 0],
+      ['createGoalPhoto', [goal, {}], 1],
     ];
     for (const [call, args, at] of creates) {
       const made = await explicit(call, args);
@@ -146,6 +148,38 @@ describe('makeExplicit', () => {
         { occurredAt: '2026-11-02' },
       ]),
     ).toEqual([movement, { occurredAt: '2026-11-02' }]);
+  });
+
+  it('gives a completion’s expense an id and the bucket’s name', async () => {
+    const expense = { amount: '9', category: 'OTHER' };
+    const [, made] = await explicit('completeGoal', [
+      goal,
+      { completedOn: TODAY, expense },
+    ]);
+    expect(made).toEqual({
+      completedOn: TODAY,
+      expense: {
+        ...expense,
+        id: expect.stringMatching(UUID),
+        description: 'Home',
+      },
+    });
+    const given = [
+      goal,
+      {
+        completedOn: TODAY,
+        expense: { ...expense, id: uuidv7(), description: 'Sofa' },
+      },
+    ];
+    expect(await explicit('completeGoal', given)).toEqual(given);
+  });
+
+  it('dates a reopening today unless the call dates it', async () => {
+    expect(await explicit('reopenGoal', [goal])).toEqual([goal, { on: TODAY }]);
+    expect(await explicit('reopenGoal', [goal, { on: '2026-11-02' }])).toEqual([
+      goal,
+      { on: '2026-11-02' },
+    ]);
   });
 
   it('names the oldest due occurrence for confirm and skip', async () => {
@@ -224,6 +258,8 @@ describe('makeExplicit', () => {
     for (const [call, args] of [
       ['archiveBucket', [house]],
       ['deleteGoal', [goal]],
+      ['deleteGoalPhoto', [goal, uuidv7()]],
+      ['completeGoal', [goal, { completedOn: TODAY }]],
       ['deleteRecurring', [rent]],
     ] as [WriteCall, unknown[]][])
       expect(await explicit(call, args)).toEqual(args);
@@ -310,6 +346,10 @@ const _calls: Record<WriteCall, keyof WealthStore> = {
   createGoal: 'createGoal',
   updateGoal: 'updateGoal',
   deleteGoal: 'deleteGoal',
+  completeGoal: 'completeGoal',
+  reopenGoal: 'reopenGoal',
+  createGoalPhoto: 'createGoalPhoto',
+  deleteGoalPhoto: 'deleteGoalPhoto',
   createRecurring: 'createRecurring',
   updateRecurring: 'updateRecurring',
   deleteRecurring: 'deleteRecurring',
