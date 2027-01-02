@@ -30,6 +30,7 @@ const names: Names = {
     {
       id: 'a1',
       name: 'Everyday',
+      type: 'SAVINGS',
       currentAmount: 0,
       allocatedAmount: 0,
       availableAmount: 0,
@@ -38,6 +39,7 @@ const names: Names = {
     {
       id: 'a2',
       name: 'Savings',
+      type: 'SAVINGS',
       currentAmount: 0,
       allocatedAmount: 0,
       availableAmount: 0,

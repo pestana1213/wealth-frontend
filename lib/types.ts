@@ -24,6 +24,7 @@ export type BucketView = {
 export type Account = {
   id: string;
   name: string;
+  type: AccountType;
   currentAmount: number;
   // Sum of the account's active buckets.
   allocatedAmount: number;
