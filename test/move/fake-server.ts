@@ -44,10 +44,10 @@ export async function fakeServer(today: () => string) {
   async function route(method: string, path: string, body: never) {
     const url = new URL(path, 'http://fake');
     const parts = url.pathname.split('/').filter(Boolean);
-    const [head, id, tail, photoId] = (
+    const [head, id, tail, part] = (
       parts[0] === 'v1' ? parts.slice(1) : parts
     ).map(decodeURIComponent);
-    const at = `${method} ${head}${id === undefined ? '' : '/:id'}${tail ? `/${tail}` : ''}${photoId ? '/:photoId' : ''}`;
+    const at = `${method} ${head}${id === undefined ? '' : '/:id'}${tail ? `/${tail}` : ''}${part ? '/:part' : ''}`;
     switch (at) {
       case 'GET snapshot': {
         const snapshot = await snapshotOf(db);
@@ -65,6 +65,12 @@ export async function fakeServer(today: () => string) {
         return store.updateAccount(id, body);
       case 'POST accounts/:id/valuations':
         return store.createValuation(id, body);
+      case 'PATCH accounts/:id/valuations/:part':
+        return store.updateValuation(id, part, body);
+      case 'POST assets':
+        return store.createAsset(body);
+      case 'PATCH assets/:id':
+        return store.updateAsset(id, body);
       case 'POST buckets':
         return store.createBucket(body);
       case 'PATCH buckets/:id':
@@ -85,8 +91,8 @@ export async function fakeServer(today: () => string) {
         });
       case 'POST goals/:id/photos':
         return addPhoto(id, body);
-      case 'DELETE goals/:id/photos/:photoId':
-        return store.deleteGoalPhoto(id, photoId);
+      case 'DELETE goals/:id/photos/:part':
+        return store.deleteGoalPhoto(id, part);
       case 'POST transactions':
         return store.createTransaction(body);
       case 'POST transactions/:id/reversal':

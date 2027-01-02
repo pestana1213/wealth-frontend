@@ -1,0 +1,444 @@
+{
+  "name": "valuations: a correction replaces the value or the assets, and keeps the rest",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Broker",
+          "type": "INVESTMENT",
+          "currentAmount": "1000.00"
+        }
+      ]
+    },
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Other",
+          "type": "INVESTMENT",
+          "currentAmount": "0.00"
+        }
+      ]
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "World",
+          "assetClass": "FUND"
+        }
+      ]
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "Cash",
+          "assetClass": "CASH"
+        }
+      ]
+    },
+    {
+      "call": "createValuation",
+      "args": [
+        "@account:Broker",
+        {
+          "value": "3900.00",
+          "valuedAt": "@today-10"
+        }
+      ],
+      "as": "old"
+    },
+    {
+      "call": "createValuation",
+      "args": [
+        "@account:Broker",
+        {
+          "value": "4000.00",
+          "valuedAt": "@today",
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": "4000.00"
+            }
+          ]
+        }
+      ],
+      "as": "new"
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "value": "4100.00"
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4000,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 4000
+            }
+          ]
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "lines": [
+            {
+              "assetId": "@asset:Cash",
+              "value": "100.00"
+            },
+            {
+              "assetId": "@asset:World",
+              "value": "3999.99"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4000,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 4000
+            }
+          ]
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 3999.99
+            },
+            {
+              "assetId": "@asset:Cash",
+              "value": 100
+            }
+          ],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "value": "4099.98"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": "4100.01"
+            }
+          ]
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": "1.00"
+            },
+            {
+              "assetId": "@asset:World",
+              "value": "1.00"
+            }
+          ]
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": "0.00"
+            }
+          ]
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "lines": [
+            {
+              "assetId": "0190a1b2-0000-7000-8000-000000000000",
+              "value": "1.00"
+            }
+          ]
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:old",
+        {
+          "value": "-1.00"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "0190a1b2-0000-7000-8000-000000000000",
+        {
+          "value": "1.00"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Other",
+        "@valuation:old",
+        {
+          "value": "1.00"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:new",
+        {
+          "value": "4200.00",
+          "lines": [
+            {
+              "assetId": "@asset:Cash",
+              "value": "50.00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4200,
+          "lines": [
+            {
+              "assetId": "@asset:Cash",
+              "value": 50
+            }
+          ]
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 3999.99
+            },
+            {
+              "assetId": "@asset:Cash",
+              "value": 100
+            }
+          ],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "updateValuation",
+      "args": [
+        "@account:Broker",
+        "@valuation:new",
+        {
+          "lines": []
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4200,
+          "lines": []
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 3999.99
+            },
+            {
+              "assetId": "@asset:Cash",
+              "value": 100
+            }
+          ],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "updateValuation",
+      "args": ["@account:Broker", "@valuation:new", {}]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4200,
+          "lines": []
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 3999.99
+            },
+            {
+              "assetId": "@asset:Cash",
+              "value": 100
+            }
+          ],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    },
+    {
+      "call": "valuations",
+      "args": ["@account:Broker"],
+      "returns": [
+        {
+          "id": "@valuation:new",
+          "value": 4200,
+          "lines": [],
+          "valuedAt": "@today",
+          "invested": 1000
+        },
+        {
+          "id": "@valuation:old",
+          "value": 4100,
+          "lines": [
+            {
+              "assetId": "@asset:World",
+              "value": 3999.99
+            },
+            {
+              "assetId": "@asset:Cash",
+              "value": 100
+            }
+          ],
+          "invested": 1000,
+          "valuedAt": "@today-10"
+        }
+      ]
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 1000,
+    "allocatedAmount": 0,
+    "availableAmount": 1000,
+    "marketAmount": 4200,
+    "marketGain": 3200,
+    "accounts": [
+      {
+        "id": "@account:Broker",
+        "name": "Broker",
+        "type": "INVESTMENT",
+        "currentAmount": 1000,
+        "allocatedAmount": 0,
+        "availableAmount": 1000,
+        "marketValue": 4200,
+        "investedMoney": 1000,
+        "buckets": []
+      },
+      {
+        "id": "@account:Other",
+        "name": "Other",
+        "type": "INVESTMENT",
+        "currentAmount": 0,
+        "allocatedAmount": 0,
+        "availableAmount": 0,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

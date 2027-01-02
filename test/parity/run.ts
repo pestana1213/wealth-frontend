@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { isApiError } from '@/lib/api';
+import { uuidv7 } from '@/lib/local/schema';
 import type { WealthStore } from '@/lib/store';
 
 /*
@@ -13,7 +13,8 @@ import type { WealthStore } from '@/lib/store';
  * - "@weekday", "@weekday+3": the ISO day of the week (1 = Monday) of that
  *   date, as a number;
  * - "@account:Main", "@bucket:Car", "@goal:…", "@transaction:…",
- *   "@recurring:…": the id of what an earlier step created under that name;
+ *   "@recurring:…", "@asset:…", "@valuation:…": the id of what an earlier
+ *   step created under that name;
  * - "@new:Buy car": an id made for this run, for a call that names the id of
  *   what it creates; the same name is the same id;
  * - "@user": the id register() gave.
@@ -24,7 +25,14 @@ import type { WealthStore } from '@/lib/store';
  */
 
 type Method = keyof WealthStore;
-type Kind = 'account' | 'bucket' | 'goal' | 'transaction' | 'recurring';
+type Kind =
+  | 'account'
+  | 'asset'
+  | 'bucket'
+  | 'goal'
+  | 'transaction'
+  | 'recurring'
+  | 'valuation';
 
 export type Step = {
   // A WealthStore method, or catchUpAuto: recording AUTO occurrences due up
@@ -32,7 +40,7 @@ export type Step = {
   call: Method | 'catchUpAuto';
   args?: unknown[];
   // The name later steps use for what this call creates. createAccount,
-  // createBucket and createRecurring default to the name they are given.
+  // createAsset, createBucket and createRecurring default to the name they are given.
   as?: string;
   // The refusal the call must meet. Absent: the call must succeed.
   status?: 400 | 404 | 409;
@@ -60,6 +68,8 @@ export type Target = {
 // What each create call makes, so its id can be found and named.
 const CREATES: Partial<Record<Step['call'], Kind>> = {
   createAccount: 'account',
+  createAsset: 'asset',
+  createValuation: 'valuation',
   createBucket: 'bucket',
   createGoal: 'goal',
   createRecurring: 'recurring',
@@ -71,6 +81,7 @@ const CREATES: Partial<Record<Step['call'], Kind>> = {
 };
 const NAMED = new Set<Step['call']>([
   'createAccount',
+  'createAsset',
   'createBucket',
   'createRecurring',
 ]);
@@ -124,7 +135,7 @@ export async function runScenario(scenario: Scenario, target: Target) {
   const resolve = (value: unknown): unknown => {
     if (typeof value === 'string' && /^@(user|\w+:.+)$/.test(value)) {
       if (value.startsWith('@new:') && !ids.has(value))
-        ids.set(value, randomUUID());
+        ids.set(value, uuidv7());
       const id = ids.get(value);
       if (id === undefined) throw new Error(`Unknown reference ${value}`);
       return id;
@@ -225,6 +236,8 @@ export async function runScenario(scenario: Scenario, target: Target) {
 async function existing(store: WealthStore, kind: Kind): Promise<Set<string>> {
   if (kind === 'recurring')
     return new Set((await store.recurring()).map((item) => item.id));
+  if (kind === 'asset')
+    return new Set((await store.assets()).map((item) => item.id));
   if (kind === 'transaction') {
     const found = new Set<string>();
     for (let page = 0, pages = 1; page < pages; page++) {
@@ -235,6 +248,12 @@ async function existing(store: WealthStore, kind: Kind): Promise<Set<string>> {
     return found;
   }
   const { accounts } = await store.dashboard();
+  if (kind === 'valuation') {
+    const lists = await Promise.all(
+      accounts.map((account) => store.valuations(account.id)),
+    );
+    return new Set(lists.flat().map((item) => item.id));
+  }
   const buckets = accounts.flatMap((account) => account.buckets);
   const list =
     kind === 'account'

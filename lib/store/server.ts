@@ -101,6 +101,8 @@ export type ServerStore = DeviceStore & {
 
 const UPDATES = new Set<WriteCall>([
   'updateAccount',
+  'updateAsset',
+  'updateValuation',
   'updateBucket',
   'updateGoal',
   'updateRecurring',
@@ -425,6 +427,7 @@ export async function openServerStore(
     },
     transactions: (page) => copy.transactions(page),
     valuations: (accountId, from) => copy.valuations(accountId, from),
+    assets: () => copy.assets(),
     recurring: () => copy.recurring(),
     dueOccurrences: () => copy.dueOccurrences(),
     completedGoals: () => copy.completedGoals(),

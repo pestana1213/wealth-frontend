@@ -22,7 +22,7 @@
 
 // The data format's version: what a backup file says it is, and what meta
 // keeps beside the device id. A migration that raises it writes meta too.
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 const timestamps =
   'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT';
@@ -236,6 +236,23 @@ export const SCHEMA_V6: readonly string[] = [
     `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM old_${table} ORDER BY rowid`,
     `DROP TABLE old_${table}`,
   ]),
+];
+
+// What investment accounts are invested in. `lines` is what a valuation is
+// made of, as JSON text (lib/local/lines.ts), read and replaced as a whole;
+// null when nothing is broken down, as on every valuation from before.
+export const SCHEMA_V7: readonly string[] = [
+  `CREATE TABLE assets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    asset_class TEXT NOT NULL CHECK (asset_class IN (
+      'STOCK', 'FUND', 'BOND', 'CRYPTO', 'CASH', 'RETIREMENT', 'OTHER')),
+    version INTEGER,
+    ${timestamps}
+  )`,
+  `ALTER TABLE account_valuations ADD COLUMN version INTEGER`,
+  `ALTER TABLE account_valuations ADD COLUMN lines TEXT`,
+  `UPDATE meta SET value = '3' WHERE key = 'format_version'`,
 ];
 
 let lastMs = 0;

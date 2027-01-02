@@ -51,6 +51,7 @@ describe('migrate', () => {
     expect(await tables()).toEqual([
       'account_valuations',
       'accounts',
+      'assets',
       'balance_adjustments',
       'buckets',
       'goal_photos',
@@ -67,7 +68,7 @@ describe('migrate', () => {
     ).toEqual(MIGRATIONS.map(({ version }) => ({ version })));
     expect(await meta()).toEqual({
       device_id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7/),
-      format_version: '2',
+      format_version: '3',
     });
   });
 
@@ -136,6 +137,6 @@ describe('migrate', () => {
         spent_transaction_id: null,
       },
     ]);
-    expect((await meta()).format_version).toBe('2');
+    expect((await meta()).format_version).toBe('3');
   });
 });

@@ -16,6 +16,7 @@ type Read =
   | 'dashboard'
   | 'transactions'
   | 'valuations'
+  | 'assets'
   | 'completedGoals'
   | 'recurring'
   | 'dueOccurrences';
@@ -28,7 +29,10 @@ export const WRITE_CALLS: readonly WriteCall[] = [
   'reverseTransaction',
   'createAccount',
   'updateAccount',
+  'createAsset',
+  'updateAsset',
   'createValuation',
+  'updateValuation',
   'createBucket',
   'updateBucket',
   'archiveBucket',
@@ -59,7 +63,13 @@ const withId = (body: unknown): Body => {
 // record that is not there (the call refuses it) or in local mode.
 async function withVersion(
   tx: Db,
-  table: 'accounts' | 'buckets' | 'goals' | 'recurring',
+  table:
+    | 'accounts'
+    | 'buckets'
+    | 'goals'
+    | 'recurring'
+    | 'assets'
+    | 'account_valuations',
   id: unknown,
   body: Body,
 ): Promise<Body> {
@@ -119,10 +129,11 @@ export async function makeExplicit(
   args: unknown[],
   today: string,
 ): Promise<unknown[]> {
-  const [first, second] = args;
+  const [first, second, third] = args;
   switch (call) {
     case 'createTransaction':
     case 'createAccount':
+    case 'createAsset':
     case 'createBucket':
     case 'createGoal':
     case 'createRecurring':
@@ -139,6 +150,14 @@ export async function makeExplicit(
     }
     case 'updateAccount':
       return [first, await withVersion(tx, 'accounts', first, bodyOf(second))];
+    case 'updateAsset':
+      return [first, await withVersion(tx, 'assets', first, bodyOf(second))];
+    case 'updateValuation':
+      return [
+        first,
+        second,
+        await withVersion(tx, 'account_valuations', second, bodyOf(third)),
+      ];
     case 'updateBucket':
       return [first, await withVersion(tx, 'buckets', first, bodyOf(second))];
     case 'updateGoal':

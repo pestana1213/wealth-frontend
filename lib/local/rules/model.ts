@@ -1,6 +1,11 @@
 import type { Messages } from '@/lib/i18n';
 import type { Cents } from '@/lib/local/money';
-import type { AccountType, Category, MovementType } from '@/lib/types';
+import type {
+  AccountType,
+  AssetClass,
+  Category,
+  MovementType,
+} from '@/lib/types';
 
 /*
  * The rows the rules read and return, money in cents. The rules are pure: they
@@ -69,6 +74,16 @@ export type TransactionRow = {
   deviceId?: string | null;
 };
 
+export type AssetRow = {
+  id: string;
+  name: string;
+  assetClass: AssetClass;
+  version: Version;
+};
+
+// One asset's part of a valuation.
+export type LineRow = { assetId: string; value: Cents };
+
 export type ValuationRow = {
   id: string;
   accountId: string;
@@ -76,6 +91,9 @@ export type ValuationRow = {
   // The account's balance at the end of valuedAt.
   invested: Cents;
   valuedAt: string;
+  // Each asset once, largest first, together at most `value`.
+  lines: LineRow[];
+  version: Version;
 };
 
 // A balance set directly instead of by a movement: an opening amount, or a

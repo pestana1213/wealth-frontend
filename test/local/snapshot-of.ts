@@ -1,4 +1,5 @@
 import type { Db } from '@/lib/local/db';
+import { linesOf } from '@/lib/local/lines';
 import type { Snapshot } from '@/lib/local/snapshot';
 
 /*
@@ -71,8 +72,13 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
     value: number;
     invested: number;
     valuedAt: string;
+    lines: string | null;
+    version: number;
   }>(
-    'SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt FROM account_valuations',
+    'SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt, lines, COALESCE(version, 0) AS version FROM account_valuations',
+  );
+  const assets = await db.query<NonNullable<Snapshot['assets']>[number]>(
+    'SELECT id, name, asset_class AS assetClass, COALESCE(version, 0) AS version FROM assets',
   );
   const recurring = await db.query<
     Omit<Snapshot['recurring'][number], 'transactionAmount' | 'type'> & {
@@ -106,8 +112,13 @@ export async function snapshotOf(db: Db): Promise<Snapshot> {
       ...row,
       transactionAmount: text(amount),
     })),
-    valuations: valuations.map(({ value, invested, ...row }) => ({
+    assets,
+    valuations: valuations.map(({ value, invested, lines, ...row }) => ({
       ...row,
+      lines: linesOf(lines).map((line) => ({
+        assetId: line.assetId,
+        value: text(line.value),
+      })),
       value: text(value),
       investedMoney: text(invested),
     })),

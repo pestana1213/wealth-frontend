@@ -730,6 +730,7 @@ em {
   border-radius: 999px;
 }
 .hatched,
+.dot.hatched,
 .bar-seg.hatched {
   background: repeating-linear-gradient(
     -45deg,
@@ -4660,4 +4661,192 @@ dialog.sheet {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* What investments are made of: the lists of assets in an account, in the
+   portfolio (#contas/portfolio) and in the form that records them. */
+.holding-date {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.holding-list,
+.part-list {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+}
+.holding-list > li + li,
+.part-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.holding {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+}
+.holding-rank {
+  min-width: 14px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.holding-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.holding-name small,
+.holding-value small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.holding-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.holding-value b {
+  font-weight: 600;
+}
+.part-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.part-list .part-rest {
+  min-height: 44px;
+  color: var(--ink-2);
+}
+.part-rest output {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.amount.amount-compact {
+  flex: 0 0 auto;
+}
+.amount-compact .amount-box {
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.amount-compact .amount-box input {
+  flex: none;
+  width: calc(max(var(--len), 7) * 1ch);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: right;
+}
+.amount-compact .amount-box > span {
+  font-size: 14px;
+}
+.kv-list.value-list li {
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  padding: 4px 2px;
+}
+/* A name of any length inside a button. */
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn:has(> .clip) {
+  min-width: 0;
+  max-width: 100%;
+}
+.correction {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  outline: none;
+}
+.correction-value {
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.correction ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.correction li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.correction small {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+/* The portfolio */
+.portfolio-figures[data-count='3'] > :first-child,
+.portfolio-figures[data-count='1'] > :first-child {
+  grid-column: 1 / -1;
+}
+.portfolio-figures[data-count='3'] > :first-child dd {
+  font-size: 28px;
+}
+.portfolio-figures .sub {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.donut {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}
+.donut g {
+  transition: opacity 0.2s;
+}
+.donut g[data-dim] {
+  opacity: 0.35;
+}
+.donut + .legend {
+  padding: 0 4px;
+}
+.legend span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Laid out, so that its colours and fonts can be read, and never seen. */
+.image-source {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }

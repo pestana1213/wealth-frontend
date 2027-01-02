@@ -1,0 +1,187 @@
+{
+  "name": "assets: listed by name, two may share one, and an edit keeps what it leaves out",
+  "steps": [
+    {
+      "call": "assets",
+      "returns": []
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "World",
+          "assetClass": "FUND"
+        }
+      ]
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "álbum",
+          "assetClass": "OTHER"
+        }
+      ]
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "World",
+          "assetClass": "STOCK"
+        }
+      ],
+      "as": "Second"
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "  Cash  ",
+          "assetClass": "CASH"
+        }
+      ],
+      "as": "Cash"
+    },
+    {
+      "call": "assets",
+      "returns": [
+        {
+          "id": "@asset:álbum",
+          "name": "álbum",
+          "assetClass": "OTHER"
+        },
+        {
+          "id": "@asset:Cash",
+          "name": "Cash",
+          "assetClass": "CASH"
+        },
+        {
+          "name": "World"
+        },
+        {
+          "name": "World"
+        }
+      ]
+    },
+    {
+      "call": "updateAsset",
+      "args": [
+        "@asset:Second",
+        {
+          "name": "Zinc"
+        }
+      ]
+    },
+    {
+      "call": "updateAsset",
+      "args": [
+        "@asset:World",
+        {
+          "assetClass": "RETIREMENT"
+        }
+      ]
+    },
+    {
+      "call": "updateAsset",
+      "args": ["@asset:Cash", {}]
+    },
+    {
+      "call": "updateAsset",
+      "args": [
+        "@asset:Cash",
+        {
+          "name": "  "
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateAsset",
+      "args": [
+        "@asset:Cash",
+        {
+          "assetClass": "GOLD"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateAsset",
+      "args": [
+        "0190a1b2-0000-7000-8000-000000000000",
+        {
+          "name": "X"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": " ",
+          "assetClass": "CASH"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "name": "Gold",
+          "assetClass": "GOLD"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "id": "@new:bond",
+          "name": "Bond",
+          "assetClass": "BOND"
+        }
+      ]
+    },
+    {
+      "call": "createAsset",
+      "args": [
+        {
+          "id": "@new:bond",
+          "name": "Other",
+          "assetClass": "BOND"
+        }
+      ],
+      "status": 409
+    },
+    {
+      "call": "assets",
+      "returns": [
+        {
+          "name": "álbum"
+        },
+        {
+          "name": "Bond",
+          "assetClass": "BOND"
+        },
+        {
+          "name": "Cash",
+          "assetClass": "CASH"
+        },
+        {
+          "id": "@asset:World",
+          "name": "World",
+          "assetClass": "RETIREMENT"
+        },
+        {
+          "id": "@asset:Second",
+          "name": "Zinc",
+          "assetClass": "STOCK"
+        }
+      ]
+    }
+  ]
+}

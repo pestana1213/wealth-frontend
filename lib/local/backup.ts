@@ -15,9 +15,10 @@ import { isNative } from '@/lib/platform';
  * `data` holds every row of every table, archived and soft-deleted ones
  * included, column for column as SQLite has it. meta stays out: its device id
  * is `deviceId` and its format version is `version`. `photos` holds the bytes
- * of the photos not deleted, except any missing on this device. A version 1
- * file, from before goals had photos, has neither `photos` nor the goal_photos
- * table, and still imports.
+ * of the photos not deleted, except any missing on this device. Files of the
+ * versions before still import: version 2 is from before assets and has no
+ * assets table, and version 1 from before goals had photos, so it has neither
+ * `photos` nor the goal_photos table either.
  *
  * Importing replaces everything on this device with the file's rows, in one
  * transaction. The device keeps its own device id: two devices restored from
@@ -29,7 +30,8 @@ import { isNative } from '@/lib/platform';
 const FORMAT = 'wealth-backup';
 
 // Every table with the person's data, in an order rows can be inserted in:
-// each table references only tables before it.
+// each table references only tables before it, in a foreign key or, for the
+// assets a valuation's lines name, in text.
 export const TABLES = [
   'accounts',
   'buckets',
@@ -38,6 +40,7 @@ export const TABLES = [
   'recurring',
   'recurring_skips',
   'transactions',
+  'assets',
   'account_valuations',
   'balance_adjustments',
 ] as const;
@@ -46,7 +49,8 @@ export type Table = (typeof TABLES)[number];
 // The versions this app reads, each with the tables its files do not have:
 // those read as empty.
 const MISSING: ReadonlyMap<unknown, readonly Table[]> = new Map([
-  [1, ['goal_photos']],
+  [1, ['goal_photos', 'assets']],
+  [2, ['assets']],
   [FORMAT_VERSION, []],
 ]);
 
@@ -186,6 +190,31 @@ const filled = (rows: Row[], columns: Column[]): Row[] =>
     ),
   );
 
+// Lines name assets by id inside text, which no foreign key checks: each is
+// one of the file's assets, named once, and together they fit in the value.
+function linesFit(data: Backup['data']): boolean {
+  const assets = new Set(data.assets.map((row) => row.id));
+  return data.account_valuations.every(({ lines, value }) => {
+    if (lines === null) return true;
+    let given: unknown;
+    try {
+      given = JSON.parse(String(lines));
+    } catch {
+      return false;
+    }
+    if (!Array.isArray(given) || !given.every(isObject)) return false;
+    const named = given.map((line) => line.assetId);
+    const values = given.map((line) => line.value);
+    return (
+      named.every((id) => typeof id === 'string' && assets.has(id)) &&
+      new Set(named).size === named.length &&
+      values.every((part) => Number.isSafeInteger(part) && Number(part) > 0) &&
+      values.reduce<number>((total, part) => total + Number(part), 0) <=
+        Number(value)
+    );
+  });
+}
+
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 // The three bytes every JPEG starts with, FF D8 FF.
 const JPEG = '/9j/';
@@ -253,6 +282,7 @@ export async function readBackup(db: Db, text: string): Promise<Opened> {
       return { ok: false, reason: 'damaged' };
     rows[table] = filled(given, columns[table]);
   }
+  if (!linesFit(rows)) return { ok: false, reason: 'damaged' };
   const photos = value.version === 1 ? {} : value.photos;
   if (!photosFit(photos, rows)) return { ok: false, reason: 'damaged' };
   const backup = {

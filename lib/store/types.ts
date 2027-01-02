@@ -2,6 +2,9 @@ import type { Movement } from '@/lib/movement';
 import type {
   AccountType,
   AccountUpdate,
+  Asset,
+  AssetInput,
+  AssetUpdate,
   BucketUpdate,
   Category,
   CompletedGoal,
@@ -18,6 +21,8 @@ import type {
   TransactionPage,
   TransactionUpdate,
   Valuation,
+  ValuationInput,
+  ValuationUpdate,
   WithId,
 } from '@/lib/types';
 
@@ -39,10 +44,17 @@ export interface WealthStore {
   }): Promise<void>;
   updateAccount(id: string, body: AccountUpdate): Promise<void>;
   valuations(accountId: string, from?: string): Promise<Valuation[]>;
-  createValuation(
+  createValuation(accountId: string, input: ValuationInput): Promise<Valuation>;
+  // Replaces the value, the lines or both; the date and what was invested by
+  // then stay, and no history is kept.
+  updateValuation(
     accountId: string,
-    input: { id?: string; value: string; valuedAt: string },
-  ): Promise<Valuation>;
+    id: string,
+    body: ValuationUpdate,
+  ): Promise<void>;
+  assets(): Promise<Asset[]>; // by name
+  createAsset(input: AssetInput): Promise<void>;
+  updateAsset(id: string, body: AssetUpdate): Promise<void>;
   createBucket(input: {
     id?: string;
     accountId: string;

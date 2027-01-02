@@ -1,9 +1,11 @@
 import { ApiError, type Problem } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import type { Db, SqlValue } from '@/lib/local/db';
+import { linesOf, linesText } from '@/lib/local/lines';
 import { migrate } from '@/lib/local/migrate';
 import { toEuros, type Cents } from '@/lib/local/money';
 import { createAccount, updateAccount } from '@/lib/local/rules/accounts';
+import { createAsset, listAssets, updateAsset } from '@/lib/local/rules/assets';
 import {
   archiveBucket,
   bucketInput,
@@ -34,6 +36,7 @@ import {
   Refusal,
   type AccountRow,
   type Adjustment,
+  type AssetRow,
   type BucketRow,
   type GoalRow,
   type Leg,
@@ -65,8 +68,11 @@ import { reverse } from '@/lib/local/rules/reversal';
 import {
   listValuations,
   recordValuation,
+  sameLines,
+  updateValuation,
   valuationInput,
   valuationView,
+  valuedAccount,
 } from '@/lib/local/rules/valuations';
 import { yearFlow, years } from '@/lib/local/rules/year';
 import { uuidv7 } from '@/lib/local/schema';
@@ -237,16 +243,38 @@ async function loadPhoto(tx: Db, id: string): Promise<PhotoRow | undefined> {
   return photo;
 }
 
+// `rest` follows the WHERE, as in loadTransactions.
 async function loadValuations(
   tx: Db,
-  accountId?: string,
+  rest = '',
+  params: string[] = [],
 ): Promise<ValuationRow[]> {
-  return tx.query<ValuationRow>(
-    `SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt
-     FROM account_valuations WHERE deleted_at IS NULL AND (? IS NULL OR account_id = ?)`,
-    [accountId ?? null, accountId ?? null],
+  const rows = await tx.query<
+    Omit<ValuationRow, 'lines'> & { lines: string | null }
+  >(
+    `SELECT id, account_id AS accountId, value, invested_money AS invested,
+       valued_at AS valuedAt, lines, version
+     FROM account_valuations WHERE deleted_at IS NULL ${rest}`,
+    params,
   );
+  return rows.map((row) => ({ ...row, lines: linesOf(row.lines) }));
 }
+
+async function loadValuation(
+  tx: Db,
+  id: string,
+): Promise<ValuationRow | undefined> {
+  const [valuation] = await loadValuations(tx, 'AND id = ?', [id]);
+  return valuation;
+}
+
+const loadAssets = (tx: Db): Promise<AssetRow[]> =>
+  tx.query<AssetRow>(
+    'SELECT id, name, asset_class AS assetClass, version FROM assets WHERE deleted_at IS NULL',
+  );
+
+const assetIds = async (tx: Db): Promise<ReadonlySet<string>> =>
+  new Set((await loadAssets(tx)).map((asset) => asset.id));
 
 // Every day something is dated on, in no order.
 async function recordedDays(tx: Db): Promise<string[]> {
@@ -695,30 +723,29 @@ export async function openLocalStore(
             accountId,
             from,
             await loadPlaces(tx),
-            await loadValuations(tx, accountId),
+            await loadValuations(tx, 'AND account_id = ?', [accountId]),
           ),
         ),
       ),
 
     createValuation: (accountId, body) =>
       inTransaction(async (tx) => {
-        const input = check(valuationInput(accountId, body, today()));
+        const sent = check(valuationInput(accountId, body, today()));
         const id = idFor(body);
         const places = await loadPlaces(tx);
-        // The account is looked up first; a repeat has the date the first
-        // send took, so it is checked before the one-per-date rule.
-        if (body.id != null && places.accounts.has(input.accountId)) {
-          const [stored] = await tx.query<ValuationRow>(
-            `SELECT id, account_id AS accountId, value, invested_money AS invested, valued_at AS valuedAt
-             FROM account_valuations WHERE id = ? AND deleted_at IS NULL`,
-            [id],
-          );
+        const input = check(valuedAccount(sent, places));
+        // A repeat has the date the first send took, so it is checked before
+        // the one-per-date rule.
+        const stored =
+          body.id == null ? undefined : await loadValuation(tx, id);
+        if (stored) {
           const outcome = repeated(
             stored,
             (row) =>
               row.accountId === input.accountId &&
               row.value === input.value &&
-              row.valuedAt === input.valuedAt,
+              row.valuedAt === input.valuedAt &&
+              sameLines(row.lines, input.lines),
           );
           if (check(outcome) === 'repeat') return valuationView(stored);
         }
@@ -726,31 +753,86 @@ export async function openLocalStore(
           recordValuation(
             input,
             places,
-            await loadValuations(tx, input.accountId),
+            await loadValuations(tx, 'AND account_id = ?', [input.accountId]),
             await loadTransactions(
               tx,
               'AND (provider_account_id = ? OR destination_account_id = ?) AND occurred_at > ?',
               [input.accountId, input.accountId, input.valuedAt],
             ),
+            await assetIds(tx),
             id,
+            await newVersion(tx),
           ),
         );
         const at = now();
         await tx.run(
           `INSERT INTO account_valuations
-             (id, account_id, value, invested_money, valued_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+             (id, account_id, value, invested_money, valued_at, lines, version,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             row.id,
             row.accountId,
             row.value,
             row.invested,
             row.valuedAt,
+            linesText(row.lines),
+            row.version,
             at,
             at,
           ],
         );
         return valuationView(row);
+      }),
+
+    updateValuation: (accountId, id, body) =>
+      inTransaction(async (tx) => {
+        const stored = await loadValuation(tx, id);
+        const valuation = await checkFresh(
+          updateValuation(accountId, id, body, stored, await assetIds(tx)),
+          async () => valuationView(stored!),
+        );
+        await save(
+          tx,
+          'account_valuations',
+          valuation.id,
+          ['value', 'lines'],
+          [valuation.value, linesText(valuation.lines)],
+        );
+      }),
+
+    assets: () => inTransaction(async (tx) => listAssets(await loadAssets(tx))),
+
+    createAsset: (input) =>
+      inTransaction(async (tx) => {
+        const id = idFor(input);
+        const made = check(createAsset(input, id, await newVersion(tx)));
+        const outcome = repeated(
+          (await loadAssets(tx)).find((asset) => asset.id === id),
+          (row) => row.name === made.name && row.assetClass === made.assetClass,
+        );
+        if (check(outcome) === 'repeat') return;
+        const at = now();
+        await tx.run(
+          'INSERT INTO assets (id, name, asset_class, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [made.id, made.name, made.assetClass, made.version, at, at],
+        );
+      }),
+
+    updateAsset: (id, body) =>
+      inTransaction(async (tx) => {
+        const stored = (await loadAssets(tx)).find((asset) => asset.id === id);
+        const asset = await checkFresh(
+          updateAsset(id, body, stored),
+          async () => stored!,
+        );
+        await save(
+          tx,
+          'assets',
+          asset.id,
+          ['name', 'asset_class'],
+          [asset.name, asset.assetClass],
+        );
       }),
 
     years: () =>

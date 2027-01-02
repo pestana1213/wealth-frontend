@@ -64,6 +64,7 @@ import { accountSide, bucketSide, type Preset } from '@/lib/movement';
 import { placeColor, purposeColor } from '@/lib/palette';
 import type { Transaction } from '@/lib/types';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
+import { PortfolioCard } from '@/components/portfolio';
 import { YearCard } from '@/components/year';
 
 export type Tab = 'inicio' | 'contas' | 'finalidades' | 'historico';
@@ -508,7 +509,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
 }
 
 /* ================================================================== Accounts */
-export function AccountsScreen({ w, open }: ScreenProps) {
+export function AccountsScreen({ w, open, go }: ScreenProps) {
   useNeed(w, 'valuations');
   const { data, summary, valuations } = w;
   const places: Segment[] = data.accounts.map((item, index) => ({
@@ -551,6 +552,7 @@ export function AccountsScreen({ w, open }: ScreenProps) {
             />
             <Legend segments={places} />
           </section>
+          <PortfolioCard w={w} go={go} />
           {data.accounts.map((account, index) => (
             <section
               key={account.id}

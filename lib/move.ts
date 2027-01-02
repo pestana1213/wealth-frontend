@@ -1,8 +1,9 @@
 import { t } from '@/lib/i18n';
 import type { Db } from '@/lib/local/db';
 import type { WriteCall } from '@/lib/local/explicit';
+import { linesOf } from '@/lib/local/lines';
 import type { PhotoFiles } from '@/lib/local/photo-files';
-import type { Leg } from '@/lib/local/rules/model';
+import type { Leg, LineRow } from '@/lib/local/rules/model';
 import {
   occurrenceOnOrAfter,
   type Schedule,
@@ -15,6 +16,7 @@ import {
 } from '@/lib/store/server';
 import type {
   AccountType,
+  AssetClass,
   Category,
   MovementType,
   RecurringFrequency,
@@ -28,8 +30,10 @@ import type {
  * in server mode does, and each create carries the device's id. The device's
  * database is only read.
  *
- * Accounts (at the sum of their adjustments), buckets (at their opening
- * amount, in the account they started in), goals and recurrings come first.
+ * Accounts (at the sum of their adjustments), assets, buckets (at their
+ * opening amount, in the account they started in), goals and recurrings come
+ * first. A valuation replays as it is now, lines included: no history is kept
+ * of its corrections.
  * The server checks each change against balances as they stand, not as of a
  * date, so history follows in the order the device accepted it (when each
  * row was created), each movement on its own date: every state the
@@ -101,11 +105,13 @@ export type Data = {
     recurringId: string | null;
     occurrenceOn: string | null;
   })[];
+  assets: (Stamped & { name: string; assetClass: AssetClass })[];
   valuations: (Stamped & {
     accountId: string;
     value: Cents;
     invested: Cents;
     valuedAt: string;
+    lines: LineRow[];
   })[];
   // Balance set by hand: an opening amount or a bucket's correction.
   adjustments: (Stamped & {
@@ -187,9 +193,15 @@ export async function readData(db: Db): Promise<Data> {
        recurring_id AS recurringId, occurrence_on AS occurrenceOn
      FROM transactions WHERE deleted_at IS NULL ${ORDER}`,
   );
-  const valuations = await db.query<Data['valuations'][number]>(
+  const assets = await db.query<Data['assets'][number]>(
+    `SELECT ${STAMPS}, name, asset_class AS assetClass FROM assets
+     WHERE deleted_at IS NULL ${ORDER}`,
+  );
+  const valuations = await db.query<
+    Omit<Data['valuations'][number], 'lines'> & { lines: string | null }
+  >(
     `SELECT ${STAMPS}, account_id AS accountId, value,
-       invested_money AS invested, valued_at AS valuedAt
+       invested_money AS invested, valued_at AS valuedAt, lines
      FROM account_valuations WHERE deleted_at IS NULL ${ORDER}`,
   );
   const adjustments = await db.query<Data['adjustments'][number]>(
@@ -209,7 +221,11 @@ export async function readData(db: Db): Promise<Data> {
     recurrings: recurrings.map((row) => flag(legs(row))),
     skips: skips.map(flag),
     transactions: transactions.map(legs),
-    valuations,
+    assets,
+    valuations: valuations.map((row) => ({
+      ...row,
+      lines: linesOf(row.lines),
+    })),
     adjustments,
   };
 }
@@ -227,6 +243,7 @@ export type Preview = {
   photosMissing: number;
   recurrings: number;
   movements: number;
+  assets: number;
   valuations: number;
   from: string | null;
   to: string | null;
@@ -393,6 +410,9 @@ export function planMove(
       }),
     );
   }
+
+  for (const { id, name, assetClass } of data.assets)
+    head.push(step('createAsset', { id, name, assetClass }));
 
   // Where each bucket is in the replay, what it holds, and the latest stream
   // index since its last movement at which it held nothing: where it can move.
@@ -652,6 +672,10 @@ export function planMove(
           id: row.id,
           value: euros(row.value),
           valuedAt: row.valuedAt,
+          lines: row.lines.map(({ assetId, value }) => ({
+            assetId,
+            value: euros(value),
+          })),
         }),
       );
     }
@@ -721,6 +745,7 @@ export function planMove(
       photosMissing: photos.filter((row) => lost.has(row.id)).length,
       recurrings: data.recurrings.filter((row) => !row.deleted).length,
       movements: data.transactions.length,
+      assets: data.assets.length,
       valuations: data.valuations.length,
       from: dates[0] ?? null,
       to: dates.at(-1) ?? null,
@@ -805,14 +830,20 @@ function canonical(
             : row.description,
       };
     }),
+    assets: all(data.assets, ({ id, name, assetClass }) => ({
+      id,
+      name,
+      assetClass,
+    })),
     valuations: all(
       data.valuations,
-      ({ id, accountId, value, invested, valuedAt }) => ({
+      ({ id, accountId, value, invested, valuedAt, lines }) => ({
         id,
         accountId,
         value,
         invested,
         valuedAt,
+        lines,
       }),
     ),
   };
@@ -845,6 +876,7 @@ const isEmpty = (data: Data) =>
     data.goals.filter((row) => !row.deleted).length +
     data.recurrings.length +
     data.transactions.length +
+    data.assets.length +
     data.valuations.length ===
   0;
 

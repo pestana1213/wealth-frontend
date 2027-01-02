@@ -77,6 +77,26 @@ describe('HttpStore', () => {
       'POST',
     );
   });
+  it('updateValuation', async () => {
+    const { send, store } = setup({});
+    const body = { value: '2', lines: [], version: 1 };
+    await store.updateValuation('acc', 'v/1', body);
+    expect(send).toHaveBeenCalledWith(
+      '/accounts/acc/valuations/v%2F1',
+      body,
+      'PATCH',
+    );
+  });
+  it('assets', async () => {
+    const { send, store } = setup([]);
+    await store.assets();
+    expect(send).toHaveBeenLastCalledWith('/assets', undefined, 'GET');
+    const input = { id: 'a', name: 'World', assetClass: 'FUND' as const };
+    await store.createAsset(input);
+    expect(send).toHaveBeenLastCalledWith('/assets', input, 'POST');
+    await store.updateAsset('a', { name: 'W' });
+    expect(send).toHaveBeenLastCalledWith('/assets/a', { name: 'W' }, 'PATCH');
+  });
   it('buckets', async () => {
     const { send, store } = setup({ id: 'b' });
     const input = { accountId: 'a', name: 'n', currentAmount: '0' };

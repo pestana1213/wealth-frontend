@@ -94,6 +94,40 @@ export type Valuation = {
   // Money put into the account up to valuedAt; absent on older records.
   invested?: number | null;
   valuedAt: string;
+  // What the value is made of, largest first; what they leave of it is not
+  // broken down. Empty when nothing is.
+  lines: { assetId: string; value: number }[];
+  version?: number | null;
+};
+
+// Something the money is invested in, such as an ETF. It belongs to the
+// person, so one held in two accounts is one asset. Two may share a name.
+export type Asset = {
+  id: string;
+  name: string;
+  assetClass: AssetClass;
+  version?: number | null;
+};
+export type AssetInput = { id?: string; name: string; assetClass: AssetClass };
+// Omitted fields stay as they are, here and in ValuationUpdate.
+export type AssetUpdate = {
+  name?: string;
+  assetClass?: AssetClass;
+  version?: number;
+};
+// One asset's part of a valuation, as it is sent.
+export type Line = { assetId: string; value: string };
+export type ValuationInput = {
+  id?: string;
+  value: string;
+  valuedAt: string;
+  lines?: Line[];
+};
+// `lines` replaces every line, so an empty list removes them.
+export type ValuationUpdate = {
+  value?: string;
+  lines?: Line[];
+  version?: number;
 };
 
 export type AccountType = 'SAVINGS' | 'INVESTMENT';
@@ -271,6 +305,17 @@ export type ReverseBody = { occurredAt?: string };
 export type WithId<T> = T & { id?: string };
 
 export const ACCOUNT_TYPES: AccountType[] = ['SAVINGS', 'INVESTMENT'];
+
+export const ASSET_CLASSES = [
+  'STOCK',
+  'FUND',
+  'BOND',
+  'CRYPTO',
+  'CASH',
+  'RETIREMENT',
+  'OTHER',
+] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
 
 export const CATEGORIES = [
   'OTHER',

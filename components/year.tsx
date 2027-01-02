@@ -210,8 +210,8 @@ function Recap({ w, open, flow }: { w: Wealth; open: Open; flow: YearFlow }) {
       await shareChart(
         svg,
         {
+          lead: String(flow.year),
           title: say.chartTitle,
-          year: String(flow.year),
           notes: [period, inPercent ? basis : '', opened].filter(Boolean),
         },
         `wealth-${flow.year}.png`,

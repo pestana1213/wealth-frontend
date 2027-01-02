@@ -51,6 +51,8 @@ const names: Names = {
   completed: [],
   recurring: [],
   transactions: [],
+  assets: [],
+  valuations: {},
 };
 
 it('nestsEveryDependantUnderTheChangeItStartsFrom', () => {
@@ -165,4 +167,49 @@ it('namesARefusedCompletionByItsExpenseWhenTheGoalIsGone', () => {
       names,
     ).text,
   ).toBe(t().couldntSync.completeGoalFor('Boat', money(10)));
+});
+
+it('saysWhichValueOrAssetAChangeIsAbout', () => {
+  const held: Names = {
+    ...names,
+    assets: [{ id: 's1', name: 'World', assetClass: 'FUND' }],
+    valuations: {
+      a2: [
+        {
+          id: 'v1',
+          accountId: 'a2',
+          value: 100,
+          invested: 90,
+          valuedAt: '2026-06-30',
+          lines: [],
+        },
+      ],
+    },
+  };
+  const change = (call: Refused['call'], args: unknown[]) =>
+    said({ ...refused('a', 'No'), call, args }, held);
+  const say = t().couldntSync;
+  expect(change('updateValuation', ['a2', 'v1', { value: '120' }])).toEqual({
+    text: say.updateValuation('Savings'),
+    on: '2026-06-30',
+  });
+  expect(change('createAsset', [{ id: 's2', name: 'Gold' }]).text).toBe(
+    say.createAsset('Gold'),
+  );
+  expect(change('updateAsset', ['s1', { name: 'X' }]).text).toBe(
+    say.updateAsset('World'),
+  );
+
+  const stale = refused(
+    'a',
+    'stale',
+    409,
+    ['a2', 'v1', { lines: [{ assetId: 's1', value: '60.00' }], version: 1 }],
+    { id: 'v1', value: 100, lines: [{ assetId: 's1', value: 50.5 }] },
+  );
+  expect(
+    staleFields({ ...stale, call: 'updateValuation' }, held),
+  ).toMatchObject([
+    { yours: `World ${money(60)}`, theirs: `World ${money(50.5)}` },
+  ]);
 });

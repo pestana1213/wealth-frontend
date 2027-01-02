@@ -1,3 +1,4 @@
+import { wrapText } from '@/lib/chart-labels';
 import { t } from '@/lib/i18n';
 import { isNative } from '@/lib/platform';
 
@@ -8,7 +9,8 @@ import { isNative } from '@/lib/platform';
  * fonts nor its variables.
  */
 
-export type Heading = { title: string; year: string; notes: string[] };
+// `lead` is the large line over the others.
+export type Heading = { lead: string; title?: string; notes: string[] };
 
 const WIDTH = 1080;
 const PAD = 24;
@@ -53,31 +55,42 @@ function paintChart(ctx: CanvasRenderingContext2D, svg: SVGSVGElement) {
 
 export async function drawChart(
   svg: SVGSVGElement,
-  { title, year, notes }: Heading,
+  { lead, title, notes }: Heading,
 ): Promise<HTMLCanvasElement> {
   const theme = getComputedStyle(document.documentElement);
   const token = (name: string) => theme.getPropertyValue(name).trim();
   const display = token('--font-display') || 'sans-serif';
   const ui = token('--font-ui') || 'sans-serif';
+  const chart = {
+    width: Number(svg.getAttribute('width')),
+    height: Number(svg.getAttribute('height')),
+  };
   const lines = [
-    { text: year, font: `700 34px ${display}`, color: '--ink', height: 36 },
-    { text: title, font: `650 17px ${display}`, color: '--ink', height: 26 },
-    ...notes.map((text) => ({
-      text,
-      font: `400 13px ${ui}`,
-      color: '--ink-2',
-      height: 20,
-    })),
+    { text: lead, font: `700 34px ${display}`, color: '--ink', height: 36 },
+    ...(title
+      ? [
+          {
+            text: title,
+            font: `650 17px ${display}`,
+            color: '--ink',
+            height: 26,
+          },
+        ]
+      : []),
+    ...notes
+      .flatMap((note) => wrapText(note, 13, chart.width))
+      .map((text) => ({
+        text,
+        font: `400 13px ${ui}`,
+        color: '--ink-2',
+        height: 20,
+      })),
   ];
   // A font the page has not used yet is not loaded.
   await Promise.all(
     lines.map(({ font, text }) => document.fonts?.load(font, text)),
   ).catch(() => undefined);
 
-  const chart = {
-    width: Number(svg.getAttribute('width')),
-    height: Number(svg.getAttribute('height')),
-  };
   const head = lines.reduce((sum, line) => sum + line.height, 0) + 14;
   const width = chart.width + PAD * 2;
   const scale = Math.max(2, WIDTH / width);

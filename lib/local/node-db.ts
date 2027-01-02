@@ -1,5 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
 import { serialize, type Db, type SqlValue } from '@/lib/local/db';
+
+// Asked of Node rather than imported: on Node 22, Vite refuses the import in a
+// test that runs in jsdom.
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
 
 // SQLite in Node, for tests. Not bundled into the app.
 export function openNodeDb(path = ':memory:'): Db {

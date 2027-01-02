@@ -26,6 +26,9 @@ const WRITES = [
   'createAccount',
   'updateAccount',
   'createValuation',
+  'updateValuation',
+  'createAsset',
+  'updateAsset',
   'createBucket',
   'updateBucket',
   'archiveBucket',
@@ -88,7 +91,20 @@ const store = vi.hoisted(() => {
       totalPages: 0,
       totalElements: 0,
     }),
-    valuations: async () => [],
+    valuations: async () => [
+      {
+        id: 'v1',
+        accountId: 'a1',
+        value: 3900,
+        invested: 1000,
+        valuedAt: '2026-06-30',
+        lines: [{ assetId: 's1', value: 3000 }],
+        version: 2,
+      },
+    ],
+    assets: async () => [
+      { id: 's1', name: 'World', assetClass: 'FUND', version: 1 },
+    ],
     recurring: async () => [
       {
         id: 'r1',
@@ -322,6 +338,7 @@ afterEach(() => {
   localStorage.clear();
   location.hash = '';
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 it('showsNoIndicatorWhileEverythingIsSent', async () => {
@@ -646,6 +663,83 @@ it('redoesAnAccountEdit', async () => {
   );
   await act(async () => button(t().common.save)!.click());
   expect(redone.updateAccount).toHaveBeenCalledWith('a1', { name: 'Daily' });
+});
+
+it('redoesAStaleCorrectionAfterShowingWhatItReplaces', async () => {
+  // Only accounts with a value have values to read.
+  const reads = store as unknown as { dashboard: () => Promise<Dashboard> };
+  const shown = structuredClone(await reads.dashboard());
+  Object.assign(shown.accounts[0], {
+    type: 'INVESTMENT',
+    marketValue: 3900,
+    investedMoney: 1000,
+  });
+  vi.spyOn(reads, 'dashboard').mockResolvedValue(shown);
+  const current = {
+    id: 'v1',
+    value: 3900,
+    lines: [{ assetId: 's1', value: 3000 }],
+    version: 2,
+  };
+  refusing([
+    refusal(
+      'e7',
+      'updateValuation',
+      ['a1', 'v1', { value: '4100.00', version: 1 }],
+      409,
+      'stale',
+      current,
+    ),
+  ]);
+  await mount();
+  await openList();
+  expect(entry(t().couldntSync.updateValuation('Everyday'))).toBeDefined();
+  // Offered once the values have been read.
+  await vi.waitFor(() => expect(button(t().couldntSync.redo)).toBeDefined());
+  await act(async () => button(t().couldntSync.redo)!.click());
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector<HTMLInputElement>(
+        'form input[inputmode="decimal"]',
+      )?.value,
+    ).toBe('4,100.00'),
+  );
+  await act(async () => button(t().holdings.review)!.click());
+  expect(document.body.textContent).toContain(
+    t().holdings.change(day('2026-06-30'), money(3900), money(4100)),
+  );
+  await act(async () => button(t().common.save)!.click());
+  expect(store.redo).toHaveBeenCalledWith('e7');
+  expect(redone.updateValuation).toHaveBeenCalledWith('a1', 'v1', {
+    value: '4100.00',
+    version: 2,
+  });
+});
+
+it('redoesAnAssetEdit', async () => {
+  refusing([
+    refusal(
+      'e8',
+      'updateAsset',
+      ['s1', { name: 'World index', version: 0 }],
+      409,
+      'stale',
+      { id: 's1', name: 'World', assetClass: 'FUND', version: 1 },
+    ),
+  ]);
+  await mount();
+  await openList();
+  await act(async () => button(t().couldntSync.redo)!.click());
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector<HTMLInputElement>('form input[maxlength="255"]')
+        ?.value,
+    ).toBe('World index'),
+  );
+  await act(async () => button(t().common.save)!.click());
+  expect(redone.updateAsset).toHaveBeenCalledWith('s1', {
+    name: 'World index',
+  });
 });
 
 it('redoesAConfirmAndASkip', async () => {
