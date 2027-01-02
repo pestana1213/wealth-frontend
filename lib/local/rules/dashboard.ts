@@ -103,6 +103,7 @@ export function dashboard(
       ({ account, buckets, allocated, valuation }): Account => ({
         id: account.id,
         name: account.name,
+        type: account.type,
         currentAmount: toEuros(account.balance),
         allocatedAmount: toEuros(allocated),
         availableAmount: toEuros(minus(account.balance, allocated)),

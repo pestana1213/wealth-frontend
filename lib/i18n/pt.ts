@@ -884,6 +884,7 @@ export const pt: Messages = {
     yours: (year) => `O teu ${year}`,
     cardText: 'Vê de onde veio o teu dinheiro e para onde foi.',
     see: 'Ver o meu ano',
+    hideCard: 'Fechar',
     pick: 'Ano',
     period: (from, to) => `De ${from} a ${to}`,
     chartTitle: 'Para onde foi o dinheiro',

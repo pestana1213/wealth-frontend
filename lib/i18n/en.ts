@@ -915,6 +915,7 @@ export const en = {
     yours: (year: number) => `Your ${year}`,
     cardText: 'See where your money came from and where it went.',
     see: 'See my year',
+    hideCard: 'Close',
     pick: 'Year',
     period: (from: string, to: string) => `From ${from} to ${to}`,
     chartTitle: 'Where the money went',

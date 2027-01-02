@@ -53,6 +53,7 @@ const store = vi.hoisted(() => {
       {
         id: 'a1',
         name: 'Everyday',
+        type: 'SAVINGS',
         currentAmount: 1000,
         allocatedAmount: 400,
         availableAmount: 600,
@@ -72,6 +73,7 @@ const store = vi.hoisted(() => {
       {
         id: 'a2',
         name: 'Broker',
+        type: 'INVESTMENT',
         currentAmount: 500,
         allocatedAmount: 0,
         availableAmount: 500,

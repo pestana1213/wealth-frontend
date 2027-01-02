@@ -300,10 +300,17 @@ describe('the Year screen', () => {
 });
 
 describe('the card on Home', () => {
-  const card = (years: number[], prominent: boolean) =>
+  const onSeen = vi.fn();
+  const card = (years: number[], prominent: boolean, seen = 0) =>
     act(async () =>
       root.render(
-        <YearCard w={wealth(null, { years })} go={go} prominent={prominent} />,
+        <YearCard
+          w={wealth(null, { years })}
+          go={go}
+          prominent={prominent}
+          seen={seen}
+          onSeen={onSeen}
+        />,
       ),
     );
 
@@ -317,8 +324,25 @@ describe('the card on Home', () => {
     await press(t().year.see);
     expect(pickYear).toHaveBeenCalledWith(2026);
     expect(go).toHaveBeenCalledWith('inicio', 'ano');
+    expect(onSeen).toHaveBeenCalledWith(2026);
     await card([2027, 2026], false);
     expect(host.textContent).toBe('');
+  });
+
+  it('isARowInJanuaryOnceSeenAndProminentAgainTheNextYear', async () => {
+    vi.useFakeTimers({
+      now: new Date('2027-01-15T12:00:00'),
+      toFake: ['Date'],
+    });
+    await card([2027, 2026], true, 2026);
+    expect(host.textContent).toBe('');
+    await card([2027, 2026], false, 2026);
+    expect(host.querySelector('.nudge')!.textContent).toContain(
+      t().year.yours(2026),
+    );
+    vi.setSystemTime(new Date('2028-01-02T12:00:00'));
+    await card([2028, 2027, 2026], true, 2026);
+    expect(host.textContent).toContain(t().year.yours(2027));
   });
 
   it('isARowForTheRestOfTheYearAndNothingWithoutData', async () => {

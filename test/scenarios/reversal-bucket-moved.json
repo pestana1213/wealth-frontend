@@ -53,6 +53,7 @@
       {
         "id": "@account:First",
         "name": "First",
+        "type": "SAVINGS",
         "currentAmount": 75,
         "allocatedAmount": 0,
         "availableAmount": 75,
@@ -63,6 +64,7 @@
       {
         "id": "@account:Second",
         "name": "Second",
+        "type": "SAVINGS",
         "currentAmount": 0,
         "allocatedAmount": 0,
         "availableAmount": 0,

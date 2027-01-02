@@ -163,3 +163,38 @@ it('showsTheYearPickedAndReloadsItWithTheRest', async () => {
   await vi.waitFor(() => expect(host.textContent).toContain(money(73)));
   expect(store.yearFlow).toHaveBeenLastCalledWith(2025);
 });
+
+const bigCard = () => host.querySelector('#year-card-title');
+const row = () =>
+  [...host.querySelectorAll('.nudge')].find((item) =>
+    item.textContent?.includes(t().year.yours(2026)),
+  );
+const reopen = async () => {
+  act(() => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(<Page />));
+  await vi.waitFor(() => expect(row()).toBeDefined());
+};
+
+it('theBigCardClosesIntoARowAndStaysClosed', async () => {
+  await vi.waitFor(() => expect(bigCard()).not.toBeNull());
+  expect(row()).toBeUndefined();
+  await act(async () =>
+    bigCard()!
+      .closest('section')!
+      .querySelector<HTMLButtonElement>('header button')!
+      .click(),
+  );
+  expect(bigCard()).toBeNull();
+  expect(row()).toBeDefined();
+  await reopen();
+  expect(bigCard()).toBeNull();
+});
+
+it('theBigCardIsGoneOnceTheYearWasOpened', async () => {
+  await openYear();
+  await act(async () => history.back());
+  await vi.waitFor(() => expect(onHome()).toBe(true));
+  expect(bigCard()).toBeNull();
+  expect(row()).toBeDefined();
+});

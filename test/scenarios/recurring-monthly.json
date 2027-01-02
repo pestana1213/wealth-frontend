@@ -119,6 +119,7 @@
       {
         "id": "@account:Main",
         "name": "Main",
+        "type": "SAVINGS",
         "currentAmount": 1000,
         "allocatedAmount": 0,
         "availableAmount": 1000,

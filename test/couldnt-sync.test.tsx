@@ -55,6 +55,7 @@ const store = vi.hoisted(() => {
       {
         id: 'a1',
         name: 'Everyday',
+        type: 'SAVINGS',
         currentAmount: 1000,
         allocatedAmount: 400,
         availableAmount: 600,
