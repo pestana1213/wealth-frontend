@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { textWidth, wrapText } from '@/lib/chart-labels';
 import { flowSides, toSankey, type FlowGraph } from '@/lib/sankey';
 import type { YearFlow } from '@/lib/store/types';
+import { CATEGORIES } from '@/lib/types';
 import { featuredYear, percentText, savingsRate } from '@/lib/year';
 
 const flow = (extra: Partial<YearFlow> = {}): YearFlow => ({
@@ -131,30 +132,98 @@ describe('toSankey', () => {
     expect(to[4].folded).toBe(16);
   });
 
-  it('putsAGroupBetweenTheTotalAndItsCategories', () => {
+  const grouped = flow({
+    income: [{ category: 'SALARY', amount: 1000.1 }],
+    expenses: [
+      { category: 'FUEL', amount: 60.05 },
+      { category: 'HOUSE', amount: 500.33 },
+      { category: 'EMERGENCY', amount: 90 },
+      { category: 'CAR', amount: 40.02 },
+      { category: 'UTILITIES', amount: 70.1 },
+      { category: 'GROCERIES', amount: 95.3 },
+    ],
+    saved: 144.3,
+  });
+  const to = (graph: FlowGraph) =>
+    graph.nodes
+      .filter((node) => node.side === 'to')
+      .map((node) => [node.key ?? node.kind, node.amount]);
+
+  it('addsTheExpensesUpInTheirGroupsLargestFirst', () => {
+    const graph = toSankey(grouped);
+    expectBalanced(graph);
+    expect(to(graph)).toEqual([
+      ['HOME', 570.43],
+      ['TRANSPORT', 100.07],
+      // The only food: nothing more to open.
+      ['GROCERIES', 95.3],
+      ['EMERGENCY', 90],
+      ['saved', 144.3],
+    ]);
+    expect(graph.open).toBeUndefined();
+  });
+
+  it('drawsAnOpenGroupAsItsCategoriesWhereItStood', () => {
+    const graph = toSankey(grouped, { open: 'TRANSPORT' });
+    expectBalanced(graph);
+    expect(to(graph)).toEqual([
+      ['HOME', 570.43],
+      ['FUEL', 60.05],
+      ['CAR', 40.02],
+      ['GROCERIES', 95.3],
+      ['EMERGENCY', 90],
+      ['saved', 144.3],
+    ]);
+    expect(graph.open).toMatchObject({ key: 'TRANSPORT', amount: 100.07 });
+    // A group the year does not have, or with nothing more to show.
+    for (const open of ['LEISURE', 'FOOD'])
+      expect(toSankey(grouped, { open })).toEqual(toSankey(grouped));
+  });
+
+  it('balancesWithEveryCategoryUsedWhicheverGroupIsOpen', () => {
+    const every = flow({
+      income: [{ category: 'SALARY', amount: 5000 }],
+      expenses: CATEGORIES.map((category, index) => ({
+        category,
+        amount: 10.01 + index * 7.77,
+      })),
+      invested: [1, 2, 3, 4].map((n) => ({ accountId: `a${n}`, amount: n })),
+    });
+    const spent = sum(every.expenses.map((entry) => entry.amount));
+    every.saved = (500000 - spent - 1000) / 100;
+    expectBalanced(toSankey(every));
+    for (const open of ['HOME', 'FOOD', 'TRANSPORT', 'LEISURE', 'PERSONAL']) {
+      const graph = toSankey(every, { open });
+      expectBalanced(graph);
+      // All of an open group's categories are drawn, none added up in "more".
+      const drawn = graph.nodes.map((node) => node.key);
+      for (const { key } of graph.open!.members!) expect(drawn).toContain(key);
+      expect(sum(graph.open!.members!.map((node) => node.amount))).toBe(
+        cents(graph.open!.amount),
+      );
+    }
+  });
+
+  it('keepsTheRefundOfACategoryOutOfItsGroup', () => {
     const graph = toSankey(
       flow({
-        income: [{ category: 'OTHER', amount: 10.3 }],
+        income: [{ category: 'SALARY', amount: 100 }],
         expenses: [
-          { category: 'HOUSE', amount: 5.1 },
-          { category: 'CAR', amount: 3.2 },
-          { category: 'EMERGENCY', amount: 2 },
+          { category: 'FUEL', amount: 30 },
+          { category: 'TRANSIT', amount: 20 },
+          { category: 'CAR', amount: -15.5 },
         ],
+        saved: 65.5,
       }),
-      { groupOf: (key) => (key === 'EMERGENCY' ? undefined : 'Living') },
     );
     expectBalanced(graph);
-    const at = (id: string) => graph.nodes.findIndex((n) => n.id === id);
-    expect(graph.links).toContainEqual({
-      source: at('total'),
-      target: at('group:Living'),
-      value: 8.3,
-    });
-    expect(graph.links).toContainEqual({
-      source: at('group:Living'),
-      target: at('to:expense:CAR'),
-      value: 3.2,
-    });
+    expect(to(graph)).toEqual([
+      ['TRANSPORT', 50],
+      ['saved', 65.5],
+    ]);
+    expect(
+      graph.nodes.filter((node) => node.side === 'from').map((n) => n.key),
+    ).toEqual(['SALARY', 'CAR']);
   });
 
   it('isEmptyWhenNoMoneyMoved', () => {

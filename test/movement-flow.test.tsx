@@ -1,9 +1,22 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MovementFlow, NewAccount, recordedText } from '@/components/flows';
-import { setLanguage } from '@/lib/i18n';
-import type { Account, Bucket } from '@/lib/types';
+import {
+  MovementFlow,
+  NewAccount,
+  recordedText,
+  RecurringSheet,
+  TransactionSheet,
+} from '@/components/flows';
+import { categoriesFor } from '@/lib/categories';
+import { setLanguage, t } from '@/lib/i18n';
+import {
+  categoryLabel,
+  type Account,
+  type Bucket,
+  type Recurring,
+  type Transaction,
+} from '@/lib/types';
 import type { Wealth } from '@/lib/use-wealth';
 
 const plain = (text: string | null | undefined) =>
@@ -75,6 +88,7 @@ function type(text: string) {
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
+  setLanguage('en');
   if (host?.isConnected) {
     act(() => root.unmount());
     host.remove();
@@ -182,5 +196,152 @@ describe('the new account form', () => {
       vi.advanceTimersByTime(1000);
     });
     expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+const offered = () =>
+  [...picker(t().common.category).querySelectorAll('.chip')].map(
+    (item) => item.textContent,
+  );
+const labels = (type: 'INCOME' | 'EXPENSE', ...also: string[]) =>
+  categoriesFor(type, ...also).map(categoryLabel);
+const chosen = () =>
+  picker(t().common.category).querySelector('[aria-pressed="true"]')
+    ?.textContent;
+
+describe('the categories a form offers', () => {
+  const draw = (node: React.ReactNode) => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root.render(node));
+  };
+  const base = {
+    places: { accounts, buckets: [groceries, trips] },
+    data: { accounts },
+    buckets: [groceries, trips],
+    busy: false,
+    error: '',
+    device: 'd1',
+    summary: { accountOf: () => undefined },
+    loaded: {},
+    want: () => () => {},
+    setError: () => {},
+  };
+  const movement = (extra: Partial<Transaction> = {}): Transaction => ({
+    transactionId: 'm1',
+    source: { id: 'a1', name: 'Bank', type: 'ACCOUNT' },
+    destination: null,
+    transactionAmount: 12,
+    type: 'EXPENSE',
+    category: 'OTHER',
+    occurredAt: '2026-12-01',
+    description: 'Lunch',
+    deviceId: 'd1',
+    ...extra,
+  });
+  const recategorize = vi.fn(async () => true);
+  const sheet = (item: Transaction) =>
+    draw(
+      <TransactionSheet
+        w={
+          {
+            ...base,
+            transactions: [item],
+            recategorize,
+          } as unknown as Wealth
+        }
+        open={() => {}}
+        close={close}
+        id="m1"
+      />,
+    );
+
+  it('areThoseOfTheMovementsType', () => {
+    for (const [preset, type] of [
+      ['EXPENSE', 'EXPENSE'],
+      ['INCOME', 'INCOME'],
+    ] as const) {
+      draw(
+        <MovementFlow
+          w={{ ...base, record } as unknown as Wealth}
+          open={() => {}}
+          close={close}
+          preset={preset}
+        />,
+      );
+      act(() => button(t().movementForm.noteAndCategory)!.click());
+      // The form starts at Other, which both lists have.
+      expect(offered()).toEqual(labels(type));
+      act(() => root.unmount());
+      host.remove();
+    }
+  });
+
+  it('keepARecurringsOwnCategoryOutsideItsType', () => {
+    const item = {
+      id: 'r1',
+      name: 'Dividends',
+      fromAccountId: null,
+      fromBucketId: null,
+      toAccountId: 'a2',
+      toBucketId: null,
+      transactionAmount: 5,
+      type: 'INCOME',
+      category: 'CAR',
+      frequency: 'MONTHLY',
+      day: 1,
+      startsOn: '2026-10-01',
+      endsOn: null,
+      mode: 'CONFIRM',
+      nextOn: '2027-01-01',
+    } as Recurring;
+    draw(
+      <RecurringSheet
+        w={{ ...base, recurring: [item], due: [] } as unknown as Wealth}
+        open={() => {}}
+        close={close}
+        id="r1"
+      />,
+    );
+    act(() => button(t().recurringSheet.edit)!.click());
+    expect(offered()).toEqual(labels('INCOME', 'CAR'));
+    expect(chosen()).toBe('Car');
+  });
+
+  it('changeAPastMovementsAndCloseItsSheet', async () => {
+    recategorize.mockClear();
+    sheet(movement({ type: 'INCOME', category: 'HOUSE' }));
+    act(() => button(t().transactionSheet.changeCategory)!.click());
+    expect(offered()).toEqual(labels('INCOME', 'HOUSE'));
+    expect(chosen()).toBe('Housing');
+    act(() => button('Salary')!.click());
+    // The one it had can still be picked again.
+    expect(offered()).toContain('Housing');
+    await act(async () => button(t().common.save)!.click());
+    expect(recategorize).toHaveBeenCalledWith('m1', 'SALARY', undefined);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('sendNothingWhenTheCategoryStaysAndForgetAChoiceOnCancel', async () => {
+    recategorize.mockClear();
+    sheet(movement());
+    const change = () =>
+      act(() => button(t().transactionSheet.changeCategory)!.click());
+    change();
+    act(() => button('Fuel')!.click());
+    act(() => button(t().common.cancel)!.click());
+    change();
+    expect(chosen()).toBe('Other');
+    await act(async () => button(t().common.save)!.click());
+    expect(recategorize).not.toHaveBeenCalled();
+  });
+
+  it('areNotOfferedOnAReversal', () => {
+    sheet(movement({ reversalOf: 'm0' }));
+    expect(button(t().transactionSheet.changeCategory)).toBeUndefined();
   });
 });

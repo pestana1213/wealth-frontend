@@ -110,7 +110,7 @@ describe('the Year screen', () => {
     );
     expect(rows('from')).toEqual([`Other${money(2000)}`]);
     expect(rows('to')).toEqual([
-      `Home${money(500)}`,
+      `Housing${money(500)}`,
       `Broker${money(1000)}`,
       `${t().year.saved}${money(500)}`,
     ]);
@@ -131,7 +131,7 @@ describe('the Year screen', () => {
       }),
     );
     expect(rows('from')).toEqual([
-      `${t().year.refund('Home')}${money(100)}`,
+      `${t().year.refund('Housing')}${money(100)}`,
       `${t().year.fromAccount('Broker')}${money(250)}`,
     ]);
     expect(rows('to')).toEqual([
@@ -147,6 +147,78 @@ describe('the Year screen', () => {
       t().year.ofTotal,
     );
     expect(rows('from')[1]).toContain('71.4%');
+  });
+
+  const transport = (extra: Partial<YearFlow> = {}) =>
+    flow({
+      expenses: [
+        { category: 'FUEL', amount: 250.25 },
+        { category: 'GROCERIES', amount: 149.75 },
+        { category: 'CAR', amount: 100 },
+      ],
+      ...extra,
+    });
+  const groups = () => [
+    ...host.querySelectorAll<SVGElement>('.flow-chart [role="button"]'),
+  ];
+  const click = (element: Element) =>
+    act(async () => {
+      element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+  it('opensAGroupIntoItsCategoriesAndClosesItAgain', async () => {
+    await show(transport());
+    expect(host.textContent).toContain(t().year.tapGroup);
+    expect(chartTexts()).toEqual(
+      expect.arrayContaining(['Transport', money(350.25), 'Groceries']),
+    );
+    expect(chartTexts()).not.toContain('Fuel');
+    // Groceries is the only food: nothing to tap.
+    expect(groups().map((item) => item.getAttribute('aria-label'))).toEqual([
+      `${t().year.openGroup('Transport')}: ${money(350.25)}`,
+    ]);
+    await click(groups()[0]);
+    expect(chartTexts()).toEqual(
+      expect.arrayContaining(['Fuel', money(250.25), 'Car', money(100)]),
+    );
+    expect(chartTexts()).not.toContain('Transport');
+    expect(host.querySelector('.year-group b')!.textContent).toBe(
+      `Transport: ${money(350.25)}`,
+    );
+    await press(t().year.allGroups);
+    expect(chartTexts()).toContain('Transport');
+  });
+
+  it('opensAGroupFromTheKeyboardAndFromItsBand', async () => {
+    await show(transport());
+    await act(async () => {
+      groups()[0].dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      );
+    });
+    expect(chartTexts()).toContain('Fuel');
+    await press(t().year.allGroups);
+    await click(host.querySelector('.flow-chart path.flow-group')!);
+    expect(chartTexts()).toContain('Fuel');
+  });
+
+  it('listsEachGroupWithItsCategoriesUnderIt', async () => {
+    await show(transport());
+    const list = host.querySelector('[aria-labelledby="year-to"] .year-list')!;
+    const top = [...list.children].map(
+      (item) => item.firstElementChild!.textContent,
+    );
+    expect(top).toEqual([
+      `Transport${money(350.25)}`,
+      `Groceries${money(149.75)}`,
+      `Broker${money(1000)}`,
+      `${t().year.saved}${money(500)}`,
+    ]);
+    expect(
+      [...list.children[0].querySelectorAll('ul li')].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual([`Fuel${money(250.25)}`, `Car${money(100)}`]);
   });
 
   it('switchesTheChartAndListsToPercentagesOfTheIncome', async () => {
@@ -306,6 +378,33 @@ describe('the shared image', () => {
       t().year.period(day('2026-03-12'), day('2026-12-31')),
     ]);
     expect(written).toContain(money(1000));
+  });
+
+  it('showsTheOpenGroupAsTheScreenDoes', async () => {
+    const written = fakeCanvas();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(() => 'blob:year');
+    await show(
+      flow({
+        expenses: [
+          { category: 'CAR', amount: 100 },
+          { category: 'FUEL', amount: 400 },
+        ],
+      }),
+    );
+    await act(async () => {
+      host
+        .querySelector('.flow-chart [role="button"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const shown = chartTexts();
+    await press(t().year.share);
+    await vi.waitFor(() => expect(click).toHaveBeenCalledOnce());
+    expect(written).toContain(`Transport: ${money(500)}`);
+    expect(written).toEqual(expect.arrayContaining(shown));
+    expect(shown).toContain('Fuel');
   });
 
   it('hasNoAmountInPercentages', async () => {

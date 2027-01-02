@@ -187,10 +187,17 @@ describe('makeExplicit', () => {
   it('names the oldest due occurrence for confirm and skip', async () => {
     expect(
       await explicit('confirmOccurrence', [rent, { transactionAmount: '9' }]),
-    ).toEqual([rent, { transactionAmount: '9', occurrenceOn: '2026-10-01' }]);
+    ).toEqual([
+      rent,
+      {
+        id: expect.stringMatching(UUID),
+        transactionAmount: '9',
+        occurrenceOn: '2026-10-01',
+      },
+    ]);
     expect(await explicit('confirmOccurrence', [rent])).toEqual([
       rent,
-      { occurrenceOn: '2026-10-01' },
+      { id: expect.stringMatching(UUID), occurrenceOn: '2026-10-01' },
     ]);
     expect(await explicit('skipOccurrence', [rent])).toEqual([
       rent,
@@ -205,7 +212,7 @@ describe('makeExplicit', () => {
     const unknown = uuidv7();
     expect(await explicit('confirmOccurrence', [unknown])).toEqual([
       unknown,
-      {},
+      { id: expect.stringMatching(UUID) },
     ]);
     await store.updateRecurring(rent, { mode: 'AUTO' });
     expect(await explicit('skipOccurrence', [rent])).toEqual([rent, {}]);
@@ -259,6 +266,7 @@ describe('makeExplicit', () => {
   it('leaves calls with nothing implicit as they are', async () => {
     for (const [call, args] of [
       ['archiveBucket', [house]],
+      ['updateTransaction', [uuidv7(), { category: 'FUEL' }]],
       ['deleteGoal', [goal]],
       ['deleteGoalPhoto', [goal, uuidv7()]],
       ['completeGoal', [goal, { completedOn: TODAY }]],
@@ -291,7 +299,15 @@ describe('applying explicit args in an outer transaction', () => {
 
   it('applies the call and the outbox entry together', async () => {
     const made = await apply('confirmOccurrence', [rent]);
-    expect(made).toEqual([rent, { occurrenceOn: '2026-10-01' }]);
+    expect(made).toEqual([
+      rent,
+      { id: expect.stringMatching(UUID), occurrenceOn: '2026-10-01' },
+    ]);
+    // The movement it recorded is the one the args name.
+    const { content } = await store.transactions(0);
+    expect(content.map((item) => item.transactionId)).toContain(
+      (made[1] as { id: string }).id,
+    );
     expect((await store.recurring())[0].nextOn).toBe('2026-11-01');
     const [entry] = await db.query<{ call: string; args: string }>(
       'SELECT call, args FROM outbox',
@@ -338,6 +354,7 @@ describe('applying explicit args in an outer transaction', () => {
 // Every write call compiles as a WriteCall, and every WriteCall is a method.
 const _calls: Record<WriteCall, keyof WealthStore> = {
   createTransaction: 'createTransaction',
+  updateTransaction: 'updateTransaction',
   reverseTransaction: 'reverseTransaction',
   createAccount: 'createAccount',
   updateAccount: 'updateAccount',

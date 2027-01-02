@@ -795,7 +795,9 @@ function canonical(
         to: row.to,
         amount: row.amount,
         type: row.type,
-        category: row.category,
+        // A reversal counts under its original's category. Its own is what
+        // that was when it was made: here, or as the move replays it.
+        category: original ? null : row.category,
         occurredAt: row.occurredAt,
         description:
           original && row.description === `Reversal of ${original.id}`

@@ -16,6 +16,7 @@ import type {
   ReverseBody,
   SkipBody,
   TransactionPage,
+  TransactionUpdate,
   Valuation,
   WithId,
 } from '@/lib/types';
@@ -27,6 +28,8 @@ export interface WealthStore {
   dashboard(): Promise<Dashboard>; // already normalized
   transactions(page: number): Promise<TransactionPage>;
   createTransaction(input: WithId<Movement>): Promise<void>;
+  // Changes the category and nothing else; the last change wins.
+  updateTransaction(id: string, body: TransactionUpdate): Promise<void>;
   reverseTransaction(id: string, body?: ReverseBody): Promise<void>;
   createAccount(input: {
     id?: string;

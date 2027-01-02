@@ -21,6 +21,7 @@ type Round = { waiting: number; refused: number; offline: boolean };
 
 const WRITES = [
   'createTransaction',
+  'updateTransaction',
   'reverseTransaction',
   'createAccount',
   'updateAccount',
@@ -485,6 +486,102 @@ it('redoesAMovementWithASmallerAmount', async () => {
     occurredAt: '2026-12-04',
   });
   expect(store.createTransaction).not.toHaveBeenCalled();
+});
+
+it('redoesAMovementWithTheCategoryItWasGivenAfterwards', async () => {
+  const change = refusal(
+    'e9',
+    'updateTransaction',
+    ['m1', { category: 'TRAVEL' }],
+    null,
+    'depends on e1',
+  );
+  refusing([spend, change]);
+  await mount();
+  await openList();
+  expect(entry(t().couldntSync.updateTransaction('Travel'))).toBeDefined();
+  await act(async () => button(t().couldntSync.redo)!.click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(t().couldntSync.redoing),
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLFormElement>('form')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+  );
+  expect(redone.createTransaction).toHaveBeenCalledWith(
+    expect.objectContaining({ category: 'TRAVEL' }),
+  );
+});
+
+it('redoesACategoryChangeOfAMovementInTheHistory', async () => {
+  const transactions = store.transactions;
+  store.transactions = vi.fn(async () => ({
+    content: [
+      {
+        transactionId: 'm7',
+        source: { id: 'a1', name: 'Everyday', type: 'ACCOUNT' as const },
+        destination: null,
+        transactionAmount: 12,
+        type: 'EXPENSE' as const,
+        category: 'OTHER',
+        occurredAt: '2026-12-01',
+        description: 'Lunch',
+        deviceId: null,
+      },
+    ],
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+  })) as unknown as typeof transactions;
+  try {
+    refusing([
+      refusal(
+        'e7',
+        'updateTransaction',
+        ['m7', { category: 'RESTAURANTS' }],
+        400,
+        'No',
+      ),
+      // One whose movement is no longer there has nothing to fill in.
+      refusal(
+        'e8',
+        'updateTransaction',
+        ['gone', { category: 'FUEL' }],
+        404,
+        'Transaction not found',
+      ),
+    ]);
+    await mount();
+    await openList();
+    const say = t().couldntSync;
+    await vi.waitFor(() =>
+      expect(
+        entry(say.updateTransactionOf('Lunch', '€12.00', 'Restaurants')),
+      ).toBeDefined(),
+    );
+    const gone = entry(say.updateTransaction('Fuel'))!;
+    expect(button(say.redo, gone)).toBeUndefined();
+    expect(button(say.discard, gone)).toBeDefined();
+    await act(async () => button(say.redo)!.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(say.redoing),
+    );
+    await act(async () =>
+      document
+        .querySelector<HTMLFormElement>('form')!
+        .dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        ),
+    );
+    expect(store.redo).toHaveBeenCalledWith('e7');
+    expect(redone.updateTransaction).toHaveBeenCalledWith('m7', {
+      category: 'RESTAURANTS',
+    });
+  } finally {
+    store.transactions = transactions;
+  }
 });
 
 it('redoesAStaleBucketEditFromTheFilledForm', async () => {

@@ -24,6 +24,7 @@ export type WriteCall = Exclude<keyof WealthStore, Read>;
 
 export const WRITE_CALLS: readonly WriteCall[] = [
   'createTransaction',
+  'updateTransaction',
   'reverseTransaction',
   'createAccount',
   'updateAccount',
@@ -108,7 +109,7 @@ async function withExpense(tx: Db, id: unknown, body: Body): Promise<Body> {
 }
 
 // The args of `call` with every implicit value made explicit: an id for each
-// create and for a completed goal's expense, a date for a reversal and for a
+// create, for a confirmed movement and for a completed goal's expense, a date for a reversal and for a
 // goal's reopening, the occurrence for confirm and skip, asOf
 // for a recurring's edit, and the version each edit is based on. Values the
 // call gives are kept. Reads the copy through `tx` and changes nothing.
@@ -148,6 +149,10 @@ export async function makeExplicit(
       return [first, await withVersion(tx, 'recurring', first, dated)];
     }
     case 'confirmOccurrence':
+      return [
+        first,
+        withId(await withOccurrence(tx, first, bodyOf(second), today)),
+      ];
     case 'skipOccurrence':
       return [first, await withOccurrence(tx, first, bodyOf(second), today)];
     case 'completeGoal':
@@ -156,6 +161,7 @@ export async function makeExplicit(
       const body = bodyOf(second);
       return [first, body.on == null ? { ...body, on: today } : body];
     }
+    case 'updateTransaction':
     case 'archiveBucket':
     case 'deleteGoal':
     case 'deleteGoalPhoto':

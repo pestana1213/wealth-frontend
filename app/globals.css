@@ -4602,6 +4602,23 @@ dialog.sheet {
 .flow-chart svg {
   display: block;
 }
+.flow-group {
+  cursor: pointer;
+}
+.flow-group:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+.year-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .year-total {
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -4611,15 +4628,28 @@ dialog.sheet {
   padding: 6px 16px;
   list-style: none;
 }
-.year-list li {
+.year-list li > div {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 11px 0;
   font-size: 14px;
 }
-.year-list li + li {
+.year-list > li + li {
   border-top: 1px solid var(--line);
+}
+/* The categories of a group, under it. */
+.year-list ul {
+  margin: 0;
+  padding: 0 0 8px 20px;
+  list-style: none;
+}
+.year-list ul div {
+  padding: 5px 0;
+  color: var(--ink-2);
+}
+.year-list ul b {
+  font-weight: 500;
 }
 .year-list span {
   flex: 1;

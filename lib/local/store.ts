@@ -24,7 +24,12 @@ import {
 } from '@/lib/local/rules/goals';
 import { historyPage, PAGE_SIZE } from '@/lib/local/rules/history';
 import { uuid } from '@/lib/local/rules/input';
-import { movementInput, record, type Posting } from '@/lib/local/rules/ledger';
+import {
+  movementInput,
+  recategorize,
+  record,
+  type Posting,
+} from '@/lib/local/rules/ledger';
 import {
   Refusal,
   type AccountRow,
@@ -598,6 +603,7 @@ export async function openLocalStore(
             [id],
           );
           // A reversal or a confirmed occurrence is never what a create made.
+          // The category may have changed since, so it is not compared.
           const outcome = repeated(
             stored && withLegs(stored),
             (row) =>
@@ -606,7 +612,6 @@ export async function openLocalStore(
               sameSide(input.fromAccountId, input.fromBucketId, row.from) &&
               sameSide(input.toAccountId, input.toBucketId, row.to) &&
               row.amount === body.amount &&
-              row.category === body.category &&
               row.occurredAt === body.occurredAt &&
               row.description === body.description,
           );
@@ -617,6 +622,16 @@ export async function openLocalStore(
           tx,
           check(record(input, places, today(), id)),
           await deviceId(tx),
+        );
+      }),
+
+    updateTransaction: (id, body) =>
+      inTransaction(async (tx) => {
+        const [stored] = await loadTransactions(tx, 'AND id = ?', [id]);
+        const category = check(recategorize(id, body, stored));
+        await tx.run(
+          'UPDATE transactions SET category = ?, updated_at = ? WHERE id = ? AND category <> ?',
+          [category, now(), id, category],
         );
       }),
 
@@ -1052,7 +1067,7 @@ export async function openLocalStore(
             await handled(tx, id, body.occurrenceOn),
             await loadPlaces(tx),
             today(),
-            uuidv7(),
+            idFor(body),
           ),
         );
         if (recorded) await writeRecorded(tx, recorded, await deviceId(tx));

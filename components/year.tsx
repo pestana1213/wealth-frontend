@@ -16,7 +16,12 @@ import { FlowChart, nodeColor, nodeName } from '@/components/year-chart';
 import { day, money, signed, today } from '@/lib/format';
 import { locale, t } from '@/lib/i18n';
 import { cancelled } from '@/lib/local/backup';
-import { flowSides, toSankey, type FlowSide } from '@/lib/sankey';
+import {
+  flowSides,
+  toSankey,
+  type FlowNode,
+  type FlowSide,
+} from '@/lib/sankey';
 import { shareChart } from '@/lib/share-image';
 import type { YearFlow } from '@/lib/store/types';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
@@ -165,9 +170,11 @@ function Recap({ w, open, flow }: { w: Wealth; open: Open; flow: YearFlow }) {
   const say = t().year;
   const { accounts } = w.data;
   const [show, setShow] = useState<Show>('amounts');
+  // The group whose categories are drawn.
+  const [group, setGroup] = useState<string>();
   const [sharing, setSharing] = useState(false);
   const chart = useRef<HTMLDivElement>(null);
-  const graph = toSankey(flow);
+  const graph = toSankey(flow, { open: group });
   const base = percentBase(flow, graph.total);
   const inPercent = show === 'percentages';
   const value = (amount: number) =>
@@ -176,6 +183,9 @@ function Recap({ w, open, flow }: { w: Wealth; open: Open; flow: YearFlow }) {
     ? say.period(day(flow.from), day(flow.to))
     : '';
   const basis = base.ofIncome ? say.ofIncome : say.ofTotal;
+  const opened = graph.open
+    ? `${nodeName(graph.open, accounts)}: ${value(graph.open.amount)}`
+    : '';
 
   async function share() {
     const svg = chart.current?.querySelector('svg');
@@ -188,7 +198,7 @@ function Recap({ w, open, flow }: { w: Wealth; open: Open; flow: YearFlow }) {
         {
           title: say.chartTitle,
           year: String(flow.year),
-          notes: [period, inPercent ? basis : ''].filter(Boolean),
+          notes: [period, inPercent ? basis : '', opened].filter(Boolean),
         },
         `wealth-${flow.year}.png`,
       );
@@ -215,11 +225,28 @@ function Recap({ w, open, flow }: { w: Wealth; open: Open; flow: YearFlow }) {
             onChange={setShow}
           />
           {inPercent && <p className="year-basis">{basis}</p>}
+          {opened ? (
+            <div className="year-group">
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setGroup(undefined)}
+              >
+                <ArrowLeft /> {say.allGroups}
+              </button>
+              <b>{opened}</b>
+            </div>
+          ) : (
+            graph.nodes.some((node) => node.kind === 'group') && (
+              <p className="year-basis">{say.tapGroup}</p>
+            )
+          )}
           <FlowChart
             graph={graph}
             accounts={accounts}
             value={value}
             label={say.chartOf(flow.year)}
+            onOpen={setGroup}
             chart={chart}
           />
           <button
@@ -295,7 +322,7 @@ function Figures({ w, flow }: { w: Wealth; flow: YearFlow }) {
   );
 }
 
-// The chart's figures as text, with nothing folded.
+// The chart's figures as text, with nothing folded and every group open.
 function FlowLists({
   w,
   flow,
@@ -313,6 +340,16 @@ function FlowLists({
     from: say.cameFrom,
     to: say.wentTo,
   };
+  const row = (node: FlowNode) => (
+    <div>
+      <i
+        className="dot"
+        style={{ ['--c' as string]: nodeColor(node, w.data.accounts) }}
+      />
+      <span>{nodeName(node, w.data.accounts)}</span>
+      <b>{value(node.amount)}</b>
+    </div>
+  );
   return (['from', 'to'] as const).map((side) => (
     <section key={side} aria-labelledby={`year-${side}`}>
       <div className="section-head">
@@ -322,14 +359,14 @@ function FlowLists({
       <ul className="card year-list">
         {sides[side].map((node) => (
           <li key={node.id}>
-            <i
-              className="dot"
-              style={{
-                ['--c' as string]: nodeColor(node, w.data.accounts),
-              }}
-            />
-            <span>{nodeName(node, w.data.accounts)}</span>
-            <b>{value(node.amount)}</b>
+            {row(node)}
+            {node.members && (
+              <ul>
+                {node.members.map((member) => (
+                  <li key={member.id}>{row(member)}</li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>

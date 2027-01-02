@@ -26,8 +26,7 @@ export const FORMAT_VERSION = 2;
 
 const timestamps =
   'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT';
-const category =
-  "category TEXT NOT NULL CHECK (category IN ('HOUSE', 'EMERGENCY', 'CAR', 'INVESTMENT', 'OTHER'))";
+const FIRST_CATEGORIES = "'HOUSE', 'EMERGENCY', 'CAR', 'INVESTMENT', 'OTHER'";
 const sides = `
   provider_account_id TEXT REFERENCES accounts(id),
   destination_account_id TEXT REFERENCES accounts(id),
@@ -38,6 +37,63 @@ const meaningfulTransfer = `
   provider_account_id IS NULL OR destination_account_id IS NULL
   OR provider_account_id <> destination_account_id
   OR source_bucket_id IS NOT destination_bucket_id`;
+
+// The two tables with a category. SQLite cannot change a CHECK, so a new
+// category makes them again (SCHEMA_V6). `later`: the columns migrations
+// have added since version 1.
+const recurringTable = (categories: string, later = '') =>
+  `CREATE TABLE recurring (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    ${sides},
+    category TEXT NOT NULL CHECK (category IN (${categories})),
+    frequency TEXT NOT NULL CHECK (frequency IN ('WEEKLY', 'MONTHLY', 'YEARLY')),
+    day INTEGER NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT,
+    mode TEXT NOT NULL CHECK (mode IN ('CONFIRM', 'AUTO')),
+    next_on TEXT,
+    ${timestamps},${later}
+    CHECK (
+      (frequency = 'WEEKLY' AND day BETWEEN 1 AND 7)
+      OR (frequency IN ('MONTHLY', 'YEARLY') AND day BETWEEN 1 AND 31)
+    ),
+    CHECK (ends_on IS NULL OR ends_on >= starts_on),
+    CHECK (
+      (provider_account_id IS NOT NULL OR destination_account_id IS NOT NULL)
+      AND (source_bucket_id IS NULL OR provider_account_id IS NOT NULL)
+      AND (destination_bucket_id IS NULL OR destination_account_id IS NOT NULL)
+    ),
+    CHECK (${meaningfulTransfer})
+  )`;
+const RECURRING_INDEX =
+  'CREATE INDEX recurring_next_on_idx ON recurring(next_on) WHERE next_on IS NOT NULL';
+const transactionsTable = (categories: string, later = '') =>
+  `CREATE TABLE transactions (
+    id TEXT PRIMARY KEY,
+    ${sides},
+    type TEXT NOT NULL CHECK (type IN ('INCOME', 'EXPENSE', 'TRANSFER')),
+    category TEXT NOT NULL CHECK (category IN (${categories})),
+    occurred_at TEXT NOT NULL,
+    description TEXT,
+    reversal_of TEXT UNIQUE REFERENCES transactions(id),
+    recurring_id TEXT REFERENCES recurring(id),
+    occurrence_on TEXT,
+    ${timestamps},${later}
+    CHECK (
+      (type = 'INCOME' AND provider_account_id IS NULL
+        AND destination_account_id IS NOT NULL AND source_bucket_id IS NULL)
+      OR (type = 'EXPENSE' AND provider_account_id IS NOT NULL
+        AND destination_account_id IS NULL AND destination_bucket_id IS NULL)
+      OR (type = 'TRANSFER' AND provider_account_id IS NOT NULL
+        AND destination_account_id IS NOT NULL)
+    ),
+    CHECK (${meaningfulTransfer}),
+    UNIQUE (recurring_id, occurrence_on),
+    CHECK (recurring_id IS NULL OR occurrence_on IS NOT NULL)
+  )`;
+const TRANSACTIONS_INDEX =
+  'CREATE INDEX transactions_date_idx ON transactions(occurred_at)';
 
 export const SCHEMA_V1: readonly string[] = [
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -65,31 +121,8 @@ export const SCHEMA_V1: readonly string[] = [
     ${timestamps}
   )`,
   `CREATE INDEX goals_bucket_idx ON goals(bucket_id)`,
-  `CREATE TABLE recurring (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    ${sides},
-    ${category},
-    frequency TEXT NOT NULL CHECK (frequency IN ('WEEKLY', 'MONTHLY', 'YEARLY')),
-    day INTEGER NOT NULL,
-    starts_on TEXT NOT NULL,
-    ends_on TEXT,
-    mode TEXT NOT NULL CHECK (mode IN ('CONFIRM', 'AUTO')),
-    next_on TEXT,
-    ${timestamps},
-    CHECK (
-      (frequency = 'WEEKLY' AND day BETWEEN 1 AND 7)
-      OR (frequency IN ('MONTHLY', 'YEARLY') AND day BETWEEN 1 AND 31)
-    ),
-    CHECK (ends_on IS NULL OR ends_on >= starts_on),
-    CHECK (
-      (provider_account_id IS NOT NULL OR destination_account_id IS NOT NULL)
-      AND (source_bucket_id IS NULL OR provider_account_id IS NOT NULL)
-      AND (destination_bucket_id IS NULL OR destination_account_id IS NOT NULL)
-    ),
-    CHECK (${meaningfulTransfer})
-  )`,
-  `CREATE INDEX recurring_next_on_idx ON recurring(next_on) WHERE next_on IS NOT NULL`,
+  recurringTable(FIRST_CATEGORIES),
+  RECURRING_INDEX,
   `CREATE TABLE recurring_skips (
     id TEXT PRIMARY KEY,
     recurring_id TEXT NOT NULL REFERENCES recurring(id),
@@ -97,30 +130,8 @@ export const SCHEMA_V1: readonly string[] = [
     ${timestamps},
     UNIQUE (recurring_id, occurrence_on)
   )`,
-  `CREATE TABLE transactions (
-    id TEXT PRIMARY KEY,
-    ${sides},
-    type TEXT NOT NULL CHECK (type IN ('INCOME', 'EXPENSE', 'TRANSFER')),
-    ${category},
-    occurred_at TEXT NOT NULL,
-    description TEXT,
-    reversal_of TEXT UNIQUE REFERENCES transactions(id),
-    recurring_id TEXT REFERENCES recurring(id),
-    occurrence_on TEXT,
-    ${timestamps},
-    CHECK (
-      (type = 'INCOME' AND provider_account_id IS NULL
-        AND destination_account_id IS NOT NULL AND source_bucket_id IS NULL)
-      OR (type = 'EXPENSE' AND provider_account_id IS NOT NULL
-        AND destination_account_id IS NULL AND destination_bucket_id IS NULL)
-      OR (type = 'TRANSFER' AND provider_account_id IS NOT NULL
-        AND destination_account_id IS NOT NULL)
-    ),
-    CHECK (${meaningfulTransfer}),
-    UNIQUE (recurring_id, occurrence_on),
-    CHECK (recurring_id IS NULL OR occurrence_on IS NOT NULL)
-  )`,
-  `CREATE INDEX transactions_date_idx ON transactions(occurred_at)`,
+  transactionsTable(FIRST_CATEGORIES),
+  TRANSACTIONS_INDEX,
   `CREATE TABLE account_valuations (
     id TEXT PRIMARY KEY,
     account_id TEXT NOT NULL REFERENCES accounts(id),
@@ -183,6 +194,48 @@ export const SCHEMA_V5: readonly string[] = [
   )`,
   `CREATE INDEX goal_photos_goal_idx ON goal_photos(goal_id)`,
   `UPDATE meta SET value = '2' WHERE key = 'format_version'`,
+];
+
+// More categories (wealth-service's migration 021). Foreign keys are on and
+// cannot be turned off inside a transaction, and dropping a table deletes its
+// rows first, which fails while others refer to them. So the rows of both
+// tables, and the skips that refer to one, are set aside; the tables are
+// emptied from the referring side up and made again; and the rows go back
+// from the referred side down. rowid keeps their order.
+const MOVED = {
+  recurring: `id, name, provider_account_id, destination_account_id,
+    source_bucket_id, destination_bucket_id, transaction_amount, category,
+    frequency, day, starts_on, ends_on, mode, next_on, created_at, updated_at,
+    deleted_at, version, pending_reason`,
+  recurring_skips:
+    'id, recurring_id, occurrence_on, created_at, updated_at, deleted_at',
+  transactions: `id, provider_account_id, destination_account_id,
+    source_bucket_id, destination_bucket_id, transaction_amount, type, category,
+    occurred_at, description, reversal_of, recurring_id, occurrence_on,
+    created_at, updated_at, deleted_at, device_id`,
+};
+const MOVED_TABLES = Object.entries(MOVED);
+const CATEGORIES_V6 = `${FIRST_CATEGORIES}, 'SALARY', 'REFUND', 'SIDE_INCOME',
+  'UTILITIES', 'HOUSEWARE', 'GROCERIES', 'RESTAURANTS', 'FUEL', 'TRANSIT',
+  'LEISURE', 'SUBSCRIPTIONS', 'TRAVEL', 'CLOTHES', 'HEALTH', 'GIFTS'`;
+export const SCHEMA_V6: readonly string[] = [
+  ...MOVED_TABLES.map(
+    ([table, columns]) =>
+      `CREATE TABLE old_${table} AS SELECT ${columns} FROM ${table} ORDER BY rowid`,
+  ),
+  `DELETE FROM transactions`,
+  `DELETE FROM recurring_skips`,
+  `DELETE FROM recurring`,
+  `DROP TABLE transactions`,
+  `DROP TABLE recurring`,
+  recurringTable(CATEGORIES_V6, ' version INTEGER, pending_reason TEXT,'),
+  RECURRING_INDEX,
+  transactionsTable(CATEGORIES_V6, ' device_id TEXT,'),
+  TRANSACTIONS_INDEX,
+  ...MOVED_TABLES.flatMap(([table, columns]) => [
+    `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM old_${table} ORDER BY rowid`,
+    `DROP TABLE old_${table}`,
+  ]),
 ];
 
 let lastMs = 0;

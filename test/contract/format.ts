@@ -1,6 +1,7 @@
 /*
- * The wealth-service contract for offline sync (plan 3, S1-S5) and for
- * spent goals (S6), written as data. Each file s1-…ts to s6-…ts is one area.
+ * The wealth-service contract for offline sync (plan 3, S1-S5), for spent
+ * goals (S6) and for categories (S12), written as data. Each file s1-…ts,
+ * s2-…ts and so on is one area.
  * An area is a list of tests, and a test is a list of HTTP requests sent in
  * order, each with the answer it must get. A test stops at the first answer
  * that differs.
@@ -56,8 +57,7 @@ export type Test = {
   // The rule, in plain words. It is the test's name.
   rule: string;
   // The service already behaves this way and must keep doing so: the app
-  // that is deployed today relies on it. Tests without it fail on today's
-  // service.
+  // that is deployed today relies on it.
   asToday?: true;
   steps: Step[];
 };

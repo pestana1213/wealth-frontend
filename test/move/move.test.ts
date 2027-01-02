@@ -374,6 +374,35 @@ describe('a move into the fake server', () => {
     expect(await achieved(other)).toEqual(await achieved(local.store));
   });
 
+  it('movesCategoriesChangedAfterwards', async () => {
+    const local = await withHistory();
+    const { transactions } = await readData(local.db);
+    // Every kind: a reversed movement, its reversal, what a recurring
+    // recorded and what a spent goal did.
+    const category = ['FUEL', 'GROCERIES', 'TRAVEL', 'GIFTS'];
+    for (const [index, row] of transactions.entries())
+      if (!row.reversalOf)
+        await local.store.updateTransaction(row.id, {
+          category: category[index % category.length],
+        });
+    const fake = await fakeServer(today);
+    const server = await serverFor(fake.send, local.files.server);
+    const prepared = await prepareMove(
+      local.db,
+      server,
+      'server-user',
+      TODAY,
+      local.files,
+    );
+    expect(await runMove(local.db, server, prepared, local.files)).toEqual([]);
+    const byPlace = async (db: Db) =>
+      (await readData(db)).transactions
+        .filter((row) => !row.reversalOf)
+        .map((row) => `${row.occurredAt} ${row.amount} ${row.category}`)
+        .sort();
+    expect(await byPlace(fake.db)).toEqual(await byPlace(local.db));
+  });
+
   it('resumedAfterStoppingTwiceSendsNothingTwice', async () => {
     const local = await withHistory();
     const fake = await fakeServer(today);

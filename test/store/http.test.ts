@@ -24,6 +24,15 @@ describe('HttpStore', () => {
     await store.createTransaction(movement);
     expect(send).toHaveBeenCalledWith('/transactions', movement, 'POST');
   });
+  it('updateTransaction', async () => {
+    const { send, store } = setup();
+    await store.updateTransaction('a/b', { category: 'FUEL' });
+    expect(send).toHaveBeenCalledWith(
+      '/transactions/a%2Fb',
+      { category: 'FUEL' },
+      'PATCH',
+    );
+  });
   it('reverseTransaction', async () => {
     const { send, store } = setup();
     await store.reverseTransaction('a/b');
@@ -180,6 +189,13 @@ describe('HttpStore', () => {
     expect(send).toHaveBeenLastCalledWith(
       '/v1/recurring/r/confirm',
       { occurredAt: '2026-12-01' },
+      'POST',
+    );
+    // The id is this device's own.
+    await store.confirmOccurrence('r', { id: 'm', occurrenceOn: '2026-12-01' });
+    expect(send).toHaveBeenLastCalledWith(
+      '/v1/recurring/r/confirm',
+      { occurrenceOn: '2026-12-01' },
       'POST',
     );
     await store.skipOccurrence('r');

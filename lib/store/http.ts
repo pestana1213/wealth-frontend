@@ -34,6 +34,7 @@ export function createHttpStore(
       normalizeDashboard(await get<Dashboard>('/dashboard')),
     transactions: (page) => get<TransactionPage>(`/transactions?page=${page}`),
     createTransaction: (input) => post('/transactions', input),
+    updateTransaction: (id, body) => patch(at('/transactions', id), body),
     reverseTransaction: (id, body) =>
       post(`${at('/transactions', id)}/reversal`, said(body)),
     createAccount: (input) => post('/accounts', input),
@@ -72,7 +73,7 @@ export function createHttpStore(
     createRecurring: (body) => post('/v1/recurring', body),
     updateRecurring: (id, body) => patch(at('/v1/recurring', id), body),
     deleteRecurring: (id) => del(at('/v1/recurring', id)),
-    confirmOccurrence: (id, body) =>
+    confirmOccurrence: (id, { id: _, ...body } = {}) =>
       post(`${at('/v1/recurring', id)}/confirm`, said(body)),
     skipOccurrence: (id, body) =>
       post(`${at('/v1/recurring', id)}/skip`, said(body)),

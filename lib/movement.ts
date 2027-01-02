@@ -1,6 +1,6 @@
 import { money } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import type { Account, Bucket, Transaction } from '@/lib/types';
+import type { Account, Bucket, MovementType, Transaction } from '@/lib/types';
 
 /*
  * A movement goes from one side to another. Each side is an account, a bucket
@@ -50,6 +50,15 @@ export type Draft = {
   occurredAt: string;
   description: string;
 };
+
+// The type two sides make, for the categories a form offers. Until both are
+// chosen it is an expense, which has the most.
+export const typeOf = (from: string, to: string): MovementType =>
+  from === OUTSIDE
+    ? 'INCOME'
+    : from && to && to !== OUTSIDE
+      ? 'TRANSFER'
+      : 'EXPENSE';
 
 // The body of POST /transactions.
 export type Movement = {

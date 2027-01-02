@@ -11,15 +11,14 @@ import {
 import type { Open, SheetState } from '@/components/flows';
 import {
   describe,
-  draftOf,
   grouped,
   reasonOf,
+  redoDraft,
   staleFields,
   type Names,
 } from '@/lib/couldnt-sync';
 import { day, moment } from '@/lib/format';
 import { t } from '@/lib/i18n';
-import type { Movement } from '@/lib/movement';
 import type { Refused } from '@/lib/store/outbox';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
 
@@ -82,9 +81,13 @@ export function redoSheet(entry: Refused, w: Wealth): SheetState | null {
     case 'createTransaction':
       return {
         kind: 'movement',
-        draft: draftOf(first as Movement),
+        draft: redoDraft(entry, w.couldntSync),
         redo: entry,
       };
+    case 'updateTransaction':
+      return w.transactions.some((item) => item.transactionId === first)
+        ? { kind: 'transaction', id: first as string, redo: entry }
+        : null;
     case 'updateAccount':
       return w.data.accounts.some((item) => item.id === first)
         ? { kind: 'account', id: first as string, redo: entry }
@@ -113,12 +116,13 @@ const namesOf = (w: Wealth): Names => ({
   goals: w.goals,
   completed: w.completed,
   recurring: w.recurring,
+  transactions: w.transactions,
 });
 
 export function SyncSheet({ w, open }: { w: Wealth; open: Open }) {
-  // The names of recurrings and spent goals, and whether an occurrence is
-  // still due to redo.
-  useNeed(w, 'recurring', 'completed');
+  // The names of recurrings, spent goals and movements, and whether an
+  // occurrence is still due to redo.
+  useNeed(w, 'recurring', 'completed', 'history');
   const { state, waiting, lastSyncedAt } = w.sync;
   const groups = grouped(w.couldntSync);
   return (

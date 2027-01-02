@@ -295,7 +295,7 @@ export default function Page() {
   ) : sheet.kind === 'bucket' ? (
     <BucketSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'transaction' ? (
-    <TransactionSheet {...props} id={sheet.id} />
+    <TransactionSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'new-account' ? (
     <NewAccount {...props} />
   ) : sheet.kind === 'new-bucket' ? (

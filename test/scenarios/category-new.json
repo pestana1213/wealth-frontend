@@ -1,0 +1,242 @@
+{
+  "name": "categories: every new one is taken, on movements and recurrings",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Main",
+          "currentAmount": "100.00"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "SALARY"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "REFUND"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "SIDE_INCOME"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "UTILITIES"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "HOUSEWARE"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "GROCERIES"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "RESTAURANTS"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "FUEL"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "TRANSIT"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "LEISURE"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "SUBSCRIPTIONS"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "TRAVEL"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "CLOTHES"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "HEALTH"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "GIFTS"
+        }
+      ]
+    },
+    {
+      "call": "createRecurring",
+      "args": [
+        {
+          "name": "Music",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "5.00",
+          "category": "SUBSCRIPTIONS",
+          "frequency": "MONTHLY",
+          "day": 1,
+          "startsOn": "@today+40"
+        }
+      ]
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        {
+          "id": "@recurring:Music",
+          "category": "SUBSCRIPTIONS"
+        }
+      ]
+    },
+    {
+      "call": "updateRecurring",
+      "args": [
+        "@recurring:Music",
+        {
+          "category": "LEISURE"
+        }
+      ]
+    },
+    {
+      "call": "recurring",
+      "returns": [
+        {
+          "category": "LEISURE"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "1.00",
+          "category": "FOOD"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "totalElements": 15
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 85,
+    "allocatedAmount": 0,
+    "availableAmount": 85,
+    "marketAmount": 85,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 85,
+        "allocatedAmount": 0,
+        "availableAmount": 85,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

@@ -76,6 +76,14 @@ The design is `docs/superpowers/specs/2026-12-31-goal-completion-design.md` in w
 - **The preview counts achieved goals and photos,** and the comparison checks each goal's completion date and expense, and each photo's goal. It does not compare bytes, because a pull does not carry them.
 - **The stored plan keeps its format,** so a move started by the version before this one resumes. As with any change made between two tries, a goal completed in between is not in that plan: with steps still to copy, the preview refuses the move as different.
 
+## F11: categories
+
+- **Migration 6 makes `transactions` and `recurring` again,** because SQLite cannot change a CHECK. Foreign keys stay on: the plugin turns them on when it opens a database, and `PRAGMA foreign_keys` does nothing inside a transaction. So the rows are set aside, the tables emptied from the referring side up, made again, and filled from the referred side down, all in the migration's one transaction.
+- **A category change waits behind its movement's create and is never folded into it.** The create may have reached the server with its answer lost, and a repeat of it does not change the category. If the create is refused, the change is refused with it, and redoing the create takes the last category chosen.
+- **A confirmed occurrence gets an id on the device that is never sent.** The server makes its own and answers with it. The copy and the changes still waiting then take the server's id, in the same transaction that removes the confirm. If the answer was lost, the next pull finds the movement by recurring and occurrence. This also makes the reversal of an occurrence confirmed offline arrive.
+- **A category change is not offered on a reversal,** which counts in the year under its original's category. A move does not compare a reversal's category for the same reason.
+- **The year chart opens one group in place** instead of adding a third level, which does not fit its labels at 360 px. The app is at most 560 px wide everywhere, so there is no wider layout.
+
 ## Found on the device
 
 - **The pull-to-refresh circle sat over the header on Android** (on main since before F2). Its CSS multiplied a length by an angle, so Android's WebView dropped the whole transform. `--pull` is now a plain number.

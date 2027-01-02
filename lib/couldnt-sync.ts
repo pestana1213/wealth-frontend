@@ -18,6 +18,8 @@ import {
   type ConfirmBody,
   type Goal,
   type Recurring,
+  type Transaction,
+  type TransactionUpdate,
 } from '@/lib/types';
 
 /*
@@ -33,6 +35,8 @@ export type Names = Places & {
   goals: Goal[];
   completed: CompletedGoal[];
   recurring: Recurring[];
+  // The part of the history that is loaded.
+  transactions: Transaction[];
 };
 
 type Body = Record<string, unknown>;
@@ -87,6 +91,24 @@ export function describe(
         text: outline(draftOf(movement), names),
         on: movement.occurredAt,
       };
+    }
+    case 'updateTransaction': {
+      const category = categoryLabel(
+        (patch as Partial<TransactionUpdate>).category ?? '',
+      );
+      const item = names.transactions.find(
+        (entry) => entry.transactionId === first,
+      );
+      return item
+        ? {
+            text: say.updateTransactionOf(
+              item.description || categoryLabel(item.category),
+              money(item.transactionAmount),
+              category,
+            ),
+            on: item.occurredAt,
+          }
+        : { text: say.updateTransaction(category) };
     }
     case 'reverseTransaction':
       return { text: say.reverse, on: text(patch.occurredAt) || undefined };
@@ -265,6 +287,18 @@ export function staleFields(
       yours: shown(field, value, names),
       theirs: shown(field, current[field], names),
     }));
+}
+
+// The movement form's draft for a refused create, with the category it was
+// given afterwards: that change goes when this one is redone.
+export function redoDraft(entry: Refused, list: Refused[]): Draft {
+  const draft = draftOf(entry.args[0] as Movement);
+  const changes = list.filter(
+    (later) =>
+      later.call === 'updateTransaction' && dependsOn(later) === entry.id,
+  );
+  const last = changes.at(-1)?.args[1] as TransactionUpdate | undefined;
+  return last ? { ...draft, category: last.category } : draft;
 }
 
 // Each refused change that depends on no other, with every change that

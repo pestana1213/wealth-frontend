@@ -48,6 +48,7 @@ const names: Names = {
   goals: [],
   completed: [],
   recurring: [],
+  transactions: [],
 };
 
 it('nestsEveryDependantUnderTheChangeItStartsFrom', () => {

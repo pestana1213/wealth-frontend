@@ -1,4 +1,5 @@
 import type { Movement as MovementBody } from '@/lib/movement';
+import type { Category, TransactionUpdate } from '@/lib/types';
 import { minus, plus } from '@/lib/local/money';
 import {
   all,
@@ -7,6 +8,7 @@ import {
   note,
   optionalUuid,
   pastOrPresent,
+  uuid,
 } from '@/lib/local/rules/input';
 import {
   Refusal,
@@ -82,6 +84,18 @@ export function record(
   const to = leg(input.to, places);
   if (to instanceof Refusal) return to;
   return post({ ...input, from, to, reversalOf: null }, places, id);
+}
+
+// PATCH /transactions/{id}: the category a recorded movement gets. It moves
+// no money, so nothing is posted, and any movement can change.
+export function recategorize(
+  id: unknown,
+  body: TransactionUpdate,
+  stored: TransactionRow | undefined,
+): Category | Refusal {
+  const input = all({ id: uuid(id), category: category(body.category) });
+  if (input instanceof Refusal) return input;
+  return stored ? input.category : new Refusal(404, 'transactionNotFound');
 }
 
 type End = { account: AccountRow; bucket: BucketRow | null };
