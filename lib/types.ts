@@ -182,7 +182,7 @@ export type TransactionPage = {
  */
 export type RecurringFrequency = 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 // CONFIRM waits for the person on each occurrence; AUTO is recorded by a
-// daily job (not running yet on the server).
+// daily job.
 export type RecurringMode = 'CONFIRM' | 'AUTO';
 
 // GET /v1/recurring, POST /v1/recurring, PATCH /v1/recurring/{id}
@@ -253,12 +253,17 @@ export type RecurringUpdate = Partial<RecurringInput> & {
 };
 // Both optional: the recurring's amount, dated on the day it was due.
 // occurrenceOn names the occurrence; absent, the oldest one due.
+// id: what the movement is called on this device until the server, which
+// makes its own, has recorded it. It is never sent.
 export type ConfirmBody = {
+  id?: string;
   transactionAmount?: string;
   occurredAt?: string;
   occurrenceOn?: string;
 };
 export type SkipBody = { occurrenceOn?: string };
+// The only part of a recorded movement that can change.
+export type TransactionUpdate = { category: string };
 // The reversal's date; today when absent.
 export type ReverseBody = { occurredAt?: string };
 // A create may name the id the record gets, so sending it twice makes one.
@@ -272,6 +277,21 @@ export const CATEGORIES = [
   'EMERGENCY',
   'CAR',
   'INVESTMENT',
+  'SALARY',
+  'REFUND',
+  'SIDE_INCOME',
+  'UTILITIES',
+  'HOUSEWARE',
+  'GROCERIES',
+  'RESTAURANTS',
+  'FUEL',
+  'TRANSIT',
+  'LEISURE',
+  'SUBSCRIPTIONS',
+  'TRAVEL',
+  'CLOTHES',
+  'HEALTH',
+  'GIFTS',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 

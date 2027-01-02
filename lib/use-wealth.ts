@@ -952,6 +952,11 @@ export function useWealth() {
         () => withRetry(() => writes(redo).createTransaction(movement)),
         t().notices.movementRecorded,
       ),
+    recategorize: (id: string, category: string, redo?: string) =>
+      run(
+        () => writes(redo).updateTransaction(id, { category }),
+        t().notices.categoryChanged,
+      ),
     reverse: (id: string) =>
       run(
         () => withRetry(() => currentStore().reverseTransaction(id)),

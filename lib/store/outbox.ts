@@ -85,6 +85,14 @@ export async function refused(db: Db): Promise<Refused[]> {
 export const remove = (db: Db, entry: Pick<Entry, 'id'>) =>
   db.run('DELETE FROM outbox WHERE id = ?', [entry.id]);
 
+// The server recorded as `theirs` what this device called `ours`: the changes
+// still waiting name it so from now on.
+export const rename = (tx: Db, ours: string, theirs: string) =>
+  tx.run(
+    "UPDATE outbox SET args = replace(args, ?, ?) WHERE state = 'waiting'",
+    [ours, theirs],
+  );
+
 // Why an entry is refused when the one it depends on was: it names a record
 // that entry was to create.
 export const dependantOf = (id: string) => `depends on ${id}`;

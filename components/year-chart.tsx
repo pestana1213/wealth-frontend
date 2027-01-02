@@ -1,19 +1,53 @@
 'use client';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { Sankey, type SankeyNodeProps, type SankeyLinkProps } from 'recharts';
+import { groupLabel, type CategoryGroup } from '@/lib/categories';
 import { textWidth, wrapText } from '@/lib/chart-labels';
 import { t } from '@/lib/i18n';
 import { OVERFLOW, placeColor, purposeColor } from '@/lib/palette';
 import type { FlowGraph, FlowNode } from '@/lib/sankey';
 import { categoryLabel, type Account, type Category } from '@/lib/types';
 
-// Steps of the palette that stay apart whichever lands beside which: on each
-// side the order is by amount.
-const CATEGORY_COLORS: Record<Category, string> = {
-  HOUSE: purposeColor(0),
-  CAR: purposeColor(3),
-  EMERGENCY: purposeColor(4),
-  INVESTMENT: purposeColor(6),
+// The categories of a group are three tones of its hue, so they read as one
+// when it is open. The hues are those that stay apart whichever lands beside
+// which: the order is by amount.
+const tones = (hue: number) =>
+  [0, 1, 2].map((tone) => purposeColor(hue + tone * 8));
+const [HOME, FOOD, TRANSPORT, LEISURE, PERSONAL] = [0, 1, 3, 6, 4].map(tones);
+const INCOME = tones(2);
+const GROUP_COLORS: Record<CategoryGroup, string> = {
+  HOME: HOME[0],
+  FOOD: FOOD[0],
+  TRANSPORT: TRANSPORT[0],
+  LEISURE: LEISURE[0],
+  PERSONAL: PERSONAL[0],
+};
+export const CATEGORY_COLORS: Record<Category, string> = {
+  HOUSE: HOME[0],
+  UTILITIES: HOME[1],
+  HOUSEWARE: HOME[2],
+  GROCERIES: FOOD[0],
+  RESTAURANTS: FOOD[1],
+  CAR: TRANSPORT[0],
+  FUEL: TRANSPORT[1],
+  TRANSIT: TRANSPORT[2],
+  LEISURE: LEISURE[0],
+  SUBSCRIPTIONS: LEISURE[1],
+  TRAVEL: LEISURE[2],
+  CLOTHES: PERSONAL[0],
+  HEALTH: PERSONAL[1],
+  GIFTS: PERSONAL[2],
+  EMERGENCY: purposeColor(5),
+  INVESTMENT: purposeColor(13),
+  SALARY: INCOME[0],
+  REFUND: INCOME[1],
+  SIDE_INCOME: INCOME[2],
   OTHER: OVERFLOW,
 };
 const MONEY_IN = 'var(--in)';
@@ -32,6 +66,8 @@ export function nodeColor(node: FlowNode, accounts: Account[]): string {
     }
     case 'expense':
       return CATEGORY_COLORS[node.key as Category] ?? OVERFLOW;
+    case 'group':
+      return GROUP_COLORS[node.key as CategoryGroup] ?? OVERFLOW;
     default:
       return OVERFLOW;
   }
@@ -61,8 +97,8 @@ export function nodeName(node: FlowNode, accounts: Account[]): string {
       return from ? say.fromSaved : say.saved;
     case 'more':
       return t().parts.more(node.folded ?? 0);
-    default:
-      return node.key ?? '';
+    case 'group':
+      return groupLabel(node.key ?? '');
   }
 }
 
@@ -76,20 +112,29 @@ const FALLBACK_WIDTH = 304; // the card on a phone 360 px wide
 
 // `text`, not `value`: recharts writes each node's sum over that name.
 type Label = { lines: string[]; text: string; color: string };
-type Drawn = FlowNode & Label;
+type Drawn = FlowNode & Label & { onOpen?: () => void };
 
-const heightOf = (label: Label) => (label.lines.length + 1) * LINE;
+const TAP = 40; // what a group takes at least, so a finger finds it
+const heightOf = (node: Drawn) =>
+  Math.max((node.lines.length + 1) * LINE, node.onOpen ? TAP : 0);
 
 // The labels stand outside the nodes, each side as wide as its widest line.
 function layout(
   { nodes, links }: FlowGraph,
   width: number,
   label: (node: FlowNode) => Omit<Label, 'lines'> & { name: string },
+  onOpen: (group: string) => void,
 ) {
   const most = width * 0.32;
   const drawn: Drawn[] = nodes.map((node) => {
     const { name, text, color } = label(node);
-    return { ...node, text, color, lines: wrapText(name, SIZE, most) };
+    return {
+      ...node,
+      text,
+      color,
+      lines: wrapText(name, SIZE, most),
+      ...(node.kind === 'group' ? { onOpen: () => onOpen(node.key!) } : {}),
+    };
   });
   const side = (which: FlowNode['side']) =>
     drawn.filter((node) => node.side === which);
@@ -138,8 +183,33 @@ function NodeMark({ x, y, width, height, payload }: SankeyNodeProps) {
   const first = between
     ? y - 8 - (rows.length - 1) * LINE
     : y + height / 2 - (rows.length * LINE) / 2 + LINE * 0.75;
+  const { onOpen } = node;
+  const tap = Math.max(height, heightOf(node));
+  const button = onOpen
+    ? {
+        className: 'flow-group',
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `${t().year.openGroup(node.lines.join(' '))}: ${node.text}`,
+        onClick: onOpen,
+        onKeyDown: (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onOpen();
+        },
+      }
+    : { 'aria-hidden': true };
   return (
-    <g>
+    <g {...button}>
+      {onOpen && (
+        <rect
+          x={x - GAP}
+          y={y + height / 2 - tap / 2}
+          width="100%"
+          height={tap}
+          fill="transparent"
+        />
+      )}
       <rect
         x={x}
         y={height < 2 ? y - (2 - height) / 2 : y}
@@ -176,6 +246,9 @@ function LinkMark(props: SankeyLinkProps) {
       d={`M${sourceX},${sourceY - half}C${sourceControlX},${sourceY - half} ${targetControlX},${targetY - half} ${targetX},${targetY - half}V${targetY + half}C${targetControlX},${targetY + half} ${sourceControlX},${sourceY + half} ${sourceX},${sourceY + half}Z`}
       fill={source.side === 'from' ? source.color : target.color}
       fillOpacity={0.3}
+      aria-hidden="true"
+      className={target.onOpen && 'flow-group'}
+      onClick={target.onOpen}
     />
   );
 }
@@ -185,6 +258,7 @@ export function FlowChart({
   accounts,
   value,
   label,
+  onOpen,
   chart,
 }: {
   graph: FlowGraph;
@@ -192,6 +266,7 @@ export function FlowChart({
   // How an amount reads, in euros or as a percentage.
   value: (amount: number) => string;
   label: string;
+  onOpen: (group: string) => void;
   // The element around the chart's <svg>, for sharing it.
   chart: RefObject<HTMLDivElement | null>;
 }) {
@@ -207,15 +282,21 @@ export function FlowChart({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const { data, margin, padding, height } = layout(graph, width, (node) => ({
-    name: nodeName(node, accounts),
-    text: value(node.amount),
-    color: nodeColor(node, accounts),
-  }));
+  const { data, margin, padding, height } = layout(
+    graph,
+    width,
+    (node) => ({
+      name: nodeName(node, accounts),
+      text: value(node.amount),
+      color: nodeColor(node, accounts),
+    }),
+    onOpen,
+  );
   return (
     <figure ref={box} className="flow-chart" aria-label={label}>
-      {/* Its figures are in the lists below it. */}
-      <div ref={chart} aria-hidden="true">
+      {/* Hidden from screen readers but for the groups: its figures are in the
+          lists below it. */}
+      <div ref={chart}>
         <Sankey
           width={width}
           height={height}

@@ -5,6 +5,7 @@ import {
   monthComplete,
   monthTotals,
   recordedElsewhere,
+  search,
 } from '@/lib/history';
 import { t } from '@/lib/i18n';
 import type { MovementType, Transaction } from '@/lib/types';
@@ -113,5 +114,16 @@ describe('recordedElsewhere', () => {
     expect(
       recordedElsewhere(movement('INCOME', 1, '2026-12-13', 'd2'), null),
     ).toBe('');
+  });
+});
+
+describe('search', () => {
+  it('findsAMovementByTheCategoryNameOnScreen', () => {
+    const items = [
+      { ...movement('EXPENSE', 1), category: 'TRANSIT' },
+      { ...movement('EXPENSE', 2), category: 'FUEL' },
+    ];
+    expect(search(items, 'public tr', '')).toEqual([items[0]]);
+    expect(search(items, 'transit', '')).toEqual([]);
   });
 });

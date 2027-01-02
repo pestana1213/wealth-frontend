@@ -1,5 +1,5 @@
 import { locale, t } from '@/lib/i18n';
-import type { Transaction } from '@/lib/types';
+import { categoryLabel, type Transaction } from '@/lib/types';
 
 /**
  * occurredAt is a plain date, so it is parsed as a local calendar day. Going
@@ -123,7 +123,7 @@ export function search(items: Transaction[], query: string, type: string) {
     if (!needle) return true;
     return [
       item.description ?? '',
-      item.category,
+      categoryLabel(item.category),
       item.source?.name ?? '',
       item.destination?.name ?? '',
     ]

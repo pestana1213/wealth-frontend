@@ -145,6 +145,7 @@ export const en = {
       `${done}. Pull down to refresh the balances.`,
     movementRecorded: 'Transaction recorded',
     movementReversed: 'Transaction reversed',
+    categoryChanged: 'Category changed',
     reverseMoved:
       'A bucket in this transaction has moved to another account since, so it can no longer be reversed.',
     accountCreated: 'Account created',
@@ -197,10 +198,34 @@ export const en = {
   },
   categories: {
     OTHER: 'Other',
-    HOUSE: 'Home',
+    HOUSE: 'Housing',
     EMERGENCY: 'Emergency',
     CAR: 'Car',
     INVESTMENT: 'Investment',
+    SALARY: 'Salary',
+    REFUND: 'Refund',
+    SIDE_INCOME: 'Side income',
+    UTILITIES: 'Utilities',
+    HOUSEWARE: 'Household goods',
+    GROCERIES: 'Groceries',
+    RESTAURANTS: 'Restaurants',
+    FUEL: 'Fuel',
+    TRANSIT: 'Public transport',
+    LEISURE: 'Entertainment',
+    SUBSCRIPTIONS: 'Subscriptions',
+    TRAVEL: 'Travel',
+    CLOTHES: 'Clothes',
+    HEALTH: 'Health',
+    GIFTS: 'Gifts',
+  },
+  // What the Year screen adds categories up in (lib/categories.ts). None
+  // shares its name with a category inside it.
+  categoryGroups: {
+    HOME: 'Home',
+    FOOD: 'Food',
+    TRANSPORT: 'Transport',
+    LEISURE: 'Leisure',
+    PERSONAL: 'Personal',
   },
   effects: {
     INCOME: 'Income',
@@ -757,6 +782,7 @@ export const en = {
   },
   transactionSheet: {
     recordedOn: 'Recorded on',
+    changeCategory: 'Change category',
     gone: 'This transaction no longer exists.',
     undoesEarlier: 'This transaction undoes an earlier one.',
     alreadyReversed: 'Already reversed.',
@@ -900,6 +926,9 @@ export const en = {
     ofIncome: 'Percentages of income',
     ofTotal: 'Percentages of the total',
     total: 'Total',
+    tapGroup: 'Tap a group to see its categories.',
+    openGroup: (group: string) => `See the categories of ${group}`,
+    allGroups: 'All groups',
     saved: 'Kept in savings',
     // On the other side of the chart: money that came back or was undone.
     fromSaved: 'From savings',
@@ -1068,6 +1097,10 @@ export const en = {
     on: (day: string) => `On ${day}`,
     // What each change was, in plain words.
     reverse: 'Reverse a transaction',
+    updateTransaction: (category: string) =>
+      `Change a transaction's category to “${category}”`,
+    updateTransactionOf: (title: string, amount: string, category: string) =>
+      `Change the category of “${title}” (${amount}) to “${category}”`,
     createAccount: (name: string, amount: string) =>
       `Create the account “${name}” with ${amount}`,
     updateAccount: (name: string) => `Edit the account “${name}”`,

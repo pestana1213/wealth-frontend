@@ -1,0 +1,162 @@
+{
+  "name": "categories: a recorded movement changes its own, and nothing else",
+  "steps": [
+    {
+      "call": "createAccount",
+      "args": [
+        {
+          "name": "Main",
+          "currentAmount": "100.00"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "id": "@new:Lunch",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "12.50",
+          "category": "OTHER",
+          "description": "Lunch"
+        }
+      ]
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Lunch",
+        {
+          "category": "RESTAURANTS"
+        }
+      ]
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Lunch",
+        {
+          "category": "GROCERIES"
+        }
+      ]
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Lunch",
+        {
+          "category": "GROCERIES"
+        }
+      ]
+    },
+    {
+      "call": "createTransaction",
+      "args": [
+        {
+          "id": "@new:Lunch",
+          "fromAccountId": "@account:Main",
+          "transactionAmount": "12.50",
+          "category": "OTHER",
+          "description": "Lunch"
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "totalElements": 1,
+        "content": [
+          {
+            "transactionId": "@new:Lunch",
+            "category": "GROCERIES",
+            "transactionAmount": 12.5,
+            "description": "Lunch",
+            "occurredAt": "@today",
+            "type": "EXPENSE"
+          }
+        ]
+      }
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Lunch",
+        {
+          "category": "FOOD"
+        }
+      ],
+      "status": 400
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Nobody",
+        {
+          "category": "FUEL"
+        }
+      ],
+      "status": 404
+    },
+    {
+      "call": "reverseTransaction",
+      "args": ["@new:Lunch"],
+      "as": "Undo"
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@new:Lunch",
+        {
+          "category": "LEISURE"
+        }
+      ]
+    },
+    {
+      "call": "updateTransaction",
+      "args": [
+        "@transaction:Undo",
+        {
+          "category": "REFUND"
+        }
+      ]
+    },
+    {
+      "call": "transactions",
+      "args": [0],
+      "returns": {
+        "totalElements": 2,
+        "content": {
+          "0": {
+            "transactionId": "@transaction:Undo",
+            "category": "REFUND"
+          },
+          "1": {
+            "transactionId": "@new:Lunch",
+            "category": "LEISURE"
+          }
+        }
+      }
+    }
+  ],
+  "dashboard": {
+    "userId": "@user",
+    "totalAmount": 100,
+    "allocatedAmount": 0,
+    "availableAmount": 100,
+    "marketAmount": 100,
+    "marketGain": 0,
+    "accounts": [
+      {
+        "id": "@account:Main",
+        "name": "Main",
+        "currentAmount": 100,
+        "allocatedAmount": 0,
+        "availableAmount": 100,
+        "marketValue": null,
+        "investedMoney": null,
+        "buckets": []
+      }
+    ]
+  }
+}

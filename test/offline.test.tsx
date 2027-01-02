@@ -19,6 +19,7 @@ type Round = { waiting: number; refused: number; offline: boolean };
 
 const WRITES = [
   'createTransaction',
+  'updateTransaction',
   'reverseTransaction',
   'createAccount',
   'updateAccount',

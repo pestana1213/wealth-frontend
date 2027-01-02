@@ -96,10 +96,12 @@ import {
   parseSide,
   presetDraft,
   toMovement,
+  typeOf,
   type Draft,
   type Effect,
   type Preset,
 } from '@/lib/movement';
+import { categoriesFor } from '@/lib/categories';
 import { useKeyboardInset } from '@/lib/keyboard';
 import { recentSides, rememberSides } from '@/lib/recent';
 import { OVERFLOW, placeColor, purposeColor } from '@/lib/palette';
@@ -123,7 +125,6 @@ import { isNative } from '@/lib/platform';
 import type { Theme } from '@/lib/theme';
 import {
   ACCOUNT_TYPES,
-  CATEGORIES,
   categoryLabel,
   type Account,
   type AccountType,
@@ -131,6 +132,9 @@ import {
   type BucketUpdate,
   type ConfirmBody,
   type GoalUpdate,
+  type MovementType,
+  type Transaction,
+  type TransactionUpdate,
 } from '@/lib/types';
 import type { Refused } from '@/lib/store/outbox';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
@@ -152,7 +156,7 @@ export type SheetState =
   | { kind: 'due'; id: string; redo?: Refused }
   | { kind: 'account'; id: string; redo?: Refused }
   | { kind: 'bucket'; id: string; redo?: Refused }
-  | { kind: 'transaction'; id: string }
+  | { kind: 'transaction'; id: string; redo?: Refused }
   | { kind: 'new-account' }
   | { kind: 'new-bucket'; accountId?: string }
   | { kind: 'new-goal'; bucketId?: string }
@@ -298,8 +302,15 @@ const showForm = (node: HTMLElement | null) =>
 const dateModeOf = (date: string) =>
   date === today() ? 'today' : date === yesterday() ? 'yesterday' : 'other';
 
-export const categoryChips = (): ChipOption[] =>
-  CATEGORIES.map((value) => ({ id: value, label: categoryLabel(value) }));
+// `also`: the categories the record has or had, whatever its type.
+export const categoryChips = (
+  type: MovementType,
+  ...also: (string | undefined)[]
+): ChipOption[] =>
+  categoriesFor(type, ...also).map((value) => ({
+    id: value,
+    label: categoryLabel(value),
+  }));
 const accountChips = (items: Account[]): ChipOption[] =>
   items.map((item, index) => ({
     id: item.id,
@@ -764,7 +775,11 @@ export function MovementFlow({
           )}
           <Chips
             label={t().common.category}
-            options={categoryChips()}
+            options={categoryChips(
+              typeOf(draft.from, draft.to),
+              start.category,
+              draft.category,
+            )}
             value={draft.category}
             onChange={(category) => patch({ category })}
           />
@@ -1836,7 +1851,12 @@ export function BucketSheet({
 }
 
 /* ================================================================== Movement detail */
-export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
+export function TransactionSheet({
+  w,
+  close,
+  id,
+  redo,
+}: FlowProps & { id: string; redo?: Refused }) {
   useNeed(w, 'history');
   const [confirming, setConfirming] = useState(false);
   const item = w.transactions.find((entry) => entry.transactionId === id);
@@ -1885,6 +1905,10 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
           </div>
         )}
       </dl>
+      {/* A reversal counts under the category of what it undoes. */}
+      {!item.reversalOf && (
+        <CategoryEdit w={w} close={close} item={item} redo={redo} />
+      )}
       {item.reversalOf ? (
         <p className="footnote">{t().transactionSheet.undoesEarlier}</p>
       ) : reversed ? (
@@ -1923,6 +1947,69 @@ export function TransactionSheet({ w, close, id }: FlowProps & { id: string }) {
         </button>
       )}
     </div>
+  );
+}
+
+// Once saved the sheet closes: the history starts over from its newest page,
+// which may not hold this movement.
+function CategoryEdit({
+  w,
+  close,
+  item,
+  redo,
+}: Pick<FlowProps, 'w' | 'close'> & { item: Transaction; redo?: Refused }) {
+  const [editing, setEditing] = useState(Boolean(redo));
+  const [category, setCategory] = useState(
+    (redo?.args[1] as TransactionUpdate | undefined)?.category ?? item.category,
+  );
+  if (!editing)
+    return (
+      <button
+        type="button"
+        className="btn ghost wide"
+        onClick={() => setEditing(true)}
+      >
+        <Pencil /> {t().transactionSheet.changeCategory}
+      </button>
+    );
+  return (
+    <form
+      className="flow"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const body = category === item.category ? {} : { category };
+        if (
+          await saveEdit(w, redo, body, (replaces) =>
+            w.recategorize(item.transactionId, category, replaces),
+          )
+        )
+          close();
+      }}
+    >
+      {redo && <Redoing />}
+      <Chips
+        label={t().common.category}
+        options={categoryChips(item.type, item.category, category)}
+        value={category}
+        onChange={setCategory}
+      />
+      {w.error && <Alert>{w.error}</Alert>}
+      <div className="btn-row">
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            setCategory(item.category);
+            setEditing(false);
+          }}
+        >
+          {t().common.cancel}
+        </button>
+        <button type="submit" className="btn primary" disabled={w.busy}>
+          {t().common.save}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -2192,7 +2279,7 @@ export function RecurringSheet({
         />
         <Chips
           label={t().common.category}
-          options={categoryChips()}
+          options={categoryChips(typeOf(from, to), item.category, category)}
           value={category}
           onChange={setCategory}
         />

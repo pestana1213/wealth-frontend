@@ -26,6 +26,7 @@ import {
   refuse,
   refused,
   remove,
+  rename,
   waiting,
   type Entry,
   type Refused,
@@ -117,19 +118,38 @@ const callOf = (store: WealthStore, call: WriteCall) =>
   store[call] as unknown as Call;
 
 // The id a change gives the record it creates, which later entries may name:
-// a create's own, or that of the expense a completion records.
+// a create's own, or that of the movement a confirm or a completion records.
 function created({ call, args }: Entry): string | undefined {
   const [first, second] = args as (Record<string, unknown> | undefined)[];
   const record =
     call === 'completeGoal'
       ? second?.expense
-      : call === 'createValuation' || call === 'createGoalPhoto'
+      : call === 'createValuation' ||
+          call === 'createGoalPhoto' ||
+          call === 'confirmOccurrence'
         ? second
         : call.startsWith('create')
           ? first
           : undefined;
   const id = (record as { id?: unknown } | undefined)?.id;
   return typeof id === 'string' ? id : undefined;
+}
+
+// The server takes no id for the movement a confirm records. Once it has
+// recorded it as `theirs`, the copy and the changes waiting call it that, so
+// they reach it: a category change, or its reversal.
+async function adopt(tx: Db, ours: string | undefined, theirs: unknown) {
+  if (ours === undefined || typeof theirs !== 'string' || ours === theirs)
+    return;
+  await rename(tx, ours, theirs);
+  await tx.run(
+    // One statement: a reversal's reference is checked as it ends.
+    `UPDATE transactions SET
+       id = CASE id WHEN ? THEN ? ELSE id END,
+       reversal_of = CASE reversal_of WHEN ? THEN ? ELSE reversal_of END
+     WHERE ? IN (id, reversal_of)`,
+    [ours, theirs, ours, theirs, ours],
+  );
 }
 
 // The ids of `ids` that `value` names anywhere inside it.
@@ -169,6 +189,16 @@ export async function openServerStore(
   // its savepoint undoes whatever part of it was written.
   async function rebase(tx: Db) {
     const local = await openLocalStore(tx, today);
+    // A confirm that landed though its answer never came.
+    for (const entry of await waiting(tx)) {
+      if (entry.call !== 'confirmOccurrence') continue;
+      const [id, body] = entry.args as [string, { occurrenceOn?: string }];
+      const [row] = await tx.query<{ id: string }>(
+        'SELECT id FROM transactions WHERE recurring_id = ? AND occurrence_on = ?',
+        [id, body.occurrenceOn ?? null],
+      );
+      await adopt(tx, created(entry), row?.id);
+    }
     // The ids refused creates were to make, by the entry that made them.
     const missing = new Map<string, string>();
     for (const entry of await waiting(tx)) {
@@ -271,8 +301,9 @@ export async function openServerStore(
   // Sends one entry and settles it. False when the server did not answer,
   // which leaves the entry waiting.
   async function deliver(entry: Entry): Promise<boolean> {
+    let answer: unknown;
     try {
-      await callOf(server, entry.call)(...entry.args);
+      answer = await callOf(server, entry.call)(...entry.args);
     } catch (error) {
       if (error instanceof Unreachable) return false;
       if (error instanceof SignedOut || !isApiError(error)) throw error;
@@ -290,7 +321,12 @@ export async function openServerStore(
       await refuseDependants(entry);
       return true;
     }
-    await remove(db, entry);
+    if (entry.call === 'confirmOccurrence')
+      await db.transaction(async (tx) => {
+        await adopt(tx, created(entry), (answer as { id?: unknown })?.id);
+        await remove(tx, entry);
+      });
+    else await remove(db, entry);
     return true;
   }
 

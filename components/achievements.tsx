@@ -128,7 +128,7 @@ export function CompleteGoal({ w, open, id }: FlowProps & { id: string }) {
       {!recorded && (
         <Chips
           label={t().common.category}
-          options={categoryChips()}
+          options={categoryChips('EXPENSE')}
           value={category}
           onChange={(next) => setCategory(next as Category)}
         />
