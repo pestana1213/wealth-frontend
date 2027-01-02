@@ -6,10 +6,12 @@ import type { YearFlow } from '@/lib/store/types';
 export function featuredYear(
   years: readonly number[],
   today: string,
+  // The last year whose card was opened or closed: it stays as a row.
+  seen = 0,
 ): { year: number; prominent: boolean } | null {
   const now = Number(today.slice(0, 4));
   if (today.slice(5, 7) === '01' && years.includes(now - 1))
-    return { year: now - 1, prominent: true };
+    return { year: now - 1, prominent: seen < now - 1 };
   const year = years.includes(now) ? now : years[0];
   return year === undefined ? null : { year, prominent: false };
 }

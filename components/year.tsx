@@ -7,6 +7,7 @@ import {
   Share2,
   Sparkles,
   Trophy,
+  X,
 } from 'lucide-react';
 import { costOf } from '@/components/achievements';
 import type { Open } from '@/components/flows';
@@ -47,16 +48,21 @@ export function YearCard({
   w,
   go,
   prominent,
+  seen,
+  onSeen,
 }: {
   w: Wealth;
   go: Go;
   prominent: boolean;
+  seen: number;
+  onSeen: (year: number) => void;
 }) {
-  const featured = featuredYear(w.years, today());
+  const featured = featuredYear(w.years, today(), seen);
   if (!featured || featured.prominent !== prominent) return null;
   const { year } = featured;
   const say = t().year;
   const show = () => {
+    if (prominent) onSeen(year);
     w.pickYear(year);
     go('inicio', 'ano');
   };
@@ -80,6 +86,14 @@ export function YearCard({
           <Sparkles />
         </span>
         <p className="setup-eyebrow">{say.eyebrow}</p>
+        <button
+          type="button"
+          className="icon-btn small"
+          aria-label={say.hideCard}
+          onClick={() => onSeen(year)}
+        >
+          <X />
+        </button>
       </header>
       <h2 id="year-card-title">{say.yours(year)}</h2>
       <p className="setup-why">{say.cardText}</p>
