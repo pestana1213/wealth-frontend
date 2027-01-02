@@ -7,6 +7,7 @@ import { openNodeDb } from '@/lib/local/node-db';
 import { openLocalStore } from '@/lib/local/store';
 import type { WealthStore } from '@/lib/store';
 import { drift } from './drift';
+import { generator } from './generator';
 
 /*
  * Every cached balance must equal the balance rebuilt from history: the sum
@@ -15,23 +16,6 @@ import { drift } from './drift';
  * not balances. Random sequences of changes, some of which the rules refuse,
  * must keep it true.
  */
-
-// A small seeded generator (mulberry32), so a failing seed can be replayed.
-function generator(seed: number) {
-  let state = seed;
-  const next = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
-  };
-  const below = (n: number) => Math.floor(next() * n);
-  return {
-    below,
-    pick: <T>(items: T[]) => items[below(items.length)],
-    amount: (max: number) => (below(max * 100) / 100 + 0.01).toFixed(2),
-  };
-}
 
 const ids = async (db: Db, table: string) =>
   (await db.query<{ id: string }>(`SELECT id FROM ${table}`)).map((r) => r.id);

@@ -100,6 +100,8 @@ describe('makeExplicit', () => {
       'completedGoals',
       'recurring',
       'dueOccurrences',
+      'years',
+      'yearFlow',
     ];
     const methods = Object.keys(store).filter((name) => name !== 'catchUpAuto');
     expect([...WRITE_CALLS].sort()).toEqual(

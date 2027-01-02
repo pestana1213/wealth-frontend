@@ -203,3 +203,80 @@ it('keepsWhichDeviceRecordedEachMovement', async () => {
   );
   expect(mine.map((t) => t.deviceId)).toEqual([device, device]);
 });
+
+it('readsTheYearFromTheCopy', async () => {
+  const main = '00000000-0000-4000-8000-000000000001';
+  const broker = '00000000-0000-4000-8000-000000000002';
+  const snapshot = snapshotWith('Main', '70.00');
+  answer = async () => ({
+    ...snapshot,
+    accounts: [
+      ...snapshot.accounts,
+      {
+        id: broker,
+        version: 0,
+        name: 'Broker',
+        type: 'INVESTMENT',
+        currentAmount: '30.00',
+      },
+    ],
+    transactions: [
+      {
+        id: '00000000-0000-4000-8000-000000000011',
+        fromAccountId: main,
+        fromBucketId: null,
+        toAccountId: broker,
+        toBucketId: null,
+        transactionAmount: '30.00',
+        type: 'TRANSFER',
+        category: 'INVESTMENT',
+        occurredAt: '2026-11-01',
+        description: null,
+        reversalOf: null,
+        recurringId: null,
+        occurrenceOn: null,
+        createdAt: '2026-11-01T10:00:00Z',
+      },
+    ],
+    valuations: [
+      {
+        id: '00000000-0000-4000-8000-000000000021',
+        accountId: broker,
+        value: '33.50',
+        investedMoney: '30.00',
+        valuedAt: '2026-12-01',
+      },
+    ],
+  });
+  expect(await store.years()).toEqual([]);
+  await store.pull('u1');
+  answer = async () => {
+    throw new Unreachable('down');
+  };
+  // Not at the server yet, and in the year already.
+  await store.createTransaction({
+    fromAccountId: null,
+    fromBucketId: null,
+    toAccountId: main,
+    toBucketId: null,
+    transactionAmount: '12',
+    category: 'OTHER',
+    occurredAt: '2026-12-05',
+  });
+  await store.sync();
+  const before = calls.length;
+  expect(await store.years()).toEqual([2026]);
+  expect(await store.yearFlow(2025)).toBeNull();
+  expect(await store.yearFlow(2026)).toEqual({
+    year: 2026,
+    from: '2026-11-01',
+    to: TODAY,
+    income: [{ category: 'OTHER', amount: 12 }],
+    expenses: [],
+    invested: [{ accountId: broker, amount: 30 }],
+    saved: -18,
+    marketGain: 3.5,
+    firstValuedHere: [broker],
+  });
+  expect(calls).toHaveLength(before);
+});

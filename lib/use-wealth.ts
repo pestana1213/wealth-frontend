@@ -16,7 +16,7 @@ import {
   openServer as openServerStore,
   type ServerStore,
 } from '@/lib/store';
-import { day } from '@/lib/format';
+import { day, today } from '@/lib/format';
 import { goalLine } from '@/lib/goals';
 import { currentPhotos } from '@/lib/photos';
 import { locale, t } from '@/lib/i18n';
@@ -25,11 +25,12 @@ import { claimWriter, type WriterLock } from '@/lib/local/writer-lock';
 import { resolveMode, saveMode, type Mode } from '@/lib/mode';
 import type { WriteCall } from '@/lib/local/explicit';
 import type { Refused } from '@/lib/store/outbox';
-import type { WealthStore } from '@/lib/store/types';
+import type { WealthStore, YearFlow } from '@/lib/store/types';
 import type { Movement, Places } from '@/lib/movement';
 import * as auth from '@/lib/auth';
 import { explainRecurring } from '@/lib/recurring';
 import { isNative } from '@/lib/platform';
+import { featuredYear } from '@/lib/year';
 import {
   emptyDashboard,
   type Account,
@@ -126,14 +127,30 @@ function explainStuck(stuck: Stuck[]) {
  * After a change, what is on screen is fetched again and the rest is marked
  * out of date, to be fetched when it is next needed.
  */
-export type Resource = 'history' | 'recurring' | 'valuations' | 'completed';
+export type Resource =
+  | 'history'
+  | 'recurring'
+  | 'valuations'
+  | 'completed'
+  | 'years'
+  | 'year';
 
 const RESOURCES: Resource[] = [
   'history',
   'recurring',
   'valuations',
   'completed',
+  'years',
+  'year',
 ];
+const NOTHING_LOADED: Record<Resource, boolean> = {
+  history: false,
+  recurring: false,
+  valuations: false,
+  completed: false,
+  years: false,
+  year: false,
+};
 
 // Server mode's connection state: how the server was last found, or that a
 // round is under way; how many changes wait in the outbox and how many the
@@ -201,6 +218,17 @@ export function useWealth() {
   // Goals already spent; the dashboard has only the open ones.
   const [completed, setCompleted] = useState<CompletedGoal[]>([]);
   const [completedError, setCompletedError] = useState('');
+  // The years with data, latest first, and the one the Year screen shows.
+  const [years, setYears] = useState<number[]>([]);
+  const [yearView, setYearView] = useState<{
+    year: number;
+    flow: YearFlow | null;
+  } | null>(null);
+  const [yearError, setYearError] = useState('');
+  // The year the person asked for; none, the one Home offers.
+  const [pickedYear, setPickedYear] = useState<number>();
+  const pickedYearRef = useRef<number | undefined>(undefined);
+  const yearGeneration = useRef(0);
   const [valuations, setValuations] = useState<Record<string, Valuation[]>>({});
   const [valuationsLoading, setValuationsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -211,12 +239,7 @@ export function useWealth() {
   const fresh = useRef(new Set<Resource>());
   // Whether each has arrived at least once, so a screen can tell "none" from
   // "not yet".
-  const [loaded, setLoaded] = useState<Record<Resource, boolean>>({
-    history: false,
-    recurring: false,
-    valuations: false,
-    completed: false,
-  });
+  const [loaded, setLoaded] = useState(NOTHING_LOADED);
   // The dashboard the loaders read; a ref so a loader started from an effect
   // sees the latest one.
   const dashboardRef = useRef<Dashboard>(emptyDashboard);
@@ -317,10 +340,45 @@ export function useWealth() {
       return false;
     }
   }
+  // Home's card only: without it, Home stands.
+  async function loadYears() {
+    try {
+      setYears(await currentStore().years());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function loadYear() {
+    const generation = ++yearGeneration.current;
+    try {
+      const found = await currentStore().years();
+      const picked = pickedYearRef.current;
+      const year =
+        picked !== undefined && found.includes(picked)
+          ? picked
+          : featuredYear(found, today())?.year;
+      const flow =
+        year === undefined ? null : await currentStore().yearFlow(year);
+      if (generation !== yearGeneration.current) return;
+      setYears(found);
+      setYearView(year === undefined ? null : { year, flow });
+      pickedYearRef.current = year;
+      setPickedYear(year);
+      setYearError('');
+      return true;
+    } catch (e) {
+      if (generation === yearGeneration.current)
+        setYearError((e as Error).message);
+      return false;
+    }
+  }
   const loaders = {
     history: loadHistory,
     recurring: loadRecurring,
     completed: loadCompleted,
+    years: loadYears,
+    year: loadYear,
     valuations: () => loadValuations(dashboardRef.current.accounts),
   };
   const loadersRef = useRef(loaders);
@@ -462,12 +520,7 @@ export function useWealth() {
     setMe(null);
     takeDashboard(emptyDashboard);
     fresh.current = new Set();
-    setLoaded({
-      history: false,
-      recurring: false,
-      valuations: false,
-      completed: false,
-    });
+    setLoaded(NOTHING_LOADED);
     historyGeneration.current += 1;
     nextPage.current = null;
     setTransactions([]);
@@ -479,6 +532,12 @@ export function useWealth() {
     setRecurringError('');
     setCompleted([]);
     setCompletedError('');
+    yearGeneration.current += 1;
+    pickedYearRef.current = undefined;
+    setPickedYear(undefined);
+    setYears([]);
+    setYearView(null);
+    setYearError('');
     setValuations({});
   }
 
@@ -821,6 +880,15 @@ export function useWealth() {
     recurringError,
     completed,
     completedError,
+    years,
+    year: pickedYear,
+    yearView,
+    yearError,
+    pickYear(year: number) {
+      pickedYearRef.current = year;
+      setPickedYear(year);
+      void load('year');
+    },
     loaded,
     want,
     buckets: summary.buckets,

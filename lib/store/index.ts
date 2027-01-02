@@ -10,9 +10,9 @@ import type { LocalStore } from '@/lib/local/store';
 import { storedMode } from '@/lib/mode';
 import { serverUrl } from '@/lib/server';
 import type { ServerStore } from '@/lib/store/server';
-import type { WealthStore } from '@/lib/store/types';
+import type { DeviceStore } from '@/lib/store/types';
 
-export type { WealthStore } from '@/lib/store/types';
+export type { DeviceReads, WealthStore, YearFlow } from '@/lib/store/types';
 export type { ServerStore } from '@/lib/store/server';
 
 let opening: Promise<LocalStore> | undefined;
@@ -142,7 +142,7 @@ export async function localSaved(): Promise<void> {
 
 // The store the app reads and writes through, by the mode in use, once
 // openLocal or openServer has resolved for it.
-export function currentStore(): WealthStore {
+export function currentStore(): DeviceStore {
   const store =
     storedMode()?.kind === 'local' ? local : openedServers.get(serverUrl());
   if (!store) throw new Error('The data on this device is not open yet.');

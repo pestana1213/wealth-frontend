@@ -40,6 +40,7 @@ import { ServiceWorker } from '@/components/service-worker';
 import { Move } from '@/components/move';
 import { SyncIndicator, SyncSheet } from '@/components/sync';
 import { Elsewhere, Picker, Welcome } from '@/components/welcome';
+import { YearScreen } from '@/components/year';
 import { initial } from '@/lib/format';
 import { t, useLanguage } from '@/lib/i18n';
 import { readReminders, syncReminders } from '@/lib/notifications';
@@ -59,7 +60,7 @@ const TABS: { id: Tab; icon: typeof HomeIcon }[] = [
   { id: 'historico', icon: ReceiptText },
 ];
 // The hash names the tab and, after a slash, a view inside it, as in
-// #historico/recorrentes.
+// #historico/recorrentes. Home's #inicio/ano takes the whole screen.
 const hashParts = () =>
   (typeof location === 'undefined' ? '' : location.hash.slice(1)).split('/');
 const tabFromHash = (): Tab => {
@@ -234,16 +235,17 @@ export default function Page() {
 
   // The Android back button closes the sheet, then returns home, then leaves,
   // unless a screen in the page's place took it (lib/back.ts).
-  const state = useRef({ sheetOpen, tab });
+  const state = useRef({ sheetOpen, tab, view });
   useEffect(() => {
-    state.current = { sheetOpen, tab };
-  }, [sheetOpen, tab]);
+    state.current = { sheetOpen, tab, view };
+  }, [sheetOpen, tab, view]);
   useEffect(() => {
     if (!isNative()) return;
     const button = NativeApp.addListener('backButton', () =>
       back(() => {
         if (state.current.sheetOpen) setSheetOpen(false);
-        else if (state.current.tab !== 'inicio') location.hash = 'inicio';
+        else if (state.current.tab !== 'inicio' || state.current.view)
+          location.hash = 'inicio';
         else void NativeApp.exitApp();
       }),
     );
@@ -450,7 +452,12 @@ export default function Page() {
             </p>
           )}
           <main key={tab} className="tab-view" data-dir={nav.dir}>
-            {tab === 'inicio' && <HomeScreen w={w} open={open} go={go} />}
+            {tab === 'inicio' &&
+              (view === 'ano' ? (
+                <YearScreen w={w} open={open} go={go} />
+              ) : (
+                <HomeScreen w={w} open={open} go={go} />
+              ))}
             {tab === 'contas' && <AccountsScreen w={w} open={open} go={go} />}
             {tab === 'finalidades' && (
               <BucketsScreen w={w} open={open} go={go} view={view} />

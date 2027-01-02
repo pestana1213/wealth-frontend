@@ -39,7 +39,7 @@ import { useNeed, type Wealth } from '@/lib/use-wealth';
 export const MAX_PHOTOS = 10;
 
 // What the goal cost: what was spent, or its amount when no expense says.
-const costOf = (goal: CompletedGoal) =>
+export const costOf = (goal: CompletedGoal) =>
   Number(goal.spentAmount ?? goal.goalAmount);
 
 /* ================================================================== Mark as spent */
