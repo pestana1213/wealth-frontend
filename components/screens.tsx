@@ -86,6 +86,24 @@ function hideSetup(userId: string) {
   }
 }
 
+// The last year whose big card was opened or closed, per profile, on this
+// device. The card does not come back for it.
+const yearKey = (userId: string) => `wealth:year-seen:${userId}`;
+function yearSeen(userId: string) {
+  try {
+    return Number(localStorage.getItem(yearKey(userId))) || 0;
+  } catch {
+    return 0;
+  }
+}
+function keepYearSeen(userId: string, year: number) {
+  try {
+    localStorage.setItem(yearKey(userId), String(year));
+  } catch {
+    /* Then it shows again next time; harmless. */
+  }
+}
+
 // `view` is a view inside the tab, kept in the hash (#historico/recorrentes).
 type ScreenProps = {
   w: Wealth;
@@ -232,6 +250,11 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
     },
   ];
   const [hidden, setHidden] = useState(() => setupHidden(data.userId));
+  const [seen, setSeen] = useState(() => yearSeen(data.userId));
+  const onSeen = (year: number) => {
+    keepYearSeen(data.userId, year);
+    setSeen(year);
+  };
   const next = steps.find((step) => !step.done);
   const doneCount = steps.filter((step) => step.done).length;
   // The last two steps read the history and the recurrings: until they arrive
@@ -316,7 +339,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
 
       <BackupReminder w={w} />
 
-      <YearCard w={w} go={go} prominent />
+      <YearCard w={w} go={go} prominent seen={seen} onSeen={onSeen} />
 
       {setup ? (
         <section className="card setup" aria-labelledby="setup-title">
@@ -480,7 +503,7 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
         </section>
       )}
 
-      <YearCard w={w} go={go} prominent={false} />
+      <YearCard w={w} go={go} prominent={false} seen={seen} onSeen={onSeen} />
     </div>
   );
 }
