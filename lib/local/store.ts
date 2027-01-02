@@ -63,8 +63,9 @@ import {
   valuationInput,
   valuationView,
 } from '@/lib/local/rules/valuations';
+import { yearFlow, years } from '@/lib/local/rules/year';
 import { uuidv7 } from '@/lib/local/schema';
-import type { WealthStore } from '@/lib/store/types';
+import type { DeviceStore } from '@/lib/store/types';
 
 /*
  * The store over SQLite on this device. Each method is one transaction: it
@@ -240,6 +241,15 @@ async function loadValuations(
      FROM account_valuations WHERE deleted_at IS NULL AND (? IS NULL OR account_id = ?)`,
     [accountId ?? null, accountId ?? null],
   );
+}
+
+// Every day something is dated on, in no order.
+async function recordedDays(tx: Db): Promise<string[]> {
+  const rows = await tx.query<{ day: string }>(
+    `SELECT occurred_at AS day FROM transactions WHERE deleted_at IS NULL
+     UNION SELECT valued_at FROM account_valuations WHERE deleted_at IS NULL`,
+  );
+  return rows.map((row) => row.day);
 }
 
 async function insertAdjustment(tx: Db, adjustment: Adjustment) {
@@ -529,7 +539,7 @@ async function handled(
   return skipped ? 'skipped' : null;
 }
 
-export type LocalStore = WealthStore & {
+export type LocalStore = DeviceStore & {
   // Records every AUTO occurrence due through today, which the server's daily
   // job would. Run it when the app opens and when it comes back to the
   // foreground; a second run records nothing. Resolves the recurrings the
@@ -726,6 +736,26 @@ export async function openLocalStore(
           ],
         );
         return valuationView(row);
+      }),
+
+    years: () =>
+      inTransaction(async (tx) => years({ days: await recordedDays(tx) })),
+
+    yearFlow: (year) =>
+      inTransaction(async (tx) => {
+        const bounds = [`${year}-01-01`, `${year}-12-31`];
+        return yearFlow(year, today(), {
+          accounts: (await loadPlaces(tx)).accounts,
+          movements: await loadTransactions(
+            tx,
+            `AND (occurred_at BETWEEN ? AND ? OR id IN (
+               SELECT reversal_of FROM transactions
+               WHERE deleted_at IS NULL AND occurred_at BETWEEN ? AND ?))`,
+            [...bounds, ...bounds],
+          ),
+          valuations: await loadValuations(tx),
+          days: await recordedDays(tx),
+        });
       }),
 
     createBucket: (input) =>

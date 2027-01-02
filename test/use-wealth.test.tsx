@@ -25,6 +25,8 @@ const store = vi.hoisted(() => ({
   outbox: vi.fn(async () => ({ waiting: 0, refused: 0 })),
   refusedChanges: vi.fn(async () => []),
   completedGoals: vi.fn(async (): Promise<object[]> => []),
+  years: vi.fn(async () => [2026, 2025]),
+  yearFlow: vi.fn(async (year: number) => ({ year })),
   completeGoal: vi.fn(async () => {}),
   deleteGoalPhoto: vi.fn(async () => {}),
 }));
@@ -351,6 +353,42 @@ describe('useWealth and the goals already spent', () => {
     await act(() => w.reload());
     expect(store.completedGoals).toHaveBeenCalledTimes(3);
     release();
+    act(() => root.unmount());
+  });
+
+  it('keepsTheYearPickedAndReadsItAgainAfterEachChange', async () => {
+    const root = await mount();
+    let release = () => {};
+    await act(async () => {
+      release = w.want('year');
+    });
+    await act(async () => w.pickYear(2025));
+    expect(w.yearView).toEqual({ year: 2025, flow: { year: 2025 } });
+    store.yearFlow.mockClear();
+    await act(() => w.removePhoto('g1', 'p1'));
+    expect(store.yearFlow.mock.calls).toEqual([[2025]]);
+    // A failure keeps what is shown, and says so.
+    store.yearFlow.mockRejectedValueOnce(new Error('closed'));
+    await act(() => w.reload());
+    expect(w.yearError).toBe('closed');
+    expect(w.yearView?.year).toBe(2025);
+    release();
+    act(() => root.unmount());
+  });
+
+  it('showsTheLastYearPickedWhenAnEarlierOneArrivesLate', async () => {
+    const root = await mount();
+    let late = (_flow: { year: number }) => {};
+    store.yearFlow.mockReturnValueOnce(
+      new Promise((resolve) => {
+        late = resolve;
+      }),
+    );
+    await act(async () => w.pickYear(2025));
+    await act(async () => w.pickYear(2026));
+    await act(async () => late({ year: 2025 }));
+    expect(w.year).toBe(2026);
+    expect(w.yearView).toEqual({ year: 2026, flow: { year: 2026 } });
     act(() => root.unmount());
   });
 

@@ -30,7 +30,7 @@ import {
   type Entry,
   type Refused,
 } from '@/lib/store/outbox';
-import type { WealthStore } from '@/lib/store/types';
+import type { DeviceStore, WealthStore } from '@/lib/store/types';
 import type { DueOccurrence } from '@/lib/types';
 
 // What a sync round leaves: entries still waiting, entries refused, and
@@ -58,7 +58,7 @@ export class ChangeRefused extends Error {
 // and to an outbox, in one transaction, and a sync round sends the outbox to
 // wealth-service oldest first. Every read comes from the copy, so the
 // screens work the same whether or not the server answers.
-export type ServerStore = WealthStore & {
+export type ServerStore = DeviceStore & {
   // This device's id, which every request names in X-Device-Id and the
   // history names for the movements recorded here.
   device: string;
@@ -392,6 +392,8 @@ export async function openServerStore(
     recurring: () => copy.recurring(),
     dueOccurrences: () => copy.dueOccurrences(),
     completedGoals: () => copy.completedGoals(),
+    years: () => copy.years(),
+    yearFlow: (year) => copy.yearFlow(year),
     ...writes,
     pull,
     copy: () => copyState(db),

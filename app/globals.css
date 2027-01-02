@@ -4553,3 +4553,81 @@ dialog.sheet {
     max-height: calc(100dvh - var(--safe-top) - 16px - var(--keyboard, 0px));
   }
 }
+
+/* The year's recap (#inicio/ano) */
+.year-back {
+  margin-bottom: -12px;
+}
+.year-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  transition: opacity 0.2s;
+}
+.year-body[aria-busy='true'] {
+  opacity: 0.5;
+}
+.year-body > section:not(.card) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.year-period {
+  padding: 0 4px;
+  text-align: left;
+}
+.year-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 12px 12px;
+}
+.year-chart h2 {
+  padding: 0 4px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.year-basis {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.flow-chart {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.flow-chart svg {
+  display: block;
+}
+.year-total {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.year-list {
+  margin: 0;
+  padding: 6px 16px;
+  list-style: none;
+}
+.year-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  font-size: 14px;
+}
+.year-list li + li {
+  border-top: 1px solid var(--line);
+}
+.year-list span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.year-list b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

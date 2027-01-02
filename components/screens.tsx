@@ -64,6 +64,7 @@ import { accountSide, bucketSide, type Preset } from '@/lib/movement';
 import { placeColor, purposeColor } from '@/lib/palette';
 import type { Transaction } from '@/lib/types';
 import { useNeed, type Wealth } from '@/lib/use-wealth';
+import { YearCard } from '@/components/year';
 
 export type Tab = 'inicio' | 'contas' | 'finalidades' | 'historico';
 
@@ -185,7 +186,7 @@ function BackupReminder({ w }: { w: Wealth }) {
 const QUICK: Preset[] = ['INCOME', 'EXPENSE', 'TRANSFER', 'ALLOCATE'];
 
 export function HomeScreen({ w, open, go }: ScreenProps) {
-  useNeed(w, 'history', 'recurring');
+  useNeed(w, 'history', 'recurring', 'years');
   const { data, summary, transactions } = w;
   const segments = purposeSegments(w);
   const reversed = reversedIds(transactions);
@@ -313,6 +314,8 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
       <ShortWarnings w={w} open={open} />
 
       <BackupReminder w={w} />
+
+      <YearCard w={w} go={go} prominent />
 
       {setup ? (
         <section className="card setup" aria-labelledby="setup-title">
@@ -475,6 +478,8 @@ export function HomeScreen({ w, open, go }: ScreenProps) {
           </div>
         </section>
       )}
+
+      <YearCard w={w} go={go} prominent={false} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type {
   AccountType,
   AccountUpdate,
   BucketUpdate,
+  Category,
   CompletedGoal,
   Completion,
   ConfirmBody,
@@ -70,3 +71,29 @@ export interface WealthStore {
   confirmOccurrence(id: string, body?: ConfirmBody): Promise<void>;
   skipOccurrence(id: string, body?: SkipBody): Promise<void>;
 }
+
+// What came in, went out and stayed in one year, in euros, over the days
+// `from` to `to`: in = out + what each account gained, to the cent.
+export type YearFlow = {
+  year: number;
+  from: string; // 1 January, or the first recorded day if later
+  to: string; // 31 December, or today if earlier
+  // Largest first. Negative when a reversal undoes more than was recorded.
+  income: { category: Category; amount: number }[];
+  expenses: { category: Category; amount: number }[];
+  // Per investment account, largest first; negative: money came out of it.
+  invested: { accountId: string; amount: number }[];
+  saved: number; // the other accounts together
+  marketGain: number;
+  firstValuedHere: string[]; // accounts whose first valuation is in the year
+};
+
+// Answered by the device's database in both modes. Apart from WealthStore
+// because wealth-service has no such call.
+export interface DeviceReads {
+  years(): Promise<number[]>; // with a movement or a valuation, latest first
+  yearFlow(year: number): Promise<YearFlow | null>; // null: nothing in it
+}
+
+// What the app's store answers in either mode.
+export type DeviceStore = WealthStore & DeviceReads;
