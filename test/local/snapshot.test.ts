@@ -16,6 +16,8 @@ import { snapshotOf } from './snapshot-of';
 
 const TODAY = '2026-12-05';
 const AT = '2026-12-05T10:00:00.000Z';
+const WORLD = '0190a1b2-0000-7000-8000-000000000001';
+const CASH = '0190a1b2-0000-7000-8000-000000000002';
 
 const none = {
   fromAccountId: null,
@@ -92,6 +94,16 @@ async function serverData(): Promise<{ db: Db; store: LocalStore }> {
     value: '90.00',
     valuedAt: '2026-11-20',
   });
+  await store.createAsset({ id: WORLD, name: 'World', assetClass: 'FUND' });
+  await store.createAsset({ id: CASH, name: 'Cash', assetClass: 'CASH' });
+  await store.createValuation(broker, {
+    value: '95.00',
+    valuedAt: '2026-11-25',
+    lines: [
+      { assetId: WORLD, value: '80.05' },
+      { assetId: CASH, value: '4.95' },
+    ],
+  });
   await store.createRecurring({
     name: 'Rent',
     ...none,
@@ -131,7 +143,11 @@ async function screens(store: LocalStore, accountId: string) {
     history: await store.transactions(0),
     recurring: await store.recurring(),
     due: await store.dueOccurrences(),
-    valuations: await store.valuations(accountId),
+    // A record pulled has the server's version; one made here has none.
+    assets: (await store.assets()).map(({ version: _v, ...item }) => item),
+    valuations: (await store.valuations(accountId)).map(
+      ({ version: _v, ...item }) => item,
+    ),
   };
 }
 
@@ -174,6 +190,40 @@ describe('importSnapshot', () => {
     expect(await screens(reader, broker)).toEqual(
       await screens(source.store, broker),
     );
+  });
+
+  it('bringsTheAssetsAndWhatEachValueIsMadeOf', async () => {
+    await importSnapshot(copy, snapshot, 'u1', AT);
+    expect(await reader.assets()).toEqual([
+      { id: CASH, name: 'Cash', assetClass: 'CASH', version: 0 },
+      { id: WORLD, name: 'World', assetClass: 'FUND', version: 0 },
+    ]);
+    const broker = snapshot.accounts.find((a) => a.name === 'Broker')!.id;
+    expect(await reader.valuations(broker)).toMatchObject([
+      {
+        value: 95,
+        version: 0,
+        lines: [
+          { assetId: WORLD, value: 80.05 },
+          { assetId: CASH, value: 4.95 },
+        ],
+      },
+      { value: 90, version: 0, lines: [] },
+    ]);
+  });
+
+  it('readsAServerThatHasNoAssetsAndLosesNoValuation', async () => {
+    const { assets: _, ...older } = snapshot;
+    const valuations = older.valuations.map(
+      ({ lines: _lines, version: _version, ...valuation }) => valuation,
+    );
+    await importSnapshot(copy, { ...older, valuations }, 'u1', AT);
+    const broker = snapshot.accounts.find((a) => a.name === 'Broker')!.id;
+    expect(await reader.assets()).toEqual([]);
+    expect(await reader.valuations(broker)).toMatchObject([
+      { value: 95, valuedAt: '2026-11-25', lines: [] },
+      { value: 90, valuedAt: '2026-11-20', lines: [] },
+    ]);
   });
 
   it('takesTheAccountsAmountAsInvestedWhenTheServerHasNone', async () => {

@@ -9,8 +9,9 @@ import { uuidv7 } from '@/lib/local/schema';
  * other account), goals (one deleted), a CONFIRM recurring with confirms, a
  * skip, a reversal and a rename, an AUTO recurring caught up, a deleted
  * recurring that recorded a movement, a bucket corrected down, a movement
- * dated before the one that funded it, and a valuation. Goals marked as
- * spent come from spendGoals. `today` is the device's date.
+ * dated before the one that funded it, a valuation without assets and one of
+ * two assets, both corrected since. Goals marked as spent come from
+ * spendGoals. `today` is the device's date.
  */
 
 const DAY = 86_400_000;
@@ -281,10 +282,30 @@ export async function buildHistory(
   );
   await store.reverseTransaction(lastRent.id, { occurredAt: day(-1) });
 
+  const first = uuidv7();
   await store.createValuation(broker, {
-    id: uuidv7(),
-    value: '520',
+    id: first,
+    value: '510',
     valuedAt: day(-20),
+  });
+  await store.updateValuation(broker, first, { value: '520' });
+  const world = uuidv7();
+  const cash = uuidv7();
+  await store.createAsset({ id: world, name: 'World', assetClass: 'STOCK' });
+  await store.createAsset({ id: cash, name: 'Cash', assetClass: 'CASH' });
+  await store.updateAsset(world, { name: 'World index', assetClass: 'FUND' });
+  const second = uuidv7();
+  await store.createValuation(broker, {
+    id: second,
+    value: '560.40',
+    valuedAt: day(-3),
+    lines: [{ assetId: world, value: '560.40' }],
+  });
+  await store.updateValuation(broker, second, {
+    lines: [
+      { assetId: cash, value: '60.15' },
+      { assetId: world, value: '450.20' },
+    ],
   });
 
   await move({ toBucketId: trip }, '50', day(-45));

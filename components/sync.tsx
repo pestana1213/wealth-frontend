@@ -92,6 +92,17 @@ export function redoSheet(entry: Refused, w: Wealth): SheetState | null {
       return w.data.accounts.some((item) => item.id === first)
         ? { kind: 'account', id: first as string, redo: entry }
         : null;
+    case 'updateAsset':
+      return w.assets.some((item) => item.id === first)
+        ? { kind: 'asset', id: first as string, redo: entry }
+        : null;
+    case 'updateValuation': {
+      const accountId = first as string;
+      const id = entry.args[1] as string;
+      return w.valuations[accountId]?.some((item) => item.id === id)
+        ? { kind: 'valuation', accountId, id, redo: entry }
+        : null;
+    }
     case 'updateBucket':
       return w.buckets.some((item) => item.id === first)
         ? { kind: 'bucket', id: first as string, redo: entry }
@@ -117,12 +128,14 @@ const namesOf = (w: Wealth): Names => ({
   completed: w.completed,
   recurring: w.recurring,
   transactions: w.transactions,
+  assets: w.assets,
+  valuations: w.valuations,
 });
 
 export function SyncSheet({ w, open }: { w: Wealth; open: Open }) {
-  // The names of recurrings, spent goals and movements, and whether an
-  // occurrence is still due to redo.
-  useNeed(w, 'recurring', 'completed', 'history');
+  // The names of recurrings, spent goals, movements and assets, the dates of
+  // valuations, and whether an occurrence is still due to redo.
+  useNeed(w, 'recurring', 'completed', 'history', 'assets', 'valuations');
   const { state, waiting, lastSyncedAt } = w.sync;
   const groups = grouped(w.couldntSync);
   return (

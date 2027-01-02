@@ -27,6 +27,7 @@ import {
   TransactionSheet,
   type SheetState,
 } from '@/components/flows';
+import { AssetSheet, ValuationSheet } from '@/components/holding-sheets';
 import { Intro, introSeen } from '@/components/intro';
 import { Sheet } from '@/components/kit';
 import {
@@ -36,6 +37,7 @@ import {
   HomeScreen,
   type Tab,
 } from '@/components/screens';
+import { PortfolioScreen } from '@/components/portfolio';
 import { ServiceWorker } from '@/components/service-worker';
 import { Move } from '@/components/move';
 import { SyncIndicator, SyncSheet } from '@/components/sync';
@@ -60,7 +62,8 @@ const TABS: { id: Tab; icon: typeof HomeIcon }[] = [
   { id: 'historico', icon: ReceiptText },
 ];
 // The hash names the tab and, after a slash, a view inside it, as in
-// #historico/recorrentes. Home's #inicio/ano takes the whole screen.
+// #historico/recorrentes. Home's #inicio/ano and Accounts' #contas/portfolio
+// take the whole screen.
 const hashParts = () =>
   (typeof location === 'undefined' ? '' : location.hash.slice(1)).split('/');
 const tabFromHash = (): Tab => {
@@ -233,8 +236,8 @@ export default function Page() {
   }
   const close = () => setSheetOpen(false);
 
-  // The Android back button closes the sheet, then returns home, then leaves,
-  // unless a screen in the page's place took it (lib/back.ts).
+  // The Android back button closes the sheet, then returns from the portfolio
+  // to Accounts, then home, then leaves, unless a screen in the page's place took it (lib/back.ts).
   const state = useRef({ sheetOpen, tab, view });
   useEffect(() => {
     state.current = { sheetOpen, tab, view };
@@ -244,6 +247,8 @@ export default function Page() {
     const button = NativeApp.addListener('backButton', () =>
       back(() => {
         if (state.current.sheetOpen) setSheetOpen(false);
+        else if (state.current.tab === 'contas' && state.current.view)
+          location.hash = 'contas';
         else if (state.current.tab !== 'inicio' || state.current.view)
           location.hash = 'inicio';
         else void NativeApp.exitApp();
@@ -296,6 +301,15 @@ export default function Page() {
     <BucketSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'transaction' ? (
     <TransactionSheet {...props} id={sheet.id} redo={sheet.redo} />
+  ) : sheet.kind === 'valuation' ? (
+    <ValuationSheet
+      {...props}
+      accountId={sheet.accountId}
+      id={sheet.id}
+      redo={sheet.redo}
+    />
+  ) : sheet.kind === 'asset' ? (
+    <AssetSheet {...props} id={sheet.id} redo={sheet.redo} />
   ) : sheet.kind === 'new-account' ? (
     <NewAccount {...props} />
   ) : sheet.kind === 'new-bucket' ? (
@@ -458,7 +472,12 @@ export default function Page() {
               ) : (
                 <HomeScreen w={w} open={open} go={go} />
               ))}
-            {tab === 'contas' && <AccountsScreen w={w} open={open} go={go} />}
+            {tab === 'contas' &&
+              (view === 'portfolio' ? (
+                <PortfolioScreen w={w} open={open} go={go} />
+              ) : (
+                <AccountsScreen w={w} open={open} go={go} />
+              ))}
             {tab === 'finalidades' && (
               <BucketsScreen w={w} open={open} go={go} view={view} />
             )}

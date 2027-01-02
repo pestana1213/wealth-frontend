@@ -181,6 +181,7 @@ function Facts({ preview }: { preview: Preview }) {
     [say.photos, preview.photos],
     [say.recurrings, preview.recurrings],
     [say.movements, preview.movements],
+    [say.assets, preview.assets],
     [say.valuations, preview.valuations],
   ];
   return (

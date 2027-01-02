@@ -1,7 +1,7 @@
 /*
  * The wealth-service contract for offline sync (plan 3, S1-S5), for spent
- * goals (S6) and for categories (S12), written as data. Each file s1-…ts,
- * s2-…ts and so on is one area.
+ * goals (S6), for categories (S12) and for holdings (S13), written as data.
+ * Each file s1-…ts, s2-…ts and so on is one area.
  * An area is a list of tests, and a test is a list of HTTP requests sent in
  * order, each with the answer it must get. A test stops at the first answer
  * that differs.

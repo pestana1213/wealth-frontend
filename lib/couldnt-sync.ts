@@ -13,6 +13,8 @@ import { dependsOn, type Entry, type Refused } from '@/lib/store/outbox';
 import {
   categoryLabel,
   type AccountType,
+  type Asset,
+  type AssetClass,
   type CompletedGoal,
   type Completion,
   type ConfirmBody,
@@ -20,6 +22,7 @@ import {
   type Recurring,
   type Transaction,
   type TransactionUpdate,
+  type Valuation,
 } from '@/lib/types';
 
 /*
@@ -37,6 +40,9 @@ export type Names = Places & {
   recurring: Recurring[];
   // The part of the history that is loaded.
   transactions: Transaction[];
+  assets: Asset[];
+  // By account.
+  valuations: Record<string, Valuation[]>;
 };
 
 type Body = Record<string, unknown>;
@@ -50,6 +56,8 @@ const bucketName = (names: Names, id: unknown) =>
   names.buckets.find((item) => item.id === id)?.name;
 const recurringName = (names: Names, id: unknown) =>
   names.recurring.find((item) => item.id === id)?.name;
+const assetName = (names: Names, id: unknown) =>
+  names.assets.find((item) => item.id === id)?.name;
 // A spent goal knows its bucket's name itself: the bucket may be archived.
 const goalBucket = (names: Names, id: unknown) =>
   bucketName(names, names.goals.find((item) => item.id === id)?.bucketId) ??
@@ -132,6 +140,22 @@ export function describe(
           or(accountName(names, first)),
         ),
         on: text(patch.valuedAt) || undefined,
+      };
+    case 'updateValuation':
+      return {
+        text: say.updateValuation(or(accountName(names, first))),
+        on:
+          named(entry, 'valuedAt') ||
+          names.valuations[text(first)]?.find((item) => item.id === second)
+            ?.valuedAt,
+      };
+    case 'createAsset':
+      return { text: say.createAsset(text(body.name)) };
+    case 'updateAsset':
+      return {
+        text: say.updateAsset(
+          or(assetName(names, first), named(entry, 'name'), text(patch.name)),
+        ),
       };
     case 'createBucket':
       return {
@@ -237,7 +261,12 @@ export function reasonOf(entry: Refused): string {
   return entry.reason || say.noReason;
 }
 
-const MONEY = new Set(['currentAmount', 'goalAmount', 'transactionAmount']);
+const MONEY = new Set([
+  'currentAmount',
+  'goalAmount',
+  'transactionAmount',
+  'value',
+]);
 const DATES = new Set(['goalObjective', 'startsOn', 'endsOn']);
 const PLACES = new Set([
   'accountId',
@@ -249,7 +278,19 @@ const PLACES = new Set([
 // Not something the person changed.
 const BOOKKEEPING = new Set(['version', 'asOf']);
 
+// A valuation's assets, each with its value.
+const shownLines = (lines: unknown[], names: Names) =>
+  lines
+    .map((line) => {
+      const { assetId, value } = bodyOf(line);
+      const name = assetName(names, assetId) ?? t().couldntSync.unknown;
+      return `${name} ${money(value as string | number)}`;
+    })
+    .join('; ') || '—';
+
 function shown(field: string, given: unknown, names: Names): string {
+  if (field === 'lines' && Array.isArray(given))
+    return shownLines(given, names);
   // A record's fields are text, numbers or flags; anything else is shown
   // as JSON rather than as "[object Object]".
   const value =
@@ -266,6 +307,8 @@ function shown(field: string, given: unknown, names: Names): string {
     );
   if (field === 'type' && (value === 'SAVINGS' || value === 'INVESTMENT'))
     return t().accountTypes[value as AccountType].label;
+  if (field === 'assetClass')
+    return t().assetClasses[value as AssetClass] ?? String(value as string);
   if (field === 'category') return categoryLabel(String(value as string));
   return String(value as string | number | boolean);
 }
@@ -279,7 +322,9 @@ export function staleFields(
   if (!isStale(entry)) return [];
   const labels: Record<string, string | undefined> = t().errors.fields;
   const current = bodyOf(entry.current);
-  return Object.entries(bodyOf(entry.args[1]))
+  // A valuation is named by its account and its own id, then comes the edit.
+  const edit = entry.args[entry.call === 'updateValuation' ? 2 : 1];
+  return Object.entries(bodyOf(edit))
     .filter(([field]) => !BOOKKEEPING.has(field))
     .map(([field, value]) => ({
       field,

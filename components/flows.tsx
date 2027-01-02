@@ -50,6 +50,7 @@ import {
   UNALLOCATED_SEGMENT,
   type Segment,
 } from '@/components/parts';
+import { InvestedIn, RecordValue } from '@/components/holdings';
 import { ValuationChart, investedOf } from '@/components/valuation-chart';
 import { NativeSettings } from '@/components/native-settings';
 import { ServerSettings } from '@/components/server-settings';
@@ -157,6 +158,9 @@ export type SheetState =
   | { kind: 'account'; id: string; redo?: Refused }
   | { kind: 'bucket'; id: string; redo?: Refused }
   | { kind: 'transaction'; id: string; redo?: Refused }
+  // Corrects a recorded value, and edits an asset (components/holding-sheets.tsx).
+  | { kind: 'valuation'; accountId: string; id: string; redo?: Refused }
+  | { kind: 'asset'; id: string; redo?: Refused }
   | { kind: 'new-account' }
   | { kind: 'new-bucket'; accountId?: string }
   | { kind: 'new-goal'; bucketId?: string }
@@ -246,6 +250,16 @@ export function sheetTitle(
     }
     case 'transaction':
       return { title: say.transaction };
+    case 'valuation':
+      return {
+        title: say.valuation,
+        subtitle: accountName(w, state.accountId),
+      };
+    case 'asset':
+      return {
+        title: w.assets.find((item) => item.id === state.id)?.name ?? say.asset,
+        subtitle: say.asset,
+      };
     case 'new-account':
       return { title: say.newAccount, subtitle: say.newAccountHint };
     case 'new-bucket':
@@ -272,7 +286,7 @@ export function sheetTitle(
 }
 
 // Says the form redoes a refused change.
-function Redoing() {
+export function Redoing() {
   return (
     <p className="field-hint warn">
       <AlertTriangle aria-hidden="true" />
@@ -284,7 +298,7 @@ function Redoing() {
 // Saves an edit, or redoes a refused one. An edit that changes nothing
 // saves nothing; redoing one, the refused change goes, as there is nothing
 // left of it to send.
-async function saveEdit(
+export async function saveEdit(
   w: Wealth,
   redo: Refused | undefined,
   body: object,
@@ -354,7 +368,7 @@ export function Footer({
 const SAVED_MS = 900;
 
 // What a sheet says once saved; setting it closes the sheet a moment later.
-function useSaved(close: () => void) {
+export function useSaved(close: () => void) {
   const [saved, setSaved] = useState('');
   const closeRef = useRef(close);
   useEffect(() => {
@@ -1117,7 +1131,7 @@ export function AccountSheet({
   id,
   redo,
 }: FlowProps & { id: string; redo?: Refused }) {
-  useNeed(w, 'valuations', 'history', 'recurring');
+  useNeed(w, 'valuations', 'assets', 'history', 'recurring');
   const account = w.data.accounts.find((item) => item.id === id);
   // A refused edit to redo opens the form with what it asked for.
   const asked =
@@ -1125,8 +1139,6 @@ export function AccountSheet({
   const [editing, setEditing] = useState(Boolean(asked));
   const [name, setName] = useState(asked?.name ?? account?.name ?? '');
   const [type, setType] = useState<AccountType | ''>(asked?.type ?? '');
-  const [raw, setRaw] = useState('');
-  const [date, setDate] = useState(today());
   const [tracking, setTracking] = useState(false);
   if (!account) return <p className="footnote">{t().accountSheet.gone}</p>;
   const valuations = w.valuations[account.id] || [];
@@ -1137,7 +1149,10 @@ export function AccountSheet({
   const balance = Number(account.currentAmount);
   const invested = latest ? investedOf(latest, balance) : balance;
   const gain = latest ? Number(latest.value) - invested : 0;
-  const investing = account.marketValue != null || valuations.length > 0;
+  const investing =
+    account.type === 'INVESTMENT' ||
+    account.marketValue != null ||
+    valuations.length > 0;
   const reversed = reversedIds(w.transactions);
   // The history names a bucket, not its account: both count as this account's.
   const here = new Set([account.id, ...account.buckets.map((item) => item.id)]);
@@ -1148,13 +1163,6 @@ export function AccountSheet({
     )
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 5);
-
-  async function record(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = parseAmount(raw) || (raw.trim() === '0' ? '0' : '');
-    if (!value) return;
-    if (await w.recordValuation(account!.id, value, date)) setRaw('');
-  }
 
   return (
     <div className="flow">
@@ -1275,37 +1283,24 @@ export function AccountSheet({
               balance={balance}
             />
           )}
-          <form className="inline-form" onSubmit={record}>
-            <AmountInput
-              label={t().accountSheet.worthToday}
-              value={raw}
-              onChange={setRaw}
-              focusOnMount={tracking}
+          {latest && (
+            <InvestedIn
+              w={w}
+              open={open}
+              account={account}
+              valuation={latest}
             />
-            <div className="inline-form-row">
-              <input
-                type="date"
-                className="input"
-                aria-label={t().accountSheet.valueDate}
-                required
-                max={today()}
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-              <button
-                type="submit"
-                className="btn primary"
-                disabled={w.busy || !raw.trim()}
-              >
-                {t().accountSheet.record}
-              </button>
-            </div>
-            <small className="field-hint">{t().accountSheet.recordHint}</small>
-          </form>
+          )}
+          <RecordValue
+            w={w}
+            open={open}
+            account={account}
+            focusOnMount={tracking}
+          />
           {sorted.length > 0 && (
             <details className="disclosure">
               <summary>{t().accountSheet.allValues(sorted.length)}</summary>
-              <ul className="kv-list">
+              <ul className="kv-list value-list">
                 {sorted.map((item) => {
                   const known = item.invested != null;
                   const change = known
@@ -1320,6 +1315,20 @@ export function AccountSheet({
                           {signed(change)}
                         </em>
                       )}
+                      <button
+                        type="button"
+                        className="icon-btn small"
+                        aria-label={t().holdings.correctOn(day(item.valuedAt))}
+                        onClick={() =>
+                          open({
+                            kind: 'valuation',
+                            accountId: account.id,
+                            id: item.id,
+                          })
+                        }
+                      >
+                        <Pencil />
+                      </button>
                     </li>
                   );
                 })}

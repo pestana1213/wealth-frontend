@@ -115,6 +115,7 @@
       {
         "id": "@account:Checking",
         "name": "Checking",
+        "type": "SAVINGS",
         "currentAmount": 350,
         "allocatedAmount": 50,
         "availableAmount": 300,
@@ -132,6 +133,7 @@
       {
         "id": "@account:Savings",
         "name": "Savings",
+        "type": "SAVINGS",
         "currentAmount": 250,
         "allocatedAmount": 60,
         "availableAmount": 190,

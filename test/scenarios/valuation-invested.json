@@ -120,6 +120,7 @@
       {
         "id": "@account:Fund",
         "name": "Fund",
+        "type": "INVESTMENT",
         "currentAmount": 1560,
         "allocatedAmount": 0,
         "availableAmount": 1560,
@@ -130,6 +131,7 @@
       {
         "id": "@account:Loss",
         "name": "Loss",
+        "type": "INVESTMENT",
         "currentAmount": 200,
         "allocatedAmount": 0,
         "availableAmount": 200,
@@ -140,6 +142,7 @@
       {
         "id": "@account:Savings",
         "name": "Savings",
+        "type": "SAVINGS",
         "currentAmount": 400,
         "allocatedAmount": 0,
         "availableAmount": 400,

@@ -345,7 +345,8 @@ export function Field({
 // A large, keyboard-friendly amount entry. It groups the digits as they are
 // typed, in the language's way; callers parse the text with parseAmount.
 // `hero`: the amount is what the sheet is about, so it is drawn big and
-// centred.
+// centred. `compact`: one of several in a list, beside a name that says what
+// it is, so its label is only read out.
 export function AmountInput({
   value,
   onChange,
@@ -353,6 +354,7 @@ export function AmountInput({
   label = t().common.amount,
   name,
   hero = false,
+  compact = false,
 }: {
   value: string;
   onChange: (raw: string) => void;
@@ -360,6 +362,7 @@ export function AmountInput({
   label?: string;
   name?: string;
   hero?: boolean;
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
@@ -380,8 +383,16 @@ export function AmountInput({
   const { symbol, before } = amountSymbol();
   const sign = <span aria-hidden="true">{symbol}</span>;
   return (
-    <label className={hero ? 'amount amount-lead' : 'amount'}>
-      <span className="field-label">{label}</span>
+    <label
+      className={
+        hero
+          ? 'amount amount-lead'
+          : compact
+            ? 'amount amount-compact'
+            : 'amount'
+      }
+    >
+      <span className={compact ? 'sr-only' : 'field-label'}>{label}</span>
       <span className="amount-box">
         {before && sign}
         <input

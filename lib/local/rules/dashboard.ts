@@ -18,11 +18,11 @@ import type { Account, Dashboard } from '@/lib/types';
 
 // The service sorts names in PostgreSQL's en_US.utf8 collation: accents and
 // case are second to the letters ("ações" < "Banco" < "Zeta"). Equal names
-// fall back to the id, which the service leaves unspecified.
+// fall back to the id, which the service leaves unspecified for accounts.
 const collator = new Intl.Collator('en-US');
 const byId = (a: { id: string }, b: { id: string }) =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-const byName = <T extends { id: string; name: string }>(a: T, b: T) =>
+export const byName = <T extends { id: string; name: string }>(a: T, b: T) =>
   collator.compare(a.name, b.name) || byId(a, b);
 // Nearest objective first, undated last; the service leaves ties unordered.
 const byObjective = (a: GoalRow, b: GoalRow) =>
@@ -103,6 +103,7 @@ export function dashboard(
       ({ account, buckets, allocated, valuation }): Account => ({
         id: account.id,
         name: account.name,
+        type: account.type,
         currentAmount: toEuros(account.balance),
         allocatedAmount: toEuros(allocated),
         availableAmount: toEuros(minus(account.balance, allocated)),

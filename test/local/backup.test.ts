@@ -17,6 +17,7 @@ import { openNodeDb } from '@/lib/local/node-db';
 import { memoryPhotoFiles, type PhotoFiles } from '@/lib/local/photo-files';
 import { openLocalStore, type LocalStore } from '@/lib/local/store';
 import version1 from './fixtures/backup-v1.json';
+import version2 from './fixtures/backup-v2.json';
 
 vi.mock('@/lib/platform', () => ({ isNative: () => false }));
 
@@ -37,6 +38,8 @@ async function open() {
 const PHOTO = '0190a1b2-0000-7000-8000-000000000001';
 const DELETED_PHOTO = '0190a1b2-0000-7000-8000-000000000002';
 const LOST_PHOTO = '0190a1b2-0000-7000-8000-000000000003';
+const WORLD = '0190a1b2-0000-7000-8000-000000000004';
+const CASH = '0190a1b2-0000-7000-8000-000000000005';
 const JPEG = '/9j/4AAQSkZJRg==';
 
 // One of everything the tables can hold, archived and deleted rows included.
@@ -111,6 +114,16 @@ async function fill({
   await store.createValuation(broker.id, {
     value: '650.00',
     valuedAt: '2026-11-30',
+  });
+  await store.createAsset({ id: WORLD, name: 'World', assetClass: 'STOCK' });
+  await store.createAsset({ id: CASH, name: 'Cash', assetClass: 'CASH' });
+  await store.createValuation(broker.id, {
+    value: '700.00',
+    valuedAt: '2026-12-01',
+    lines: [
+      { assetId: CASH, value: '50.10' },
+      { assetId: WORLD, value: '600.00' },
+    ],
   });
   await store.createRecurring({
     ...none,
@@ -195,7 +208,7 @@ describe('export and import', () => {
   it('writes archived and soft-deleted rows too', () => {
     expect(file).toMatchObject({
       format: 'wealth-backup',
-      version: 2,
+      version: 3,
       exportedAt: '2026-12-03T10:00:00.000Z',
     });
     expect(file.data.buckets.some((row) => row.archived === 1)).toBe(true);
@@ -205,7 +218,8 @@ describe('export and import', () => {
     );
     expect(file.data.goal_photos).toHaveLength(3);
     expect(file.data.recurring_skips).toHaveLength(1);
-    expect(file.data.account_valuations).toHaveLength(1);
+    expect(file.data.account_valuations).toHaveLength(2);
+    expect(file.data.assets).toHaveLength(2);
     expect(file.data.balance_adjustments.length).toBeGreaterThan(0);
   });
 
@@ -230,6 +244,14 @@ describe('export and import', () => {
     expect(await target.store.transactions(0)).toEqual(
       await source.store.transactions(0),
     );
+    expect(await target.store.assets()).toEqual(await source.store.assets());
+    const broker = after.accounts.find((item) => item.name === 'Broker')!.id;
+    const valued = await target.store.valuations(broker);
+    expect(valued).toEqual(await source.store.valuations(broker));
+    expect(valued[0].lines).toEqual([
+      { assetId: WORLD, value: 600 },
+      { assetId: CASH, value: 50.1 },
+    ]);
   });
 
   it('says what a backup holds before importing it', async () => {
@@ -279,9 +301,31 @@ describe('export and import', () => {
     const opened = await restore(target, JSON.stringify(version1));
     expect(opened.contents).toMatchObject({ accounts: 2, movements: 3 });
     const again = await exportBackup(target.db, target.files, 'x');
-    expect(again).toMatchObject({ version: 2, photos: {} });
+    expect(again).toMatchObject({ version: 3, photos: {} });
     expect(again.data).toMatchObject(version1.data);
     expect(again.data.goal_photos).toEqual([]);
+    expect(again.data.assets).toEqual([]);
+  });
+
+  // The fixture is a file the app wrote before valuations had assets.
+  it('imports a version 2 file, whose valuations have no assets', async () => {
+    expect(version2.version).toBe(2);
+    expect(version2.data).not.toHaveProperty('assets');
+    expect(version2.data.account_valuations).toHaveLength(2);
+    const target = await open();
+    await restore(target, JSON.stringify(version2));
+    const again = await exportBackup(target.db, target.files, 'x');
+    expect(again.version).toBe(3);
+    expect(again.data).toMatchObject(version2.data);
+    expect(again.data.assets).toEqual([]);
+    expect(again.photos).toEqual(version2.photos);
+    const broker = (await target.store.dashboard()).accounts.find(
+      (item) => item.type === 'INVESTMENT',
+    )!;
+    expect(await target.store.valuations(broker.id)).toMatchObject([
+      { value: 655.25, valuedAt: '2026-11-30', lines: [] },
+      { value: 510, valuedAt: '2026-10-31', lines: [] },
+    ]);
   });
 
   it('imports no row when a photo cannot be saved', async () => {
@@ -308,6 +352,9 @@ describe('export and import', () => {
     ).toBe(file.exportedAt);
   });
 });
+
+const lines = (...items: [string, number][]) =>
+  JSON.stringify(items.map(([assetId, value]) => ({ assetId, value })));
 
 describe('a wrong file', () => {
   let db: Db;
@@ -348,7 +395,7 @@ describe('a wrong file', () => {
     ['not JSON', '{"format": "wealth-backup",', 'unreadable'],
     ['another JSON file', '{"name": "package"}', 'notBackup'],
     ['a list', '[]', 'notBackup'],
-    ['a newer version', () => changed((copy) => (copy.version = 3)), 'version'],
+    ['a newer version', () => changed((copy) => (copy.version = 4)), 'version'],
     [
       'a table missing',
       () =>
@@ -361,6 +408,35 @@ describe('a wrong file', () => {
         changed((copy) => ((copy.data as Record<string, unknown>).users = [])),
       'damaged',
     ],
+    [
+      'a version 3 file without assets',
+      () =>
+        changed((copy) => delete (copy.data as Partial<Backup['data']>).assets),
+      'damaged',
+    ],
+    ...(
+      [
+        ['that are not JSON', '{'],
+        ['that are not a list', '{}'],
+        ['of an asset it does not have', lines([PHOTO, 1])],
+        ['that repeat an asset', lines([WORLD, 1], [WORLD, 2])],
+        ['worth nothing', lines([WORLD, 0])],
+        ['over the value', lines([WORLD, 700_01])],
+      ] as const
+    ).map(
+      ([what, text]) =>
+        [
+          `lines ${what}`,
+          () =>
+            changed((copy) => {
+              const row = copy.data.account_valuations.find(
+                (item) => item.value === 700_00,
+              )!;
+              row.lines = text;
+            }),
+          'damaged',
+        ] as [string, () => string, string],
+    ),
     [
       'a column missing',
       () => changed((copy) => delete copy.data.accounts[0].name),

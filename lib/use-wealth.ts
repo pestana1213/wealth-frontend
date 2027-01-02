@@ -36,6 +36,9 @@ import {
   type Account,
   type AccountType,
   type AccountUpdate,
+  type Asset,
+  type AssetInput,
+  type AssetUpdate,
   type Bucket,
   type BucketUpdate,
   type CompletedGoal,
@@ -52,6 +55,8 @@ import {
   type Transaction,
   type TransactionPage,
   type Valuation,
+  type ValuationInput,
+  type ValuationUpdate,
 } from '@/lib/types';
 
 // One account's valuations on or after `from` (yyyy-MM-dd), newest first.
@@ -131,6 +136,7 @@ export type Resource =
   | 'history'
   | 'recurring'
   | 'valuations'
+  | 'assets'
   | 'completed'
   | 'years'
   | 'year';
@@ -139,6 +145,7 @@ const RESOURCES: Resource[] = [
   'history',
   'recurring',
   'valuations',
+  'assets',
   'completed',
   'years',
   'year',
@@ -147,6 +154,7 @@ const NOTHING_LOADED: Record<Resource, boolean> = {
   history: false,
   recurring: false,
   valuations: false,
+  assets: false,
   completed: false,
   years: false,
   year: false,
@@ -231,6 +239,9 @@ export function useWealth() {
   const yearGeneration = useRef(0);
   const [valuations, setValuations] = useState<Record<string, Valuation[]>>({});
   const [valuationsLoading, setValuationsLoading] = useState(false);
+  const [valuationsError, setValuationsError] = useState('');
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [assetsError, setAssetsError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -260,7 +271,19 @@ export function useWealth() {
       ),
     );
     setValuationsLoading(false);
-    return true;
+    const failed = results.find((result) => result.status === 'rejected');
+    setValuationsError(failed ? (failed.reason as Error).message : '');
+    return !failed;
+  }
+  async function loadAssets() {
+    try {
+      setAssets((await currentStore().assets()) ?? []);
+      setAssetsError('');
+      return true;
+    } catch (e) {
+      setAssetsError((e as Error).message);
+      return false;
+    }
   }
   function takePage(result: TransactionPage) {
     const next = result.page + 1;
@@ -380,6 +403,7 @@ export function useWealth() {
     years: loadYears,
     year: loadYear,
     valuations: () => loadValuations(dashboardRef.current.accounts),
+    assets: loadAssets,
   };
   const loadersRef = useRef(loaders);
   useEffect(() => {
@@ -539,6 +563,9 @@ export function useWealth() {
     setYearView(null);
     setYearError('');
     setValuations({});
+    setValuationsError('');
+    setAssets([]);
+    setAssetsError('');
   }
 
   // The first start after a login: registering is idempotent and brings the
@@ -841,6 +868,12 @@ export function useWealth() {
   const writes = (redo?: string): Pick<WealthStore, WriteCall> =>
     redo && server.current ? server.current.redo(redo) : currentStore();
 
+  // The assets a valuation names for the first time go before it. Each has its
+  // id already, so trying again after a failure makes none twice.
+  async function createAssets(made: readonly AssetInput[]) {
+    for (const asset of made) await currentStore().createAsset(asset);
+  }
+
   // A refused change to a recurring usually means this view is behind (handled
   // on another device, finished, edited): the list is fetched again.
   async function runRecurring(task: () => Promise<unknown>, done: string) {
@@ -869,6 +902,9 @@ export function useWealth() {
     loadMoreHistory,
     valuations,
     valuationsLoading,
+    valuationsError,
+    assets,
+    assetsError,
     busy,
     error,
     notice,
@@ -981,14 +1017,20 @@ export function useWealth() {
         () => writes(redo).updateAccount(id, body),
         t().notices.accountUpdated,
       ),
-    async recordValuation(accountId: string, value: string, valuedAt: string) {
+    // `made`: the assets its lines name that are not there yet.
+    async recordValuation(
+      accountId: string,
+      input: ValuationInput,
+      made: readonly AssetInput[] = [],
+    ) {
       setBusy(true);
       setError('');
       try {
-        const valuation = await currentStore().createValuation(accountId, {
-          value,
-          valuedAt,
-        });
+        await createAssets(made);
+        const valuation = await currentStore().createValuation(
+          accountId,
+          input,
+        );
         setValuations((current) => ({
           ...current,
           [accountId]: [...(current[accountId] || []), valuation],
@@ -1006,6 +1048,19 @@ export function useWealth() {
         setBusy(false);
       }
     },
+    updateValuation: (
+      accountId: string,
+      id: string,
+      body: ValuationUpdate,
+      made: readonly AssetInput[] = [],
+      redo?: string,
+    ) =>
+      run(async () => {
+        await createAssets(made);
+        await writes(redo).updateValuation(accountId, id, body);
+      }, t().notices.valueCorrected),
+    updateAsset: (id: string, body: AssetUpdate, redo?: string) =>
+      run(() => writes(redo).updateAsset(id, body), t().notices.assetUpdated),
     // A purpose can be born with its goal: two requests, one gesture. It is
     // always a slice of one account.
     createBucket: (

@@ -45,6 +45,7 @@ vi.mock('@/lib/move', async (actual) => ({
 const prepared: Prepared = {
   preview: {
     accounts: 2,
+    assets: 2,
     buckets: 3,
     goals: 3,
     completed: 2,

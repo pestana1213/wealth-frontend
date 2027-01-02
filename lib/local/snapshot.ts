@@ -1,10 +1,12 @@
 import { t } from '@/lib/i18n';
 import { insert, TABLES, type Row, type Table } from '@/lib/local/backup';
 import type { Db, SqlValue } from '@/lib/local/db';
+import { linesText } from '@/lib/local/lines';
 import { parseCents, type Cents } from '@/lib/local/money';
 import { uuidv7 } from '@/lib/local/schema';
 import type {
   AccountType,
+  AssetClass,
   Category,
   MovementType,
   RecurringFrequency,
@@ -21,8 +23,9 @@ import type {
  * its movements. So each account and bucket gets one adjustment for the part
  * of its balance the movements do not explain.
  *
- * Accounts, buckets, goals and recurrings keep the server's version, so an
- * edit made on the copy can say which version it is based on.
+ * Accounts, buckets, goals, recurrings, assets and valuations keep the
+ * server's version, so an edit made on the copy can say which version it is
+ * based on.
  *
  * meta keeps whose data the copy holds (the server's user id) and when it
  * was pulled: a copy is shown only to the user it was pulled for.
@@ -72,12 +75,22 @@ export type Snapshot = {
     deviceId: string | null;
     createdAt: string;
   })[];
+  // Absent from servers that know nothing of assets, as a valuation's
+  // version and lines are.
+  assets?: {
+    id: string;
+    version: number;
+    name: string;
+    assetClass: AssetClass;
+  }[];
   valuations: {
     id: string;
+    version?: number;
     accountId: string;
     value: string;
     investedMoney: string | null;
     valuedAt: string;
+    lines?: { assetId: string; value: string }[];
   }[];
   recurring: (Sides & {
     id: string;
@@ -121,11 +134,13 @@ type Item = Record<string, unknown>;
 const isItem = (value: unknown): value is Item =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function items(snapshot: Item, key: keyof Snapshot): Item[] {
-  const value = snapshot[key];
+function items(from: Item, key: keyof Snapshot | 'lines'): Item[] {
+  const value = from[key];
   if (!Array.isArray(value) || !value.every(isItem)) throw new Damaged(key);
   return value;
 }
+const itemsIfAny = (from: Item, key: 'goalPhotos' | 'assets' | 'lines') =>
+  from[key] == null ? [] : items(from, key);
 
 // Field readers: each returns the column's value or throws. Enumerations are
 // left to the schema's CHECK constraints.
@@ -241,10 +256,7 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       version: whole(item, 'version'),
       ...stamps,
     })),
-    goal_photos: (value.goalPhotos == null
-      ? []
-      : items(value, 'goalPhotos')
-    ).map((item) => {
+    goal_photos: itemsIfAny(value, 'goalPhotos').map((item) => {
       const createdAt = instant(item, 'createdAt');
       return {
         id: text(item, 'id'),
@@ -285,6 +297,13 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
       ...transactions.filter((row) => row.reversal_of === null),
       ...transactions.filter((row) => row.reversal_of !== null),
     ],
+    assets: itemsIfAny(value, 'assets').map((item) => ({
+      id: text(item, 'id'),
+      name: text(item, 'name'),
+      asset_class: text(item, 'assetClass'),
+      version: whole(item, 'version'),
+      ...stamps,
+    })),
     account_valuations: items(value, 'valuations').map((item) => {
       const accountId = text(item, 'accountId');
       return {
@@ -300,6 +319,13 @@ export function copyRows(value: unknown, at: string): Record<Table, Row[]> {
             ? currentAmount(accounts, accountId)
             : cents(item, 'investedMoney'),
         valued_at: text(item, 'valuedAt'),
+        version: item.version == null ? null : whole(item, 'version'),
+        lines: linesText(
+          itemsIfAny(item, 'lines').map((line) => ({
+            assetId: text(line, 'assetId'),
+            value: cents(line, 'value'),
+          })),
+        ),
         ...stamps,
       };
     }),

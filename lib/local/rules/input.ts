@@ -2,8 +2,10 @@ import { parseCents, type Cents } from '@/lib/local/money';
 import { Refusal } from '@/lib/local/rules/model';
 import {
   ACCOUNT_TYPES,
+  ASSET_CLASSES,
   CATEGORIES,
   type AccountType,
+  type AssetClass,
   type Category,
 } from '@/lib/types';
 
@@ -106,3 +108,6 @@ export const category = (value: unknown): Category | Refusal =>
 
 export const accountType = (value: unknown): AccountType | Refusal =>
   ACCOUNT_TYPES.find((known) => known === value) ?? invalid('accountType');
+
+export const assetClass = (value: unknown): AssetClass | Refusal =>
+  ASSET_CLASSES.find((known) => known === value) ?? invalid('assetClass');

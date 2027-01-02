@@ -75,6 +75,8 @@ export const en = {
       startsOn: 'Start',
       endsOn: 'End',
       mode: 'Mode',
+      assetClass: 'Class',
+      lines: 'Assets',
     },
     // Why data kept on this device refused a change: the same refusals, for
     // the same reasons, as wealth-service.
@@ -88,6 +90,7 @@ export const en = {
       futureDate: 'The date cannot be in the future.',
       category: 'Pick one of the categories.',
       accountType: 'Pick an account type.',
+      assetClass: 'Pick an asset class.',
       id: 'That reference is not valid.',
       noSides: 'A transaction needs an origin or a destination.',
       sameSides: 'The origin and the destination are the same.',
@@ -116,6 +119,12 @@ export const en = {
       valuationNotInvestment:
         'Values can only be recorded for investment accounts.',
       valuationExists: 'A value is already recorded for this date.',
+      valuationNotFound: 'Value not found.',
+      assetNotFound: 'Asset not found.',
+      lines: 'The assets of this value are not valid.',
+      linePositive: "Each asset's value must be more than zero.",
+      lineTwice: 'Each asset can be there only once.',
+      linesOverValue: 'The assets add up to more than the value.',
       frequency: 'Pick how often it repeats.',
       mode: 'Pick whether you confirm it or it is recorded automatically.',
       day: 'Pick a day of the month, from 1 to 31.',
@@ -151,6 +160,8 @@ export const en = {
     accountCreated: 'Account created',
     accountUpdated: 'Account updated',
     valueRecorded: 'Value recorded',
+    valueCorrected: 'Value corrected',
+    assetUpdated: 'Asset updated',
     bucketCreated: 'Bucket created',
     accountGone: 'That account no longer exists. Refresh and pick another.',
     bucketMoved: 'Bucket moved to another account',
@@ -471,6 +482,7 @@ export const en = {
       `${count} ${count === 1 ? 'photo has' : 'photos have'} no file on this device any more and will not be sent.`,
     recurrings: 'Recurring transactions',
     movements: 'Transactions',
+    assets: 'Assets',
     valuations: 'Valuations',
     dates: 'Dates',
     resumes: (done: number, total: number) =>
@@ -604,6 +616,8 @@ export const en = {
     newGoalHint: 'How much you want to save.',
     completeGoal: 'Mark as spent',
     achievement: 'Achieved goal',
+    valuation: 'Correct a value',
+    asset: 'Asset',
     settings: 'Settings',
     sync: 'Sync',
   },
@@ -950,6 +964,93 @@ export const en = {
     emptyText:
       'Record what you receive, spend and invest, and your year takes shape here.',
   },
+  assetClasses: {
+    STOCK: 'Shares',
+    FUND: 'Fund or ETF',
+    BOND: 'Bonds',
+    CRYPTO: 'Crypto',
+    CASH: 'Cash',
+    RETIREMENT: 'Retirement',
+    OTHER: 'Other',
+  },
+  // What a recorded value is made of: in the account's sheet, when recording
+  // or correcting a value, and in an asset's own sheet.
+  holdings: {
+    title: 'Where it is invested',
+    asOf: (date: string) => `On ${date}`,
+    notBrokenDown: 'Not broken down',
+    unknownAsset: 'Unknown asset',
+    say: 'Say where it is invested',
+    sayHint: 'Split this value between shares, funds, cash and so on.',
+    split: 'Split it by asset',
+    onlyTotal: 'Record only the total',
+    recordNew: 'Record a new value',
+    assets: 'Assets',
+    assetsHint: 'One left empty or at zero is not recorded.',
+    valueOf: (asset: string) => `Value of ${asset}`,
+    remove: (asset: string) => `Remove ${asset}`,
+    add: 'Add asset',
+    search: 'Name of the asset',
+    searchPlaceholder: 'E.g. World ETF',
+    yours: 'Your assets',
+    classOfNew: 'Class of the new asset',
+    create: (name: string) => `Create “${name}”`,
+    over: (sum: string, by: string) =>
+      `The assets add up to ${sum}, which is ${by} more than the value.`,
+    takeSum: (sum: string) => `Use ${sum} as the value`,
+    value: 'Value',
+    review: 'Review the correction',
+    correct: 'Correct',
+    correctOn: (date: string) => `Correct the value on ${date}`,
+    keepsDate: (date: string) =>
+      `Value on ${date}. The date and the money you had put in by then stay as they are.`,
+    nothingChanged: 'Nothing has changed.',
+    change: (date: string, before: string, after: string) =>
+      `${date}: ${before} → ${after}`,
+    same: (date: string, value: string) => `${date}: ${value}, unchanged`,
+    assetChange: (asset: string, before: string, after: string) =>
+      `${asset}: ${before} → ${after}`,
+    noValue: 'nothing',
+    replaces: 'What was there before is not kept.',
+    gone: 'This value no longer exists.',
+    assetGone: 'This asset no longer exists.',
+    heldIn: 'Where you hold it',
+    notHeld: 'No account holds it at its latest value.',
+    class: 'Class',
+    renameHint: 'The change shows wherever this asset appears.',
+  },
+  portfolio: {
+    title: 'Portfolio',
+    eyebrow: 'What you are invested in',
+    cardText: 'See all your investments together.',
+    valuesOn: (date: string) => `Values recorded on ${date}.`,
+    oldestValue: (date: string) =>
+      `Each account at its latest value. The oldest is from ${date}.`,
+    unvalued: (accounts: string, count: number) =>
+      `${accounts}: no value recorded yet, so ${count === 1 ? 'it is' : 'they are'} not counted here.`,
+    marketValue: 'Market value',
+    profit: 'Unrealised profit',
+    cash: 'Cash',
+    chartTitle: 'By asset',
+    chartOf:
+      'Chart of your portfolio by asset. The same figures are listed below.',
+    ofValue: 'Percentages of the market value; the profit, of what you put in',
+    others: 'Others',
+    topThree: 'Top three',
+    all: 'All holdings',
+    total: 'Total',
+    count: (count: number) => `${count} ${count === 1 ? 'asset' : 'assets'}`,
+    noAccountsTitle: 'No investment accounts yet',
+    noAccountsText:
+      'Add an investment account, such as a broker, and record what it is worth.',
+    noValuesTitle: 'No values recorded yet',
+    noValuesText:
+      'Open an investment account and record what it is worth today, split by asset if you like.',
+    noHoldingsTitle: 'Nothing is split by asset yet',
+    noHoldingsText:
+      'Say what a recorded value is made of, and your portfolio takes shape here.',
+    openAccount: (account: string) => `Open ${account}`,
+  },
   accounts: {
     new: 'New',
     eyebrow: 'Where your money is',
@@ -1106,6 +1207,10 @@ export const en = {
     updateAccount: (name: string) => `Edit the account “${name}”`,
     createValuation: (value: string, account: string) =>
       `Record ${value} as the value of “${account}”`,
+    updateValuation: (account: string) =>
+      `Correct a recorded value of “${account}”`,
+    createAsset: (name: string) => `Create the asset “${name}”`,
+    updateAsset: (name: string) => `Edit the asset “${name}”`,
     createBucket: (name: string, account: string, amount: string) =>
       `Create the bucket “${name}” in “${account}” with ${amount}`,
     updateBucket: (name: string) => `Edit the bucket “${name}”`,

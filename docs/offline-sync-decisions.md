@@ -16,12 +16,12 @@ Plan 3 (offline sync) gave the frontend items F2 to F5. On 2026-12-13 the owner 
 - **The offline banner is folded into the header pill.** The spec gives the connection state one small indicator. The banner took a row on every screen for as long as the server was away.
 - **The pill shows only when it has something to say:** offline, syncing, waiting or refused. It never shows in local mode.
 - **"Syncing" never replaces "offline".** Otherwise the pill would blink every 10 s while the server is away.
-- **Redo opens a filled form** for movements, for account, bucket and goal edits, and for confirm and skip.
+- **Redo opens a filled form** for movements, for account, bucket, goal, asset and valuation edits, and for confirm and skip.
 - **These changes offer Discard only:**
   - reversals, archives and deletes, which have nothing to edit;
-  - account, bucket and goal creates, which the server mostly refuses as dependants of another refusal;
+  - account, bucket, goal and asset creates, which the server mostly refuses as dependants of another refusal;
   - recurring creates and edits, because the schedule form is the largest;
-  - valuations.
+  - new valuations.
 - **Dependants go with their parent,** on discard and on redo. They name a record that will never exist, and a redo creates a new id.
 - **A redo is based on the version on screen,** since the person has seen both values. A redo the copy refuses keeps the refused change. A redo edit that changes nothing discards it.
 - **A redone movement can't become a recurring:** the repeat switch is hidden.
@@ -83,6 +83,23 @@ The design is `docs/superpowers/specs/2026-12-31-goal-completion-design.md` in w
 - **A confirmed occurrence gets an id on the device that is never sent.** The server makes its own and answers with it. The copy and the changes still waiting then take the server's id, in the same transaction that removes the confirm. If the answer was lost, the next pull finds the movement by recurring and occurrence. This also makes the reversal of an occurrence confirmed offline arrive.
 - **A category change is not offered on a reversal,** which counts in the year under its original's category. A move does not compare a reversal's category for the same reason.
 - **The year chart opens one group in place** instead of adding a third level, which does not fit its labels at 360 px. The app is at most 560 px wide everywhere, so there is no wider layout.
+
+## F12: holdings and the Portfolio
+
+The design is the F12 and S13 part of the plan in wealth-service.
+
+- **Migration 7 only adds:** the `assets` table, and `version` and `lines` on `account_valuations`. No row is written again, so the history of values cannot change. The spec calls it migration 6, which categories took first.
+- **A valuation's lines are text in its own row,** in one fixed order, so two equal breakdowns are the same text and an edit of the value and its lines is one write. No foreign key can check the asset ids inside it. The rules check them on every write, and a backup whose lines name an asset it does not hold, or add up to more than the value, is refused as damaged.
+- **Values pulled before this version have no version until the next pull.** An edit made before then is sent without one, so the last change wins, as for anything else with no version.
+- **New assets are created when the value that names them is saved,** not when they are typed, so a form left halfway leaves nothing behind. Their ids are made in the form, so trying again after a failure makes none twice.
+- **The value follows its assets until it is typed.** What the last value had not broken down is kept meanwhile, so raising one asset by 10 raises the value by 10. Once typed, the value stays and the remainder moves.
+- **The old value of a correction is shown before saving and kept nowhere** (the owner's decision). The correction is sent with the version that was reviewed, so it never replaces a value the person did not see.
+- **The Portfolio counts each account with a recorded value, at its latest one,** the same accounts as the dashboard's market gain. Investment accounts with no value are named in a note instead of counted at their balance. The screen and the image say the date of the oldest value.
+- **Cash is what the assets of the cash class are worth.** With nothing broken down the figure is left out, because nobody has said whether any of it is cash.
+- **An asset's colour is its place in the whole portfolio,** so it is the same in the chart, in each account and in the forms, and neighbours in the chart are always neighbours in the palette, whose order was checked for colour blindness. It can change when the order of the largest assets does. The list beside the chart names every slice.
+- **The chart draws the five largest assets and "Others",** and stripes what is not broken down. Two greys side by side would read as one.
+- **In percentages nothing on the screen or in the image is an amount,** and the market value itself is left out. The profit is a percentage of what was put in, the rest of the market value.
+- **Portfolio opens from a row in the Accounts tab,** shown once there is an investment account, and not from Home.
 
 ## Found on the device
 

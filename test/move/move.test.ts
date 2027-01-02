@@ -148,6 +148,7 @@ describe('planMove', () => {
     expect(steps.at(-1)!.args).toEqual([rent, { mode: 'AUTO' }]);
     expect(preview).toEqual({
       accounts: 1,
+      assets: 0,
       buckets: 1,
       goals: 0,
       completed: 0,
@@ -327,7 +328,8 @@ describe('a move into the fake server', () => {
       photos: 3,
       photosMissing: 0,
       recurrings: 2,
-      valuations: 1,
+      assets: 2,
+      valuations: 2,
     });
 
     expect(await runMove(local.db, server, prepared, local.files)).toEqual([]);
@@ -372,6 +374,32 @@ describe('a move into the fake server', () => {
     const { userId: __, ...expected } = await local.store.dashboard();
     expect(dashboard).toEqual(expected);
     expect(await achieved(other)).toEqual(await achieved(local.store));
+    // What each value is made of too, with the server's own versions.
+    const invested = async (store: WealthStore) => ({
+      assets: (await store.assets()).map(({ version: _v, ...item }) => item),
+      valuations: (await store.valuations(local.ids.broker)).map(
+        ({ version: _v, ...item }) => item,
+      ),
+    });
+    const before = await invested(local.store);
+    expect(before.valuations).toMatchObject([
+      { value: 560.4, lines: [{ value: 450.2 }, { value: 60.15 }] },
+      { value: 520, lines: [] },
+    ]);
+    expect(await invested(fake.store)).toEqual(before);
+    expect(await invested(other)).toEqual(before);
+  });
+
+  it('sendsAssetsAfterAccountsAndBeforeTheValuationsThatNameThem', async () => {
+    const local = await withHistory();
+    const { steps } = planMove(await readData(local.db), TODAY);
+    const calls = steps.map((step) => step.call);
+    expect(calls.lastIndexOf('createAccount')).toBeLessThan(
+      calls.indexOf('createAsset'),
+    );
+    expect(calls.lastIndexOf('createAsset')).toBeLessThan(
+      calls.indexOf('createValuation'),
+    );
   });
 
   it('movesCategoriesChangedAfterwards', async () => {

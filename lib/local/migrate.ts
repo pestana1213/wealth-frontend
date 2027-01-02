@@ -5,6 +5,7 @@ import {
   SCHEMA_V4,
   SCHEMA_V5,
   SCHEMA_V6,
+  SCHEMA_V7,
   uuidv7,
 } from '@/lib/local/schema';
 
@@ -53,6 +54,12 @@ export const MIGRATIONS: readonly Migration[] = [
     version: 6,
     up: async (tx) => {
       for (const statement of SCHEMA_V6) await tx.run(statement);
+    },
+  },
+  {
+    version: 7,
+    up: async (tx) => {
+      for (const statement of SCHEMA_V7) await tx.run(statement);
     },
   },
 ];

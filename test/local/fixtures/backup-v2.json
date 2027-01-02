@@ -1,0 +1,165 @@
+{
+  "format": "wealth-backup",
+  "version": 2,
+  "exportedAt": "2026-12-03T10:00:00.000Z",
+  "deviceId": "01a2d7b4-3662-70aa-b389-76a9dcc9da35",
+  "data": {
+    "accounts": [
+      {
+        "id": "01a2d7b4-3664-70f1-aefc-79f80c03b027",
+        "name": "Bank",
+        "type": "SAVINGS",
+        "current_amount": 76000,
+        "created_at": "2027-01-02T18:40:41.572Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "version": null
+      },
+      {
+        "id": "01a2d7b4-3664-70f3-998e-2cef603b6331",
+        "name": "Broker",
+        "type": "INVESTMENT",
+        "current_amount": 60000,
+        "created_at": "2027-01-02T18:40:41.573Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "version": null
+      }
+    ],
+    "buckets": [
+      {
+        "id": "01a2d7b4-3665-73f4-8820-a00812d87303",
+        "account_id": "01a2d7b4-3664-70f1-aefc-79f80c03b027",
+        "name": "Trip",
+        "current_amount": 6000,
+        "archived": 0,
+        "created_at": "2027-01-02T18:40:41.573Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "version": null
+      }
+    ],
+    "goals": [
+      {
+        "id": "01a2d7b4-3665-73f6-b521-6c0376f0baa9",
+        "bucket_id": "01a2d7b4-3665-73f4-8820-a00812d87303",
+        "goal_amount": 15000,
+        "goal_objective": null,
+        "created_at": "2027-01-02T18:40:41.573Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "version": null,
+        "completed_on": "2026-11-10",
+        "spent_transaction_id": "01a2d7b4-3665-73f7-b3cf-2e32f0e9fee0"
+      }
+    ],
+    "goal_photos": [
+      {
+        "id": "0190a1b2-0000-7000-8000-000000000001",
+        "goal_id": "01a2d7b4-3665-73f6-b521-6c0376f0baa9",
+        "created_at": "2027-01-02T18:40:41.574Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null
+      }
+    ],
+    "recurring": [],
+    "recurring_skips": [],
+    "transactions": [
+      {
+        "id": "01a2d7b4-3665-73f7-b3cf-2e32f0e9fee0",
+        "provider_account_id": "01a2d7b4-3664-70f1-aefc-79f80c03b027",
+        "destination_account_id": null,
+        "source_bucket_id": "01a2d7b4-3665-73f4-8820-a00812d87303",
+        "destination_bucket_id": null,
+        "transaction_amount": 14000,
+        "type": "EXPENSE",
+        "category": "TRAVEL",
+        "occurred_at": "2026-11-10",
+        "description": "Trip",
+        "reversal_of": null,
+        "recurring_id": null,
+        "occurrence_on": null,
+        "created_at": "2027-01-02T18:40:41.574Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "device_id": "01a2d7b4-3662-70aa-b389-76a9dcc9da35"
+      },
+      {
+        "id": "01a2d7b4-3666-73b6-8a31-7305d451065d",
+        "provider_account_id": "01a2d7b4-3664-70f1-aefc-79f80c03b027",
+        "destination_account_id": "01a2d7b4-3664-70f3-998e-2cef603b6331",
+        "source_bucket_id": null,
+        "destination_bucket_id": null,
+        "transaction_amount": 10000,
+        "type": "TRANSFER",
+        "category": "INVESTMENT",
+        "occurred_at": "2026-11-15",
+        "description": null,
+        "reversal_of": null,
+        "recurring_id": null,
+        "occurrence_on": null,
+        "created_at": "2027-01-02T18:40:41.574Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null,
+        "device_id": "01a2d7b4-3662-70aa-b389-76a9dcc9da35"
+      }
+    ],
+    "account_valuations": [
+      {
+        "id": "01a2d7b4-3666-73b7-a739-6638ed64ad8c",
+        "account_id": "01a2d7b4-3664-70f3-998e-2cef603b6331",
+        "value": 51000,
+        "invested_money": 50000,
+        "valued_at": "2026-10-31",
+        "created_at": "2027-01-02T18:40:41.574Z",
+        "updated_at": "2027-01-02T18:40:41.574Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2d7b4-3667-76a0-9ad0-a216c50f70af",
+        "account_id": "01a2d7b4-3664-70f3-998e-2cef603b6331",
+        "value": 65525,
+        "invested_money": 60000,
+        "valued_at": "2026-11-30",
+        "created_at": "2027-01-02T18:40:41.575Z",
+        "updated_at": "2027-01-02T18:40:41.575Z",
+        "deleted_at": null
+      }
+    ],
+    "balance_adjustments": [
+      {
+        "id": "01a2d7b4-3664-70f2-9cb7-6df5f13770d7",
+        "account_id": "01a2d7b4-3664-70f1-aefc-79f80c03b027",
+        "bucket_id": null,
+        "amount": 100000,
+        "previous_amount": 0,
+        "created_at": "2027-01-02T18:40:41.572Z",
+        "updated_at": "2027-01-02T18:40:41.572Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2d7b4-3665-73f3-a912-d4a5ecfd6b86",
+        "account_id": "01a2d7b4-3664-70f3-998e-2cef603b6331",
+        "bucket_id": null,
+        "amount": 50000,
+        "previous_amount": 0,
+        "created_at": "2027-01-02T18:40:41.573Z",
+        "updated_at": "2027-01-02T18:40:41.573Z",
+        "deleted_at": null
+      },
+      {
+        "id": "01a2d7b4-3665-73f5-80aa-1a04faed38fe",
+        "account_id": null,
+        "bucket_id": "01a2d7b4-3665-73f4-8820-a00812d87303",
+        "amount": 20000,
+        "previous_amount": 0,
+        "created_at": "2027-01-02T18:40:41.573Z",
+        "updated_at": "2027-01-02T18:40:41.573Z",
+        "deleted_at": null
+      }
+    ]
+  },
+  "photos": {
+    "0190a1b2-0000-7000-8000-000000000001": "/9j/4AAQSkZJRg=="
+  }
+}

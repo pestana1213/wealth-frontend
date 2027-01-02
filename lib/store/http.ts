@@ -4,6 +4,7 @@ import { memoryPhotoFiles, type PhotoFiles } from '@/lib/local/photo-files';
 import type { WealthStore } from '@/lib/store/types';
 import {
   normalizeDashboard,
+  type Asset,
   type CompletedGoal,
   type Dashboard,
   type DueOccurrence,
@@ -45,6 +46,11 @@ export function createHttpStore(
       ),
     createValuation: (accountId, input) =>
       post<Valuation>(`${at('/accounts', accountId)}/valuations`, input),
+    updateValuation: (accountId, id, body) =>
+      patch(at(`${at('/accounts', accountId)}/valuations`, id), body),
+    assets: () => get<Asset[]>('/assets'),
+    createAsset: (input) => post('/assets', input),
+    updateAsset: (id, body) => patch(at('/assets', id), body),
     createBucket: (input) => post<{ id: string }>('/buckets', input),
     updateBucket: (id, body) => patch(at('/buckets', id), body),
     archiveBucket: (id) => del(at('/buckets', id)),

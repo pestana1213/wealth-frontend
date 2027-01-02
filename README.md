@@ -56,6 +56,10 @@ An account is where the money is: a bank, a broker, a piggy bank. A bucket is wh
 <tr><td><b>A bucket with a goal</b>: how far along it is and what is left.</td><td><b>The same in dark mode.</b></td><td><b>Recurring</b>: what repeats each month. Automatic ones record themselves; the rest wait for you to confirm.</td></tr>
 </table>
 
+A value you record for an investment account can say what it is made of: shares, funds, bonds, crypto, cash and so on, each with its own value. What you leave out shows as not broken down. The next value starts from the same assets, and a past value can be corrected.
+
+Portfolio, in the Accounts tab, puts every investment account together: the market value, the unrealised profit, the cash, a chart by asset, the three largest and the full list. It can show percentages instead of amounts, and be shared as an image, which the app draws on the device.
+
 ### Recording money
 
 Everything starts with +. You type the amount and choose where it comes from and where it goes. The app works out whether that is income, an expense, a transfer or an allocation, and says what will happen before you save.
@@ -125,8 +129,9 @@ and `KEYCLOAK_URL` (default `http://localhost:8180`) point it elsewhere.
 wealth-service must meet for server mode to work offline (plan 3, items
 S1–S5): ids made by the app, explicit dates for replayed actions, versions on
 edits, `GET /v1/snapshot` with `X-Device-Id`, and the AUTO job; S6, goals
-marked as spent, with photos; and S12, a movement's category changed after it
-was recorded. Each file `s1-…ts`, `s2-…ts` and so on lists requests and the
+marked as spent, with photos; S12, a movement's category changed after it was
+recorded; and S13, the assets an investment account is made of, with edits of
+its values. Each file `s1-…ts`, `s2-…ts` and so on lists requests and the
 answers they must get, and `format.ts` explains how to read them. Tests marked
 "as today" check what the deployed app relied on before the contract. To run
 them against your own branch of the service, start Postgres and Keycloak with

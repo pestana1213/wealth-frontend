@@ -61,6 +61,7 @@ function wealth(
       {
         id: 'a1',
         name: 'Everyday',
+        type: 'SAVINGS',
         currentAmount: 1000,
         allocatedAmount: balance,
         availableAmount: 1000 - balance,

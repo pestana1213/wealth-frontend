@@ -70,6 +70,7 @@
       {
         "id": "@account:Broker",
         "name": "Broker",
+        "type": "INVESTMENT",
         "currentAmount": 1000,
         "allocatedAmount": 0,
         "availableAmount": 1000,
@@ -80,6 +81,7 @@
       {
         "id": "@account:Main",
         "name": "Main",
+        "type": "SAVINGS",
         "currentAmount": 100,
         "allocatedAmount": 0,
         "availableAmount": 100,
